@@ -5,7 +5,7 @@
   "titulo": "Capacidades del servidor LSP",
   "dominio": "herramienta",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "duenos": [
     "responsable-herramientas"
   ],
@@ -41,6 +41,13 @@
     }
   ],
   "titulo_en": "LSP server capabilities",
+  "cambio": {
+    "clase": "aclaracion",
+    "impacto_usuarios": "Quien fija el idioma de interfaz en la configuración del editor recibe diagnósticos, ayuda y mensajes en ese idioma aunque la interfaz del editor use otro.",
+    "impacto_implementaciones": "Al negociar el idioma de interfaz, initializationOptions.locale tiene prioridad sobre params.locale; un servidor que consultaba primero params.locale invierte el orden.",
+    "justificacion": "La regla negociaba el idioma de interfaz sin fijar qué fuente prevalece, y el idioma general del editor ocultaba el idioma que la persona eligió de forma explícita para PseudoLearn.",
+    "revisado_por": "Pendiente de revisión"
+  },
   "revisado_por": [
     "César Antonio Gutiérrez Contreras"
   ]
@@ -54,9 +61,10 @@
   "id": "R1",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "Al recibir initialize, el servidor negocia las capacidades del cliente y anuncia únicamente los proveedores implementados: sincronización incremental, completion, hover, signature help, definition, references, document highlight, document/workspace symbols, formatting, prepareRename/rename y semanticTokens full. La selección de workspace folders, relatedInformation, snippets, documentChanges y transactional failure handling depende de las capacidades declaradas por el cliente. El idioma de interfaz se negocia de forma independiente del perfil del documento. Ante shutdown devuelve null y ante exit después de shutdown finaliza con código 0.",
+  "texto": "Al recibir initialize, el servidor negocia las capacidades del cliente y anuncia únicamente los proveedores implementados: sincronización incremental, completion, hover, signature help, definition, references, document highlight, document/workspace symbols, formatting, prepareRename/rename y semanticTokens full. La selección de workspace folders, relatedInformation, snippets, documentChanges y transactional failure handling depende de las capacidades declaradas por el cliente. El idioma de interfaz se negocia de forma independiente del perfil del documento: se toma de initializationOptions.locale cuando es una cadena; si no, de params.locale cuando es una cadena; y si ninguna lo es, se usa español. La cadena elegida, incluida la vacía, se normaliza a inglés cuando empieza por en y a español en cualquier otro caso. Ante shutdown devuelve null y ante exit después de shutdown finaliza con código 0.",
   "verificacion": [
-    "C1"
+    "C1",
+    "C19"
   ]
 }
 ```
@@ -306,6 +314,88 @@
       }
     ],
     "proyeccion": "capacidades"
+  }
+}
+```
+
+```caso
+{
+  "id": "C19",
+  "regla": "R1",
+  "perfiles": [
+    "es"
+  ],
+  "origen": "derivado",
+  "operacion": "service",
+  "espera": {
+    "servicio": {
+      "formato": "plaintext",
+      "contenido_completo": true,
+      "rango": {
+        "start": {
+          "line": 1,
+          "character": 2
+        },
+        "end": {
+          "line": 1,
+          "character": 10
+        }
+      }
+    }
+  },
+  "servicio": {
+    "suboperacion": "lsp",
+    "mensajes": [
+      {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "locale": "en",
+          "initializationOptions": {
+            "locale": "es"
+          }
+        }
+      },
+      {
+        "jsonrpc": "2.0",
+        "method": "textDocument/didOpen",
+        "params": {
+          "textDocument": {
+            "uri": "file:///idioma-explicito.pseudo",
+            "languageId": "pseudolearn",
+            "version": 1,
+            "text": "Algoritmo Principal\n  Mientras 1 = 1 Hacer\n  FinMientras\nFinAlgoritmo\n"
+          }
+        }
+      },
+      {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "workspace/executeCommand",
+        "params": {
+          "command": "pseudolearn.explain",
+          "arguments": [
+            {
+              "uri": "file:///idioma-explicito.pseudo",
+              "version": 1,
+              "position": {
+                "line": 1,
+                "character": 4
+              },
+              "format": "plaintext"
+            }
+          ]
+        }
+      }
+    ],
+    "proyeccion": "ayuda",
+    "contiene": [
+      "Mientras",
+      "Repite unas instrucciones mientras una condición se cumpla.",
+      "Cómo se escribe",
+      "Cada parte"
+    ]
   }
 }
 ```

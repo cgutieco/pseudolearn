@@ -104,52 +104,52 @@
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.LSP.CAPABILITIES@1.0.0#R1",
+      "regla": "TOOL.LSP.CAPABILITIES@1.1.0#R1",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.LSP.CAPABILITIES@1.0.0#R2",
+      "regla": "TOOL.LSP.CAPABILITIES@1.1.0#R2",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.LSP.CAPABILITIES@1.0.0#R3",
+      "regla": "TOOL.LSP.CAPABILITIES@1.1.0#R3",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.LSP.CAPABILITIES@1.0.0#R4",
+      "regla": "TOOL.LSP.CAPABILITIES@1.1.0#R4",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.LSP.CAPABILITIES@1.0.0#R5",
+      "regla": "TOOL.LSP.CAPABILITIES@1.1.0#R5",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.LSP.CAPABILITIES@1.0.0#R6",
+      "regla": "TOOL.LSP.CAPABILITIES@1.1.0#R6",
       "verificacion": "crates/pseudolearn_service/tests/lsp.rs",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.LSP.CAPABILITIES@1.0.0#R7",
+      "regla": "TOOL.LSP.CAPABILITIES@1.1.0#R7",
       "verificacion": "crates/pseudolearn_service/tests/lsp_project_queries.rs",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.LSP.CAPABILITIES@1.0.0#R8",
+      "regla": "TOOL.LSP.CAPABILITIES@1.1.0#R8",
       "verificacion": "crates/pseudolearn_service/tests/lsp_project_queries.rs",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.LSP.CAPABILITIES@1.0.0#R9",
+      "regla": "TOOL.LSP.CAPABILITIES@1.1.0#R9",
       "verificacion": "crates/pseudolearn_service/tests/lsp_project_queries.rs",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.LSP.CAPABILITIES@1.0.0#R10",
+      "regla": "TOOL.LSP.CAPABILITIES@1.1.0#R10",
       "verificacion": "crates/pseudolearn_service/tests/lsp_project_queries.rs",
       "estado": "cumple"
     },

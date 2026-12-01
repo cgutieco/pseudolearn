@@ -99,13 +99,9 @@ fn capability_boolean(client: &Value, path: &str) -> bool {
 
 fn initialization_locale(message: &Value) -> Option<String> {
     let locale = message
-        .pointer("/params/locale")
+        .pointer("/params/initializationOptions/locale")
         .and_then(Value::as_str)
-        .or_else(|| {
-            message
-                .pointer("/params/initializationOptions/locale")
-                .and_then(Value::as_str)
-        })?;
+        .or_else(|| message.pointer("/params/locale").and_then(Value::as_str))?;
     Some(if locale.starts_with("en") { "en" } else { "es" }.to_owned())
 }
 
