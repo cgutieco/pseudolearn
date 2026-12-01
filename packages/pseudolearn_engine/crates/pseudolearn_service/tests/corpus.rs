@@ -13,9 +13,14 @@ struct Example {
     profile: Profile,
 }
 
+const ROUTE_EDITIONS: [(&str, Profile); 2] = [
+    ("es/keywords-es", Profile::Spanish),
+    ("en/keywords-en", Profile::English),
+];
+
 fn examples() -> Result<Vec<Example>, String> {
     let mut found = Vec::new();
-    for (edition, profile) in [("es/es", Profile::Spanish), ("en/en", Profile::English)] {
+    for (edition, profile) in ROUTE_EDITIONS {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
             "../../../../apps/pseudolearn_app/assets/route/{edition}/exercises"
         ));

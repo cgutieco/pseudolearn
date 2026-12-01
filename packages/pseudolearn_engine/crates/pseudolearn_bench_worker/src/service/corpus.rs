@@ -1,5 +1,10 @@
 use pseudolearn_api::service::Profile;
 
+const ROUTE_EDITIONS: [(&str, Profile); 2] = [
+    ("es/keywords-es", Profile::Spanish),
+    ("en/keywords-en", Profile::English),
+];
+
 pub struct ReferenceProgram {
     pub name: String,
     pub text: String,
@@ -8,7 +13,7 @@ pub struct ReferenceProgram {
 
 pub fn reference_programs() -> Result<Vec<ReferenceProgram>, String> {
     let mut programs = Vec::new();
-    for (edition, profile) in [("es/es", Profile::Spanish), ("en/en", Profile::English)] {
+    for (edition, profile) in ROUTE_EDITIONS {
         let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
             "../../../../apps/pseudolearn_app/assets/route/{edition}/exercises"
         ));
