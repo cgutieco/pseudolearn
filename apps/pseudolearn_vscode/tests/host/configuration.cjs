@@ -5,6 +5,29 @@ const { step, sleep, until, pseudoProcesses, diagnosticsOf, folder } = require("
 
 const spanishProgram = "Algoritmo Intervalo\n    Definir minutos Como Entero;\n    minutos <- 2;\n    Escribir minutos * 60;\nFinAlgoritmo\n";
 const englishProgram = "Algorithm Interval\n    Define minutes As Integer;\n    minutes <- 2;\n    Write total;\nEndAlgorithm\n";
+const incompleteProgram = "Algoritmo Incompleto\n    Definir minutos Como Entero <- ;\nFinAlgoritmo\n";
+const missingExpression = { es: "Se esperaba una expresión", en: "Expected an expression" };
+
+async function setInterfaceLanguage(language) {
+  await vscode.workspace.getConfiguration("pseudolearn").update("interfaceLanguage", language, vscode.ConfigurationTarget.Global);
+}
+
+async function interfaceLanguageChecks() {
+  const file = path.join(folder(), "..", "incompleto.pseudo");
+  fs.writeFileSync(file, incompleteProgram);
+  const loose = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+  await vscode.window.showTextDocument(loose);
+  for (const language of ["en", "es"]) {
+    await step(`diagnostics follow interfaceLanguage ${language} over the ${vscode.env.language} editor`, async () => {
+      await setInterfaceLanguage(language);
+      const expected = missingExpression[language];
+      await until(expected, () => diagnosticsOf(loose).some((item) => item.message === expected));
+      return expected;
+    });
+  }
+  await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+  fs.rmSync(file, { force: true });
+}
 
 async function setProfile(profile) {
   await vscode.workspace.getConfiguration("pseudolearn").update("profile", profile, vscode.ConfigurationTarget.Global);
@@ -55,4 +78,4 @@ async function vocabularyChecks() {
   fs.rmSync(file, { force: true });
 }
 
-module.exports = { configurationChecks, vocabularyChecks };
+module.exports = { configurationChecks, vocabularyChecks, interfaceLanguageChecks };

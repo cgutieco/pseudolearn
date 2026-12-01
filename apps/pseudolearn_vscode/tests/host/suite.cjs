@@ -5,7 +5,7 @@ const { activationChecks, diagnosticChecks, navigationChecks } = require("./anal
 const { formatChecks, renameChecks } = require("./editing.cjs");
 const { refusalChecks, runChecks, acceptanceChecks, lifecycleChecks } = require("./running.cjs");
 const { debugChecks } = require("./debugging.cjs");
-const { configurationChecks, vocabularyChecks } = require("./configuration.cjs");
+const { configurationChecks, vocabularyChecks, interfaceLanguageChecks } = require("./configuration.cjs");
 
 const extensionId = "pseudolearn.pseudolearn-vscode";
 
@@ -16,6 +16,7 @@ async function trustedSuite() {
   await diagnosticChecks(main);
   await configurationChecks(main);
   await vocabularyChecks();
+  await interfaceLanguageChecks();
   await vscode.window.showTextDocument(main);
   await refusalChecks(main);
   await navigationChecks(main, callPosition);
