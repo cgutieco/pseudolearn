@@ -52,6 +52,7 @@ fn start_function<'func, 'program>(
     declare_blocks(&mut lowering);
     enter_frame(&mut lowering);
     crate::cell_frames::enter(&mut lowering)?;
+    crate::transport_cells::hoist(&mut lowering)?;
     let first = entry_block(&lowering)?;
     lowering.builder.ins().jump(first, &[]);
     Ok(lowering)
@@ -181,6 +182,7 @@ fn initial_state<'func, 'program>(
         variables: None,
         flag_variables: HashMap::new(),
         cell_frame_variable: None,
+        transport_cells: HashMap::new(),
         unwinding: None,
     }
 }

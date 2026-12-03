@@ -61,6 +61,14 @@ fn lower_local(
     lowering: &mut Lowering<'_, '_>,
     instruction: &Instruction<'_>,
 ) -> Result<(), CodegenError> {
+    if let Some(cell) = lowering
+        .transport_cells
+        .get(&instruction.identifier)
+        .copied()
+    {
+        bind_result(lowering, instruction, cell);
+        return Ok(());
+    }
     let Some(Operand::Type(stored)) = instruction.operands.first() else {
         return Err(CodegenError::InvalidModule("cell.local without type"));
     };
