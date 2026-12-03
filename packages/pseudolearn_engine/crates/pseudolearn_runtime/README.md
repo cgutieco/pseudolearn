@@ -49,6 +49,10 @@ Importa `abi` y `diagnostics`; las externas son `serde`, `serde_json`, `sha2` y 
 - Dos características: `test-host` activa el anfitrión en memoria y `telemetry` expone `HeapStatistics`.
   `architecture.yaml` prohíbe `pseudolearn_runtime/test-host` en el grafo de `api` y `wasm` para `wasm32`.
 - Sin `unsafe`; la salida es determinista.
+- **La recolección libera en una sola pasada**: `release_blocks` saca los bloques muertos del registro ordenado con
+  un único `retain`, en lugar de quitarlos de uno en uno, porque cada borrado desplazaba el vector entero.
+  Pendiente: insertar un bloque en una dirección reutilizada sigue siendo O(n) (`add_block`); cambiar la estructura
+  del registro afecta a `delta/`, que difiere el vector por tramos.
 
 ## Comandos útiles
 

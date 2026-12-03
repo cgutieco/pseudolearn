@@ -1,5 +1,5 @@
-use super::Heap;
 use super::markset::MarkSet;
+use super::{BlockRecord, Heap};
 use crate::{MemoryError, ValueKind};
 use pseudolearn_abi::{
     ARRAY_TOTAL_ELEMENTS_WORD_OFFSET, Handle, STRING_BREADCRUMBS_HANDLE_WORD_OFFSET,
@@ -33,9 +33,7 @@ impl Heap {
                 dead.push(block.handle);
             }
         }
-        for handle in dead {
-            self.release_block(handle)?;
-        }
+        self.release_blocks(&dead)?;
         self.compact_text()?;
         self.live_cells = live_cells;
         self.allocated_cells = 0;
@@ -188,12 +186,33 @@ impl Heap {
         Ok(())
     }
 
-    pub(crate) fn release_block(&mut self, handle: Handle) -> Result<(), MemoryError> {
-        let block = self.remove_block(handle)?;
-        self.store(handle, 0, 0)?;
-        let physical = usize::try_from(block.physical).map_err(|_| MemoryError::Internal)?;
-        let address = usize::try_from(handle.0).map_err(|_| MemoryError::Internal)?;
-        self.free.entry(physical).or_default().insert(address);
+    pub(crate) fn release_blocks(&mut self, handles: &[Handle]) -> Result<(), MemoryError> {
+        for block in self.detach_blocks(handles)? {
+            self.store(block.handle, 0, 0)?;
+            let physical = usize::try_from(block.physical).map_err(|_| MemoryError::Internal)?;
+            let address = usize::try_from(block.handle.0).map_err(|_| MemoryError::Internal)?;
+            self.free.entry(physical).or_default().insert(address);
+        }
         Ok(())
+    }
+
+    fn detach_blocks(&mut self, handles: &[Handle]) -> Result<Vec<BlockRecord>, MemoryError> {
+        let mut released = Vec::new();
+        released
+            .try_reserve(handles.len())
+            .map_err(|_| MemoryError::Resource)?;
+        let mut pending = handles.iter().peekable();
+        self.blocks.retain(|block| {
+            let matched = pending.next_if(|handle| **handle == block.handle).is_some();
+            if matched {
+                released.push(*block);
+            }
+            !matched
+        });
+        if released.len() == handles.len() {
+            Ok(released)
+        } else {
+            Err(MemoryError::Internal)
+        }
     }
 }

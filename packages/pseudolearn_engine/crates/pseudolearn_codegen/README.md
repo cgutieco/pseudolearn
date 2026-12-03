@@ -32,6 +32,7 @@ Importa `ir`, `diagnostics` y `aot_rt`; las externas son `cranelift-codegen`, `c
 | Bajada a código   | `function_compiler`, `lowering`, `lower_*`, `instruction_dispatch`                                                  | Una pieza por familia de instrucciones de la RI                                                                         |
 | Análisis previo   | `liveness`, `dominators`, `dominated_facts`, `block_*`, `defined_producers`                                         | Vida de valores, dominancia y orden de bloques                                                                          |
 | Memoria y raíces  | `shadow_stack`, `borrowed_roots`, `lexical_roots`, `memory_regions`, `inline_memory`, `object_*`, `array_fast_path` | Asignación en línea, raíces y accesos                                                                                   |
+| Celdas            | `cell_frames`, `transport_cells`, `lower_cells`                                                                     | Marco de celdas por llamada y celdas de transporte reutilizadas                                                         |
 | Tareas            | `task_dispatch`, `task_unwinding`                                                                                   | Suspensión y desenrollado de tareas                                                                                     |
 | ABI y destino     | `abi_signatures`, `context_layout`, `type_mapping`, `windows_startup`                                               | Símbolos, firmas, disposición del contexto y arranque por plataforma                                                    |
 
@@ -54,6 +55,12 @@ flowchart LR
 - Rechaza una RI que no pase `verify_module` (`CodegenError::InvalidModule`) antes de emitir.
 - `compile_module_to_benchmark_object` emite el objeto sin punto de entrada que `api` usa para las mediciones nativas.
 - Sin `unsafe` (`unsafe_allowed: false`); la salida es determinista.
+- **Celdas de transporte**: el runtime libera las celdas solo al salir de la función (`cell_frames`). Una
+  `cell.local` que solo usan `effect_call` (sus celdas de salida) y `cell.load_raw` se crea una vez al entrar a la
+  función y se reutiliza (`transport_cells`). Sin eso, cada efecto dentro de un bucle añadía celdas que vivían
+  hasta el retorno, y cada operación que construye raíces (texto, JSON, efectos) recorría una lista que crecía con
+  cada iteración. No se aplica a funciones suspendibles ni a celdas que pasan por parámetros de bloque, `call`,
+  `cell.store` o `cell.load`.
 
 ## Comandos útiles
 

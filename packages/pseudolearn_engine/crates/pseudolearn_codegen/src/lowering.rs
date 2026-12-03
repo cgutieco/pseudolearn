@@ -59,6 +59,7 @@ pub(crate) struct Lowering<'func, 'program> {
     pub(crate) variables: Option<HashMap<ValueId, Variable>>,
     pub(crate) flag_variables: HashMap<ValueId, Variable>,
     pub(crate) cell_frame_variable: Option<Variable>,
+    pub(crate) transport_cells: HashMap<InstructionId, Value>,
     pub(crate) unwinding: Option<crate::task_unwinding::Unwinding>,
 }
 

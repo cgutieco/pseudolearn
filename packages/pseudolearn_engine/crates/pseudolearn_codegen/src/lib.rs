@@ -57,6 +57,9 @@ mod shadow_stack;
 mod target;
 mod task_dispatch;
 mod task_unwinding;
+mod transport_cells;
+#[cfg(test)]
+mod transport_cells_tests;
 mod type_mapping;
 mod value_types;
 mod windows_startup;
