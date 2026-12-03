@@ -226,14 +226,6 @@ impl Heap {
         Ok(())
     }
 
-    pub(crate) fn remove_block(&mut self, handle: Handle) -> Result<BlockRecord, MemoryError> {
-        let index = self
-            .blocks
-            .binary_search_by_key(&handle, |block| block.handle)
-            .map_err(|_| MemoryError::Internal)?;
-        Ok(self.blocks.remove(index))
-    }
-
     pub(crate) fn is_literal(&self, handle: Handle) -> Result<bool, MemoryError> {
         Ok(self.header(handle)?.status_flags & LITERAL_STATUS_MASK != 0)
     }

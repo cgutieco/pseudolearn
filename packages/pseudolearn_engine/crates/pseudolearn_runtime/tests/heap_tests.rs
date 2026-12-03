@@ -220,3 +220,45 @@ fn words_pointer_tracks_the_current_storage_after_growth() -> Result<(), MemoryE
     assert_eq!(after, heap.words_pointer());
     Ok(())
 }
+
+fn allocate_integers(
+    heap: &mut Heap,
+    count: usize,
+) -> Result<Vec<pseudolearn_abi::Handle>, MemoryError> {
+    (0..count)
+        .map(|_| new_array(heap, ValueKind::Integer, &[1], &[]))
+        .collect()
+}
+
+#[test]
+fn collection_releases_interleaved_dead_blocks_and_keeps_the_rest_in_order()
+-> Result<(), MemoryError> {
+    let mut heap = Heap::new(MemoryOptions::default());
+    let handles = allocate_integers(&mut heap, 64)?;
+    let kept: Vec<_> = handles.iter().copied().step_by(3).collect();
+    heap.collect(&kept)?;
+    assert_eq!(pseudolearn_runtime::live_allocation_handles(&heap), kept);
+    let reused = allocate_integers(&mut heap, handles.len() - kept.len())?;
+    assert!(reused.iter().all(|handle| handles.contains(handle)));
+    Ok(())
+}
+
+#[test]
+fn collection_without_dead_blocks_keeps_every_block() -> Result<(), MemoryError> {
+    let mut heap = Heap::new(MemoryOptions::default());
+    let handles = allocate_integers(&mut heap, 5)?;
+    heap.collect(&handles)?;
+    assert_eq!(pseudolearn_runtime::live_allocation_handles(&heap), handles);
+    Ok(())
+}
+
+#[test]
+fn collection_without_roots_releases_every_block() -> Result<(), MemoryError> {
+    let mut heap = Heap::new(MemoryOptions::default());
+    allocate_integers(&mut heap, 5)?;
+    heap.collect(&[])?;
+    assert!(pseudolearn_runtime::live_allocation_handles(&heap).is_empty());
+    heap.collect(&[])?;
+    assert!(pseudolearn_runtime::live_allocation_handles(&heap).is_empty());
+    Ok(())
+}

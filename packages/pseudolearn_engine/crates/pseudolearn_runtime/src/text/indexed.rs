@@ -127,9 +127,8 @@ impl Heap {
                 indexes.insert(index);
             }
         }
-        for handle in indexes {
-            self.release_block(handle)?;
-        }
+        let indexes: Vec<Handle> = indexes.into_iter().collect();
+        self.release_blocks(&indexes)?;
         Ok(())
     }
 }
