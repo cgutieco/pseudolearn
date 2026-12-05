@@ -25,7 +25,7 @@ La línea punteada es una `dev-dependency`: `see_format` solo se usa en los test
 
 | Grupo                | Módulos                                                                                        | Qué hace                                                                                                      |
 |----------------------|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
-| Protocolo            | `protocol`                                                                                     | `Session`: proceso hijo con peticiones y respuestas JSON por línea, y tiempos límite                          |
+| Protocolo            | `protocol`, `protocol_streams`                                                                 | `Session`: proceso hijo con peticiones y respuestas JSON por línea, y tiempos límite                          |
 | Casos                | `requests`, `execution`, `target_programs`                                                     | Petición por caso y perfil, disponibilidad del sujeto (`Available`, `Pending`, `Unavailable`) y observaciones |
 | Comparación          | `comparison`, `tool_comparison`, `event_identity`, `dap_comparison`, `program_view_comparison` | Qué campos esperados coinciden con lo observado                                                               |
 | Propiedades          | `properties` y los `property_*`                                                                | Ejecución de cada propiedad versionada con semilla y muestras                                                 |
@@ -60,7 +60,11 @@ con cero muestras completadas, nunca un cumplimiento (`properties::run`).
   `PropertySubject`, así que los tests pueden sustituir el sujeto por un doble que introduce una violación.
 - Los resultados esperados salen del corpus o de `see_oracles`, nunca de la respuesta del sujeto.
 - Un fallo operativo (proceso caído, tiempo agotado) se propaga como error; no se cuenta como incumplimiento ni como
-  cumplimiento.
+  cumplimiento. El mensaje nombra el papel de la sesión (`subject` u `oracle`), la fase (arranque o petición), el
+  `kind` de la petición, el límite configurado y el tiempo transcurrido, y distingue un tiempo agotado de un adaptador
+  que cerró sus flujos: con varias sesiones abiertas, el error dice cuál falló y por qué.
+- `Session` conserva el primer MiB del stderr del adaptador y sigue leyendo el resto sin guardarlo. Si dejara de leer,
+  un adaptador que escribe más de 1 MiB en stderr quedaría bloqueado y parecería colgado.
 - Sin comentarios, sin `unsafe`; 300 líneas por archivo, 40 por función, 4 parámetros posicionales y 3 niveles de
   anidación.
 

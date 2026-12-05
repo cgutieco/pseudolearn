@@ -172,6 +172,29 @@ fn repeated_programs_reuse_one_executable_and_nothing_is_left_behind() -> std::i
 }
 
 #[test]
+fn more_distinct_programs_than_cache_slots_each_run_their_own_code() -> std::io::Result<()> {
+    let temporary = Temporary::new()?;
+    let requests: Vec<Value> = (0..34)
+        .map(|number| {
+            execute(
+                &format!("Algoritmo P\nEscribir {number};\nFinAlgoritmo\n"),
+                &[],
+            )
+        })
+        .collect();
+    let replies = converse(&temporary, &requests, true)?;
+    let outputs: Vec<Value> = replies
+        .iter()
+        .filter(|reply| reply["kind"] == json!("execute"))
+        .map(|reply| reply["output"].clone())
+        .collect();
+    let expected: Vec<Value> = (0..34).map(|number| json!(format!("{number}\n"))).collect();
+    assert_eq!(outputs, expected);
+    assert_eq!(temporary.leftovers()?, 0);
+    Ok(())
+}
+
+#[test]
 fn closing_the_input_without_a_shutdown_also_cleans_up() -> std::io::Result<()> {
     let temporary = Temporary::new()?;
     let replies = converse(&temporary, &[execute(DOUBLE, &["1"])], false)?;

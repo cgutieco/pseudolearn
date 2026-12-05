@@ -35,23 +35,62 @@ impl ExecutableCache {
     }
 
     pub fn executable_for(&mut self, object: &[u8]) -> Result<PathBuf> {
+        self.executable_for_with(object, |bytes, output| {
+            link_executable(bytes, output)
+                .map_err(|failure| std::io::Error::other(format!("{failure:?}")))
+        })
+    }
+
+    pub fn executable_for_with(
+        &mut self,
+        object: &[u8],
+        link: impl Fn(&[u8], &Path) -> Result<()>,
+    ) -> Result<PathBuf> {
         if let Some(found) = self.entries.iter().find(|entry| entry.object == object) {
             return Ok(found.path.clone());
         }
-        if self.entries.len() >= CAPACITY {
-            let oldest = self.entries.remove(0);
-            let _removed = std::fs::remove_file(oldest.path);
-        }
-        self.counter = self.counter.saturating_add(1);
-        let path = self.directory.join(format!("program_{}", self.counter));
-        link_executable(object, &path)
-            .map_err(|failure| std::io::Error::other(format!("{failure:?}")))?;
+        let path = if self.entries.len() >= CAPACITY {
+            let slot = self.entries.remove(0).path;
+            self.relink_slot(object, &slot, link)?;
+            slot
+        } else {
+            self.counter = self.counter.saturating_add(1);
+            let path = self.directory.join(format!("program_{}", self.counter));
+            link(object, &path)?;
+            path
+        };
         self.entries.push(CachedExecutable {
             object: object.to_vec(),
             path: path.clone(),
         });
         Ok(path)
     }
+
+    fn relink_slot(
+        &self,
+        object: &[u8],
+        slot: &Path,
+        link: impl Fn(&[u8], &Path) -> Result<()>,
+    ) -> Result<()> {
+        let staging = self.directory.join("staging");
+        let outcome = link(object, &staging).and_then(|()| rewrite_in_place(&staging, slot));
+        if outcome.is_err() {
+            let _removed = std::fs::remove_file(slot);
+            let _staged = std::fs::remove_file(&staging);
+        }
+        outcome
+    }
+}
+
+fn rewrite_in_place(staging: &Path, slot: &Path) -> Result<()> {
+    let mut source = std::fs::File::open(staging)?;
+    let mut target = std::fs::OpenOptions::new()
+        .write(true)
+        .truncate(true)
+        .open(slot)?;
+    std::io::copy(&mut source, &mut target)?;
+    target.sync_all()?;
+    std::fs::remove_file(staging)
 }
 
 impl Drop for ExecutableCache {

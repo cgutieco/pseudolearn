@@ -112,3 +112,55 @@ fn agent_sheet_fails_without_settings_or_resources() -> Result<(), String> {
     assert!(!fixture.root.join("out/es.md").exists());
     Ok(())
 }
+
+#[test]
+fn restricted_property_runs_need_an_output_and_keep_the_subject_evidence() -> Result<(), String> {
+    let fixture = support::Fixture::create()?;
+    let evidence = fixture.root.join("results/properties-aot.json");
+    std::fs::create_dir_all(fixture.root.join("results")).map_err(|error| error.to_string())?;
+    std::fs::write(&evidence, "{\"kept\":true}\n").map_err(|error| error.to_string())?;
+    for (option, value) in [
+        ("--only", "RT.ABI"),
+        ("--property", "RT.ABI@1.0.0#P1"),
+        ("--sample", "3"),
+        ("--samples", "2"),
+        ("--seed", "9"),
+    ] {
+        let output = fixture.execute(&[
+            "conform",
+            "--subject",
+            "aot",
+            "--operation",
+            "properties",
+            option,
+            value,
+        ])?;
+        assert!(!output.status.success());
+        assert!(
+            String::from_utf8_lossy(&output.stderr)
+                .contains("SEE-PROPERTY: a restricted run needs --output")
+        );
+    }
+    let kept = std::fs::read_to_string(&evidence).map_err(|error| error.to_string())?;
+    assert_eq!(kept, "{\"kept\":true}\n");
+    Ok(())
+}
+
+#[test]
+fn property_runs_reject_a_zero_worker_count() -> Result<(), String> {
+    let fixture = support::Fixture::create()?;
+    let output = fixture.execute(&[
+        "conform",
+        "--subject",
+        "aot",
+        "--operation",
+        "properties",
+        "--workers",
+        "0",
+    ])?;
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("--workers needs at least one worker")
+    );
+    Ok(())
+}

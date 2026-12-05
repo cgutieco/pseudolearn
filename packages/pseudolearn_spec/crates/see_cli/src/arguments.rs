@@ -24,6 +24,7 @@ const ALLOWED_OPTIONS: &[&str] = &[
     "output",
     "input",
     "count",
+    "workers",
 ];
 
 fn parse_option(

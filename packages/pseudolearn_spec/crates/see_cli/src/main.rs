@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod adapter_build;
 mod agent_sheet;
 mod arguments;
 mod bindings;
@@ -12,9 +13,13 @@ mod math_contrast;
 mod math_verdicts;
 mod native_artifacts;
 mod native_properties;
+mod property_evidence_files;
 mod property_execution;
 mod property_registry;
 mod property_selection;
+mod property_sessions;
+mod property_worker;
+mod property_workers;
 mod resources;
 mod rule_status;
 mod runtime_fixtures;
@@ -39,7 +44,22 @@ fn main() -> std::process::ExitCode {
 }
 
 #[cfg(test)]
+mod adapter_build_tests;
+
+#[cfg(test)]
+mod native_artifacts_tests;
+
+#[cfg(test)]
 mod native_properties_tests;
+
+#[cfg(test)]
+mod property_evidence_files_tests;
+
+#[cfg(test)]
+mod property_worker_tests;
+
+#[cfg(test)]
+mod property_workers_tests;
 
 #[cfg(test)]
 mod rule_status_tests;

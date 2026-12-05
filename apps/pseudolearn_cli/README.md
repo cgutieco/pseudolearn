@@ -117,6 +117,13 @@ Destinos de `compilar`: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-u
   `pseudolearn_aot_rt`; los tramos `error_ranges` pertenecen al flujo unido de la VM.
   `tests/aot_language_constructs_parity.rs` ejecuta en nativo los programas de aceptación de construcciones (registros,
   genéricos, variantes y liberación por ámbito).
+- **La caché de ejecutables nativos reutiliza las ranuras**: guarda 32 programas, cifra que solo alcanza una sesión
+  larga de `--see-adapter aot` (`ejecutar --nativo` crea una caché por ejecución). Al expulsar el más antiguo, enlaza el
+  nuevo en un archivo provisional y reescribe sus bytes sobre la ruta y el inodo de la ranura. En macOS, el primer
+  lanzamiento de un ejecutable nunca visto cuesta 110–150 ms, y relanzar un inodo ya lanzado, entre 4,5 y 8,3 ms; con
+  ranuras nuevas, cada programa distinto pagaba ese primer lanzamiento. Si el enlace falla, la ranura se borra y ninguna
+  entrada apunta a bytes viejos. `pseudo compilar` no usa esta caché: conserva copia y renombrado para no dejar a medias
+  la salida de la persona. Solo se midió en macOS arm64.
 - **Canales en la vista Variables**: la API publica un canal como `{"canal":{identidad,capacidad,abierto,en_cola}}` y el
   adaptador DAP lo muestra como `canal(<identidad>) <en_cola>/<capacidad> abierto|cerrado`
   (`dap_variables::display_value`); antes caía en el JSON crudo. La variable se llama `stream`, no `stream.identity`. El

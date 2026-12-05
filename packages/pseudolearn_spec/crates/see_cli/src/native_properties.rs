@@ -1,63 +1,85 @@
-use crate::{arguments::Arguments, storage};
-use see_conformance::protocol::Session;
+use crate::arguments::Arguments;
+use crate::native_artifacts::ArtifactRequest;
+use crate::subject_adapters::PreparedAdapter;
+use see_conformance::protocol::{Session, SessionLimits, SessionRole};
 use see_model::{
     Corpus,
     contract::Vocabulary,
     properties::{Counterexample, PropertyBinding, PropertyExecutor, PropertyRun},
 };
 use serde_json::{Value, json};
+use std::path::Path;
 use std::time::Duration;
 
-pub fn run(
-    binding: &PropertyBinding,
-    arguments: &Arguments,
-    corpus: &Corpus,
-    native: &mut Session,
-) -> Result<PropertyRun, String> {
-    let vocabulary: Vocabulary =
-        storage::read_json(&arguments.root.join("specifications/cases/vocabulary.json"))?;
-    let status = crate::rule_status::RuleStatus::load(&arguments.root, "aot")?;
-    let cases: Vec<Value> = see_conformance::runtime_fixtures::cases(corpus, &vocabulary)?
-        .into_iter()
-        .filter(|fixture| status.case_is_measured(corpus, fixture))
-        .collect();
-    let (mut command, _) =
-        crate::subject_adapters::subject_configuration(arguments, corpus, "engine")?;
-    let mut oracle = Session::start(&mut command, Duration::from_secs(30))?;
-    let first = crate::property_selection::number(arguments, "sample")?.unwrap_or(0);
-    let requests = requests(binding, &cases, (&vocabulary, first))?;
-    let report = run_requests(binding, arguments, native, (&mut oracle, &requests))?;
-    let _stderr = oracle.finish()?;
-    Ok(report)
+pub(crate) struct NativeOracle {
+    session: Session,
+    cases: Vec<Value>,
+    vocabulary: Vocabulary,
 }
 
-fn run_requests(
+impl NativeOracle {
+    pub(crate) fn start(
+        arguments: &Arguments,
+        corpus: &Corpus,
+        engine: &PreparedAdapter,
+    ) -> Result<Self, String> {
+        let vocabulary: Vocabulary = crate::storage::read_json(
+            &arguments.root.join("specifications/cases/vocabulary.json"),
+        )?;
+        let status = crate::rule_status::RuleStatus::load(&arguments.root, "aot")?;
+        let cases: Vec<Value> = see_conformance::runtime_fixtures::cases(corpus, &vocabulary)?
+            .into_iter()
+            .filter(|fixture| status.case_is_measured(corpus, fixture))
+            .collect();
+        let limits = SessionLimits {
+            role: SessionRole::Oracle,
+            startup: Duration::from_secs(30),
+            request: Duration::from_secs(30),
+        };
+        let session = Session::start_with_timeouts(&mut engine.command(), limits)?;
+        Ok(Self {
+            session,
+            cases,
+            vocabulary,
+        })
+    }
+
+    pub(crate) fn finish(mut self) -> Result<String, String> {
+        self.session.finish()
+    }
+}
+
+pub(crate) struct NativeContext<'run> {
+    pub(crate) arguments: &'run Arguments,
+    pub(crate) subject: &'run mut Session,
+    pub(crate) oracle: &'run mut NativeOracle,
+    pub(crate) compiler: Option<&'run Path>,
+}
+
+pub(crate) fn run(
     binding: &PropertyBinding,
-    arguments: &Arguments,
-    native: &mut Session,
-    input: (&mut Session, &[Value]),
+    native: &mut NativeContext<'_>,
 ) -> Result<PropertyRun, String> {
-    let (oracle, requests) = input;
+    let first = crate::property_selection::number(native.arguments, "sample")?.unwrap_or(0);
+    let requests = requests(
+        binding,
+        &native.oracle.cases,
+        (&native.oracle.vocabulary, first),
+    )?;
     let mut report = initial_report(binding)?;
     for (index, request) in requests.iter().enumerate() {
-        let expected = oracle.request(request)?;
-        let actual_request = native_request(binding, request)?;
-        let actual = if crate::native_artifacts::supports(binding.executor) {
-            crate::native_artifacts::check(binding, arguments, request, &expected)?
-        } else {
-            native.request(&actual_request)?
-        };
-        let (expected, actual) = if crate::native_artifacts::supports(binding.executor) {
-            (json!({"passed":true}), actual)
-        } else {
-            (contract(&expected), contract(&actual))
-        };
+        let sample = sample_number(native.arguments, index)?;
+        let located =
+            |error: String| format!("{error}; property {}; sample {sample}", binding.reference);
+        let expected = native.oracle.session.request(request).map_err(located)?;
+        let (expected, actual) =
+            observe(binding, native, (request, &expected), sample).map_err(located)?;
         if expected != actual {
             report.verdict = "incumple".to_owned();
             report.counterexample = Some(counterexample(
                 binding,
                 request,
-                sample_number(arguments, index)?,
+                sample,
                 (expected, actual),
             )?);
             break;
@@ -65,6 +87,34 @@ fn run_requests(
         report.completed = report.completed.saturating_add(1);
     }
     Ok(report)
+}
+
+fn observe(
+    binding: &PropertyBinding,
+    native: &mut NativeContext<'_>,
+    exchange: (&Value, &Value),
+    sample: usize,
+) -> Result<(Value, Value), String> {
+    let (request, expected) = exchange;
+    if !crate::native_artifacts::supports(binding.executor) {
+        let actual = native.subject.request(&native_request(binding, request)?)?;
+        return Ok((contract(expected), contract(&actual)));
+    }
+    let pseudo = native
+        .compiler
+        .ok_or("SEE-PROPERTY: artifact properties need the pseudo adapter of the subject")?;
+    let actual = crate::native_artifacts::check(&ArtifactRequest {
+        binding,
+        request,
+        expected,
+        pseudo,
+        sample: u32::try_from(sample).map_err(|error| error.to_string())?,
+    })?;
+    Ok((json!({"passed":true}), actual))
+}
+
+pub(crate) fn needs_oracle(executors: impl IntoIterator<Item = PropertyExecutor>) -> bool {
+    executors.into_iter().any(supports)
 }
 
 fn requests(

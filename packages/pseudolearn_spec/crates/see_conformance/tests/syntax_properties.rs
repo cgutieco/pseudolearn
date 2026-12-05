@@ -29,6 +29,7 @@ fn verdict(
         subject: "engine",
         first_sample: 0,
         exhaustive: false,
+        sample_count: None,
     };
     let binding = PropertyBinding {
         reference: "TEST.MODEL@0.1.0#P1".to_owned(),

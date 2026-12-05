@@ -42,6 +42,7 @@ fn measured(
         subject: "engine",
         first_sample: 0,
         exhaustive: false,
+        sample_count: None,
     };
     let mut subject = Subject {
         hello: json!({"capabilities":["execute", "observe", "gc_stress", "api"]}),
@@ -69,6 +70,7 @@ fn deterministic_repetition_reports_first_counterexample_and_replay() -> Result<
     let failure = report.counterexample.ok_or("Missing counterexample")?;
     assert_eq!(failure.sample, 0);
     assert!(failure.reproduction.contains(&"--sample".to_owned()));
+    assert!(failure.reproduction.contains(&"--output".to_owned()));
     assert!(
         failure
             .reproduction
@@ -115,6 +117,7 @@ fn missing_capability_and_zero_samples_never_pass() -> Result<(), String> {
         subject: "engine",
         first_sample: 0,
         exhaustive: false,
+        sample_count: None,
     };
     let mut subject = Subject {
         hello: json!({"capabilities":[]}),
@@ -261,6 +264,7 @@ fn scenarios_that_need_observation_are_skipped_for_subjects_without_it() -> Resu
         subject: "aot",
         first_sample: 0,
         exhaustive: false,
+        sample_count: None,
     };
     let good = json!({"output":"1\n", "termination":{"kind":"completed"}, "diagnostics":[]});
     let mut subject = Subject {

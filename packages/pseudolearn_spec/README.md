@@ -105,6 +105,21 @@ Los sujetos activos son `engine`, `aot`, `service`, `cli` y `app`; cada uno se l
   subir la versión y declarar `cambio` falla con `SEE-HASH`; se subirá una vez por especificación y publicación, y
   `see lock` actualiza el ancla al publicar.
 - Los sujetos solo se alcanzan por proceso: un sujeto bloqueado es un error operativo, nunca cumplimiento.
+- `see conform` compila el adaptador del sujeto con `cargo build` antes de abrir la sesión y lanza el ejecutable que
+  Cargo informa. Así, una recompilación nunca consume el tiempo de espera del saludo y un árbol desactualizado falla al
+  principio, con la salida de Cargo visible. Cada invocación compila una vez por sujeto.
+- En `--operation properties`, el oráculo del motor de las propiedades nativas se abre una sola vez por sesión del
+  sujeto, antes del primer vínculo, y los ejecutores de artefactos usan el `pseudo` recién compilado del sujeto, nunca
+  una ruta fija de `target/`.
+- Si una corrida de propiedades falla a mitad, los informes terminados se guardan en `<salida>.partial.json` con el
+  error al final de `stderr`. Ese archivo nunca alimenta la matriz. Una corrida restringida (`--only`, `--property`,
+  `--sample`, `--samples` o `--seed`) exige `--output`, para no sustituir la evidencia completa del sujeto.
+- `--workers <n>` (por defecto 1) reparte los vínculos entre `n` sesiones del sujeto, cada una con su oráculo si lo
+  necesita, y exige que todas anuncien la misma `subject_version`. Los vínculos que no son nativos y cuyo coste supera el
+  total entre `4n` se dividen en fragmentos contiguos con tantas muestras como quepan en ese límite, y al menos una
+  muestra por fragmento; el coste cuenta las peticiones de cada muestra. Al fusionar, si todos cumplen se suman;
+  si alguno incumple, gana el contraejemplo de menor muestra, con lo que el informe coincide con el de una corrida en
+  serie. Con `n = 1` el orden y el resultado son los de siempre.
 - Las propiedades `LIB.TIME#P1` (ida y vuelta ISO de `FechaHora`) y `LIB.CORE.CONVERSION#P1` (ida y vuelta de
   `Decimales` sobre reales diádicos sembrados) tienen generador propio (`time_iso_roundtrip` y `decimals_roundtrip`) y
   comparan contra un oráculo derivado de la regla, no contra la salida del motor.
@@ -126,6 +141,7 @@ Se ejecutan desde `packages/pseudolearn_spec`. `see` es `cargo run -p see_cli --
 | Grafo de dependencias                      | `see graph [--focus ID] [--dot]`                                     |
 | Contrastar un sujeto                       | `see conform --subject <engine\|aot\|service\|cli\|app> [--only ID]` |
 | Contrastar sus propiedades                 | `see conform --subject engine --operation properties`                |
+| Propiedades AOT en paralelo                | `see conform --subject aot --operation properties --workers <n>`     |
 | Matriz regla × sujeto                      | `see matrix`                                                         |
 | Regenerar o comprobar la exportación       | `see export [--check]`                                               |
 | Regenerar o comprobar las fichas de agente | `see agent-sheet [--check]`                                          |
