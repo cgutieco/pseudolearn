@@ -35,14 +35,16 @@ El binario se llama `see`. `main.rs` interpreta los argumentos (`arguments.rs`) 
 | `new`, `validate`, `graph`, `impact`               | `commands`, `templates`, `storage`                                                                          |
 | `lock`, `diff`                                     | `storage` y `history` (clasificación contra una revisión de Git)                                            |
 | `export`, `agent-sheet`                            | `resources` y `agent_sheet`: generan o comprueban (`--check`) los artefactos                                |
-| `conform`, `matrix`, `feature`                     | `conformance`, `subject_adapters`, `bindings`, `rule_status`, `structural_evidence`                         |
-| `conform --operation properties`                   | `property_execution`, `property_registry`, `property_selection`, `native_properties`, `native_artifacts`    |
+| `conform`, `matrix`, `feature`                     | `conformance`, `subject_adapters`, `adapter_build`, `bindings`, `rule_status`, `structural_evidence`        |
+| `conform --operation properties`                   | `property_execution`, `property_registry`, `property_selection`, `property_sessions`, `property_worker`, `property_workers`, `property_evidence_files`, `native_properties`, `native_artifacts` |
 | `differential`, `target-parity`, `budget`          | `differential`, `target_parity` y `target_evidence`, `e10`: evidencia comparativa entre sujetos y objetivos |
 | `runtime-fixtures`, `math-arguments`, `math-check` | `runtime_fixtures`, `math_contrast` y `math_verdicts`                                                       |
 
 `bindings.rs` fija dónde está el manifiesto de vínculos de cada sujeto (`conformance.yaml` del paquete para `see`,
 y el `conformance*.yaml` de cada miembro para `engine`, `aot`, `service`, `cli` y `app`). `subject_adapters.rs` fija
-cómo se lanza cada uno.
+cómo se compila y se lanza cada uno; `adapter_build.rs` ejecuta `cargo build` y lee del flujo JSON de Cargo la ruta del
+ejecutable. `property_workers.rs` reparte y fusiona el trabajo de las propiedades con funciones puras,
+`property_sessions.rs` abre las sesiones y `property_worker.rs` recorre la cola de cada una.
 
 ## Flujo principal
 
@@ -57,8 +59,9 @@ flowchart LR
     evidence --> matrix["matriz y regresiones"]
 ```
 
-Los sujetos se lanzan con `cargo run` en su miembro (`engine` y `service` desde `pseudolearn_engine`, `cli` y `aot`
-desde `apps/pseudolearn_cli`) o con `dart run` para `app`. Un sujeto cuyo manifiesto está `retirado` no se lanza:
+Los sujetos se compilan con `cargo build` en su miembro (`engine` y `service` desde `pseudolearn_engine`, `cli` y `aot`
+desde `apps/pseudolearn_cli`) y se lanza el ejecutable producido, o se lanzan con `dart run` para `app`. Un sujeto
+cuyo manifiesto está `retirado` no se lanza:
 produce `SEE-SUBJECT-RETIRED`.
 
 ## Reglas que conviene saber
@@ -83,6 +86,7 @@ Desde `packages/pseudolearn_spec`. `see` es `cargo run -p see_cli --bin see --`;
 | Ver o comprobar los anclajes               | `see lock` · `see lock --check`                      |
 | Comparar contra una revisión de Git        | `see diff <rev>`                                                     |
 | Contrastar un sujeto                       | `see conform --subject <engine\|aot\|service\|cli\|app> [--only ID]` |
+| Propiedades en paralelo                    | `see conform --subject aot --operation properties --workers <n>`     |
 | Matriz regla × sujeto                      | `see matrix [--subject SUJETO]`                                      |
 | Regenerar o comprobar la exportación       | `see export [--check]`                                               |
 | Regenerar o comprobar las fichas de agente | `see agent-sheet [--check]`                                          |

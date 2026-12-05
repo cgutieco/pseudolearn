@@ -32,6 +32,7 @@ fn verdict(
         subject: "service",
         first_sample: 0,
         exhaustive: false,
+        sample_count: None,
     };
     let mut subject = Scripted {
         hello: json!({ "capabilities": capabilities }),

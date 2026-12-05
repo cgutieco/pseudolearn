@@ -1,8 +1,49 @@
+use crate::protocol_streams::{WriteRequest, read_errors, read_responses, write_requests};
 use serde_json::Value;
-use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{Receiver, Sender, channel, sync_channel};
-use std::time::Duration;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SessionRole {
+    Subject,
+    Oracle,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct SessionLimits {
+    pub role: SessionRole,
+    pub startup: Duration,
+    pub request: Duration,
+}
+
+#[derive(Clone, Copy)]
+enum SessionPhase {
+    Startup,
+    Request,
+}
+
+enum Interruption {
+    Timeout,
+    OutputClosed,
+    InputClosed(String),
+}
+
+impl From<RecvTimeoutError> for Interruption {
+    fn from(error: RecvTimeoutError) -> Self {
+        match error {
+            RecvTimeoutError::Timeout => Self::Timeout,
+            RecvTimeoutError::Disconnected => Self::OutputClosed,
+        }
+    }
+}
+
+struct PendingExchange {
+    phase: SessionPhase,
+    kind: String,
+    limit: Duration,
+    started: Instant,
+}
 
 pub struct Session {
     child: Child,
@@ -10,76 +51,82 @@ pub struct Session {
     responses: Receiver<Result<String, String>>,
     errors: Receiver<String>,
     pub hello: Value,
-    timeout: Duration,
+    limits: SessionLimits,
 }
 
 impl Session {
     pub fn start(command: &mut Command, timeout: Duration) -> Result<Self, String> {
-        Self::start_with_timeouts(command, timeout, timeout)
+        Self::start_with_timeouts(
+            command,
+            SessionLimits {
+                role: SessionRole::Subject,
+                startup: timeout,
+                request: timeout,
+            },
+        )
     }
 
     pub fn start_with_timeouts(
         command: &mut Command,
-        startup_timeout: Duration,
-        request_timeout: Duration,
+        limits: SessionLimits,
     ) -> Result<Self, String> {
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| {
+                format!(
+                    "SEE-PROTOCOL: {} adapter did not start: {error}",
+                    role_name(limits.role)
+                )
+            })?;
         let input = child.stdin.take().ok_or("Missing adapter stdin")?;
         let output = child.stdout.take().ok_or("Missing adapter stdout")?;
         let stderr = child.stderr.take().ok_or("Missing adapter stderr")?;
-        let responses = read_responses(output);
-        let errors = read_errors(stderr);
         let mut session = Self {
             child,
             writer: write_requests(input),
-            responses,
-            errors,
+            responses: read_responses(output),
+            errors: read_errors(stderr),
             hello: Value::Null,
-            timeout: request_timeout,
+            limits,
         };
-        session.hello = session.request_with_timeout(
+        session.hello = session.exchange(
             &serde_json::json!({"kind":"hello","protocol":"see-protocol/1"}),
-            startup_timeout,
+            SessionPhase::Startup,
         )?;
         validate_hello(&session.hello)?;
         Ok(session)
     }
 
     pub fn request(&mut self, request: &Value) -> Result<Value, String> {
-        self.request_with_timeout(request, self.timeout)
+        self.exchange(request, SessionPhase::Request)
     }
 
-    fn request_with_timeout(
-        &mut self,
-        request: &Value,
-        timeout: Duration,
-    ) -> Result<Value, String> {
+    fn exchange(&mut self, request: &Value, phase: SessionPhase) -> Result<Value, String> {
         let bytes = serde_json::to_vec(request).map_err(|error| error.to_string())?;
         if bytes.len() > 1_048_576 {
             return Err("SEE-PROTOCOL: oversized request".to_owned());
         }
-        let (sender, completion) = channel();
-        self.writer
-            .send(WriteRequest {
-                bytes,
-                completion: sender,
-            })
-            .map_err(|error| error.to_string())?;
-        completion
-            .recv_timeout(timeout)
-            .map_err(|error| format!("SEE-PROTOCOL: write timeout: {error}"))??;
-        let line = self.responses.recv_timeout(timeout).map_err(|error| {
-            let stderr = self
-                .errors
-                .recv_timeout(Duration::from_millis(100))
-                .unwrap_or_default();
-            format!("SEE-PROTOCOL: adapter timeout or EOF: {error}; stderr: {stderr}")
-        })??;
+        let pending = PendingExchange {
+            phase,
+            kind: request
+                .get("kind")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown")
+                .to_owned(),
+            limit: match phase {
+                SessionPhase::Startup => self.limits.startup,
+                SessionPhase::Request => self.limits.request,
+            },
+            started: Instant::now(),
+        };
+        self.send(bytes, &pending)?;
+        let line = self
+            .responses
+            .recv_timeout(remaining(&pending))
+            .map_err(|error| self.failure(&pending, error.into()))??;
         let response: Value = serde_json::from_str(&line)
             .map_err(|error| format!("SEE-PROTOCOL: malformed JSON: {error}"))?;
         if response.get("kind") != request.get("kind") {
@@ -91,10 +138,53 @@ impl Session {
         Ok(response)
     }
 
+    fn send(&self, bytes: Vec<u8>, pending: &PendingExchange) -> Result<(), String> {
+        let (sender, completion) = channel();
+        self.writer
+            .send(WriteRequest {
+                bytes,
+                completion: sender,
+            })
+            .map_err(|_| self.failure(pending, writer_stopped()))?;
+        completion
+            .recv_timeout(pending.limit)
+            .map_err(|error| match error {
+                RecvTimeoutError::Timeout => self.failure(pending, Interruption::Timeout),
+                RecvTimeoutError::Disconnected => self.failure(pending, writer_stopped()),
+            })?
+            .map_err(|error| self.failure(pending, Interruption::InputClosed(error)))
+    }
+
+    fn failure(&self, pending: &PendingExchange, interruption: Interruption) -> String {
+        let role = role_name(self.limits.role);
+        let phase = phase_name(pending.phase);
+        let stderr = self
+            .errors
+            .recv_timeout(Duration::from_millis(100))
+            .unwrap_or_default();
+        match interruption {
+            Interruption::Timeout => format!(
+                "SEE-PROTOCOL: {role} {phase} timeout after {} ms (limit {}), kind {}; stderr: {stderr}",
+                pending.started.elapsed().as_millis(),
+                limit_text(pending.limit),
+                pending.kind
+            ),
+            Interruption::OutputClosed => format!(
+                "SEE-PROTOCOL: {role} adapter closed its output during {phase}, kind {}; stderr: {stderr}",
+                pending.kind
+            ),
+            Interruption::InputClosed(cause) => format!(
+                "SEE-PROTOCOL: {role} adapter closed its input during {phase}, kind {}: {cause}; stderr: {stderr}",
+                pending.kind
+            ),
+        }
+    }
+
     pub fn finish(&mut self) -> Result<String, String> {
         self.request(&serde_json::json!({"kind":"shutdown"}))?;
-        let deadline = std::time::Instant::now()
-            .checked_add(self.timeout)
+        let role = role_name(self.limits.role);
+        let deadline = Instant::now()
+            .checked_add(self.limits.request)
             .ok_or("SEE-PROTOCOL: time overflow")?;
         while self
             .child
@@ -102,8 +192,11 @@ impl Session {
             .map_err(|error| error.to_string())?
             .is_none()
         {
-            if std::time::Instant::now() >= deadline {
-                return Err("SEE-PROTOCOL: shutdown timeout".to_owned());
+            if Instant::now() >= deadline {
+                return Err(format!(
+                    "SEE-PROTOCOL: {role} shutdown timeout (limit {})",
+                    limit_text(self.limits.request)
+                ));
             }
             std::thread::sleep(Duration::from_millis(10));
         }
@@ -113,11 +206,15 @@ impl Session {
             .map_err(|error| error.to_string())?
             .is_some_and(|status| !status.success())
         {
-            return Err("SEE-PROTOCOL: adapter exited unsuccessfully".to_owned());
+            return Err(format!(
+                "SEE-PROTOCOL: {role} adapter exited unsuccessfully during shutdown"
+            ));
         }
         self.errors
-            .recv_timeout(self.timeout)
-            .map_err(|error| error.to_string())
+            .recv_timeout(self.limits.request)
+            .map_err(|error| {
+                format!("SEE-PROTOCOL: {role} stderr not collected during shutdown: {error}")
+            })
     }
 }
 
@@ -128,40 +225,34 @@ impl Drop for Session {
     }
 }
 
-fn read_responses(output: std::process::ChildStdout) -> Receiver<Result<String, String>> {
-    let (sender, receiver) = sync_channel(4);
-    std::thread::spawn(move || {
-        let mut reader = BufReader::new(output);
-        loop {
-            let mut line = String::new();
-            let result = reader.by_ref().take(1_048_577).read_line(&mut line);
-            let response = match result {
-                Ok(0) => break,
-                Ok(length) if length > 1_048_576 => {
-                    Err("SEE-PROTOCOL: oversized response".to_owned())
-                }
-                Ok(_) => Ok(line),
-                Err(error) => Err(error.to_string()),
-            };
-            if sender.send(response).is_err() {
-                break;
-            }
-        }
-    });
-    receiver
+fn writer_stopped() -> Interruption {
+    Interruption::InputClosed("input writer stopped".to_owned())
 }
 
-fn read_errors(stderr: std::process::ChildStderr) -> Receiver<String> {
-    let (sender, receiver) = channel();
-    std::thread::spawn(move || {
-        let mut text = String::new();
-        let outcome = stderr.take(1_048_576).read_to_string(&mut text);
-        if let Err(error) = outcome {
-            text.push_str(&error.to_string());
-        }
-        let _sent = sender.send(text);
-    });
-    receiver
+fn remaining(pending: &PendingExchange) -> Duration {
+    pending.limit.saturating_sub(pending.started.elapsed())
+}
+
+fn role_name(role: SessionRole) -> &'static str {
+    match role {
+        SessionRole::Subject => "subject",
+        SessionRole::Oracle => "oracle",
+    }
+}
+
+fn phase_name(phase: SessionPhase) -> &'static str {
+    match phase {
+        SessionPhase::Startup => "startup",
+        SessionPhase::Request => "request",
+    }
+}
+
+fn limit_text(limit: Duration) -> String {
+    if limit.subsec_nanos() == 0 {
+        format!("{} s", limit.as_secs())
+    } else {
+        format!("{} ms", limit.as_millis())
+    }
 }
 
 fn validate_hello(hello: &Value) -> Result<(), String> {
@@ -187,26 +278,4 @@ fn validate_hello(hello: &Value) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-struct WriteRequest {
-    bytes: Vec<u8>,
-    completion: Sender<Result<(), String>>,
-}
-
-fn write_requests(mut input: std::process::ChildStdin) -> Sender<WriteRequest> {
-    let (sender, receiver) = channel::<WriteRequest>();
-    std::thread::spawn(move || {
-        for request in receiver {
-            let result = input
-                .write_all(&request.bytes)
-                .and_then(|_| input.write_all(b"\n"))
-                .and_then(|_| input.flush())
-                .map_err(|error| error.to_string());
-            if request.completion.send(result).is_err() {
-                break;
-            }
-        }
-    });
-    sender
 }

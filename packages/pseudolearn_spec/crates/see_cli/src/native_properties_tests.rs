@@ -30,3 +30,20 @@ fn artifact_properties_skip_cases_that_simulate_a_host() {
     assert!(super::native_properties::simulates_no_host(&real));
     assert!(super::native_properties::simulates_no_host(&absent));
 }
+
+#[test]
+fn only_selections_with_native_executors_need_an_engine_oracle() {
+    use see_model::properties::PropertyExecutor;
+    assert!(super::native_properties::needs_oracle([
+        PropertyExecutor::Determinism,
+        PropertyExecutor::NativeRoots,
+    ]));
+    assert!(super::native_properties::needs_oracle([
+        PropertyExecutor::NativeEnvironment
+    ]));
+    assert!(!super::native_properties::needs_oracle([
+        PropertyExecutor::Determinism,
+        PropertyExecutor::GcTransparency,
+    ]));
+    assert!(!super::native_properties::needs_oracle([]));
+}

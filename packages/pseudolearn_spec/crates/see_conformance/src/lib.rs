@@ -9,6 +9,7 @@ mod math_power_arguments;
 mod math_sampling;
 pub mod memory_fixtures;
 pub mod protocol;
+mod protocol_streams;
 mod recording_replay;
 mod recording_tape_mutation;
 pub mod requests;
@@ -45,6 +46,9 @@ pub mod event_identity;
 mod property_revision_tests;
 
 mod property_cli;
+
+#[cfg(test)]
+mod properties_tests;
 
 #[cfg(test)]
 mod property_cli_tests;

@@ -66,5 +66,7 @@ fn reproduction(binding: &PropertyBinding, subject: &str, sample: u32) -> Vec<St
         sample.to_string(),
         "--samples".to_owned(),
         "1".to_owned(),
+        "--output".to_owned(),
+        "results/property-reproduction.json".to_owned(),
     ]
 }

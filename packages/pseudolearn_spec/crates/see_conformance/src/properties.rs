@@ -27,6 +27,7 @@ pub struct PropertyContext<'corpus> {
     pub subject: &'corpus str,
     pub first_sample: u32,
     pub exhaustive: bool,
+    pub sample_count: Option<u32>,
 }
 
 pub fn run(
@@ -37,19 +38,37 @@ pub fn run(
     if !crate::property_comparison::available(binding.executor, subject.declaration()) {
         return crate::property_evidence::pending(binding);
     }
+    let scenarios = scenarios_for(binding, context, subject.declaration())?;
+    run_samples(binding, context, subject, &scenarios)
+}
+
+pub fn planned(
+    binding: &PropertyBinding,
+    context: &PropertyContext<'_>,
+    declaration: &Value,
+) -> Result<Option<u32>, String> {
+    if !crate::property_comparison::available(binding.executor, declaration) {
+        return Ok(None);
+    }
+    let scenarios = scenarios_for(binding, context, declaration)?;
+    planned_samples(binding.samples, context.exhaustive, scenarios.len()).map(Some)
+}
+
+fn scenarios_for(
+    binding: &PropertyBinding,
+    context: &PropertyContext<'_>,
+    declaration: &Value,
+) -> Result<Vec<Scenario>, String> {
     let compilation = binding.executor == see_model::properties::PropertyExecutor::CliIrRoundtrip;
     let scenarios = if compilation {
         property_scenarios::compilations(context.corpus, context.vocabulary)?
     } else {
         property_scenarios::executions(context.corpus, context.vocabulary)?
     };
-    let scenarios: Vec<Scenario> = scenarios
+    Ok(scenarios
         .into_iter()
-        .filter(|scenario| {
-            compilation || property_scenarios::runnable_by(scenario, subject.declaration())
-        })
-        .collect();
-    run_samples(binding, context, subject, &scenarios)
+        .filter(|scenario| compilation || property_scenarios::runnable_by(scenario, declaration))
+        .collect())
 }
 
 fn run_samples(
@@ -59,7 +78,7 @@ fn run_samples(
     scenarios: &[Scenario],
 ) -> Result<PropertyRun, String> {
     let mut report = crate::property_evidence::pending(binding)?;
-    report.samples = planned_samples(binding.samples, context.exhaustive, scenarios.len())?;
+    report.samples = sample_total(binding.samples, context, scenarios.len())?;
     for offset in 0..report.samples {
         let sample = context
             .first_sample
@@ -135,6 +154,17 @@ fn scenario(
         profile_of(sample),
         context.vocabulary,
     )
+}
+
+pub(crate) fn sample_total(
+    requested: u32,
+    context: &PropertyContext<'_>,
+    cases: usize,
+) -> Result<u32, String> {
+    match context.sample_count {
+        Some(count) => Ok(count),
+        None => planned_samples(requested, context.exhaustive, cases),
+    }
 }
 
 fn planned_samples(requested: u32, exhaustive: bool, cases: usize) -> Result<u32, String> {

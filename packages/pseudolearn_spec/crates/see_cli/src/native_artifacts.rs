@@ -1,4 +1,3 @@
-use crate::arguments::Arguments;
 use see_model::properties::{PropertyBinding, PropertyExecutor};
 use serde_json::{Value, json};
 use std::io::Write;
@@ -12,41 +11,60 @@ impl Drop for Sandbox {
     }
 }
 
-pub fn check(
-    binding: &PropertyBinding,
-    arguments: &Arguments,
-    request: &Value,
-    expected: &Value,
-) -> Result<Value, String> {
-    let sandbox = Sandbox(std::env::temp_dir().join(format!("see_native_{}", std::process::id())));
-    std::fs::create_dir_all(sandbox.0.join("temporary")).map_err(|error| error.to_string())?;
-    let executable = sandbox.0.join("program");
-    let source = sandbox.0.join("program.pseudo");
-    std::fs::write(
-        &source,
-        request["program"].as_str().ok_or("Missing program")?,
-    )
-    .map_err(|error| error.to_string())?;
-    let pseudo = arguments
-        .root
-        .join("../../apps/pseudolearn_cli/target/debug/pseudo")
-        .canonicalize()
-        .map_err(|error| error.to_string())?;
-    let build = compile(&pseudo, &sandbox.0, request)?;
+pub(crate) struct ArtifactRequest<'request> {
+    pub(crate) binding: &'request PropertyBinding,
+    pub(crate) request: &'request Value,
+    pub(crate) expected: &'request Value,
+    pub(crate) pseudo: &'request Path,
+    pub(crate) sample: u32,
+}
+
+pub(crate) fn sandbox_name(process: u32, executor: PropertyExecutor, sample: u32) -> String {
+    format!("see_native_{process}_{executor:?}_{sample}")
+}
+
+pub(crate) fn check(artifact: &ArtifactRequest<'_>) -> Result<Value, String> {
+    let (request, expected, pseudo) = (artifact.request, artifact.expected, artifact.pseudo);
+    if !pseudo.is_file() {
+        return Err(format!(
+            "SEE-PROPERTY: artifact compiler {} does not exist",
+            pseudo.display()
+        ));
+    }
+    let sandbox = prepared_sandbox(artifact)?;
+    let build = compile(pseudo, &sandbox.0, request)?;
     if !build.status.success() {
         return Ok(json!({"passed":false,"buildErrors":String::from_utf8_lossy(&build.stderr)}));
     }
-    std::fs::remove_file(&source).map_err(|error| error.to_string())?;
+    std::fs::remove_file(sandbox.0.join("program.pseudo")).map_err(|error| error.to_string())?;
+    let executable = sandbox.0.join("program");
     let first = run(&executable, request, true)?;
     let mut passed = first.stdout == expected["output"].as_str().unwrap_or("").as_bytes();
     passed &= verify(
-        binding,
+        artifact.binding,
         request,
         expected,
-        (&pseudo, &sandbox.0, &executable, &first),
+        (pseudo, &sandbox.0, &executable, &first),
     )?;
     passed &= clean(&sandbox.0.join("temporary"))? && clean_outputs(&sandbox.0)?;
     Ok(json!({"passed":passed}))
+}
+
+fn prepared_sandbox(artifact: &ArtifactRequest<'_>) -> Result<Sandbox, String> {
+    let sandbox = Sandbox(std::env::temp_dir().join(sandbox_name(
+        std::process::id(),
+        artifact.binding.executor,
+        artifact.sample,
+    )));
+    std::fs::create_dir_all(sandbox.0.join("temporary")).map_err(|error| error.to_string())?;
+    std::fs::write(
+        sandbox.0.join("program.pseudo"),
+        artifact.request["program"]
+            .as_str()
+            .ok_or("Missing program")?,
+    )
+    .map_err(|error| error.to_string())?;
+    Ok(sandbox)
 }
 
 fn compile(pseudo: &Path, directory: &Path, request: &Value) -> Result<Output, String> {

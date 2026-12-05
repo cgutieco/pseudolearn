@@ -1,4 +1,5 @@
 use crate::{arguments::Arguments, storage};
+use see_conformance::protocol::{SessionLimits, SessionRole};
 use see_model::{
     Corpus,
     contract::Vocabulary,
@@ -14,12 +15,12 @@ pub fn execute(arguments: &Arguments, corpus: &Corpus) -> Result<String, String>
         .options
         .get("subject")
         .ok_or("Missing --subject")?;
-    let (mut command, conformance) =
+    let (adapter, conformance) =
         crate::subject_adapters::subject_configuration(arguments, corpus, subject)?;
     let selected = select(arguments, corpus, subject)?;
     let vocabulary: Vocabulary =
         storage::read_json(&arguments.root.join("specifications/cases/vocabulary.json"))?;
-    let mut session = start_session(&mut command)?;
+    let mut session = start_session(&mut adapter.command())?;
     if session
         .hello
         .get("subject")
@@ -50,8 +51,11 @@ fn start_session(
 ) -> Result<see_conformance::protocol::Session, String> {
     see_conformance::protocol::Session::start_with_timeouts(
         command,
-        Duration::from_secs(60),
-        Duration::from_secs(15),
+        SessionLimits {
+            role: SessionRole::Subject,
+            startup: Duration::from_secs(60),
+            request: Duration::from_secs(15),
+        },
     )
 }
 
