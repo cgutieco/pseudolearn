@@ -107,6 +107,8 @@ mod mcp_command_tests;
 mod mcp_knowledge_tests;
 #[cfg(test)]
 mod mcp_program_tools_tests;
+#[cfg(test)]
+mod native_cache_tests;
 
 use check_command::execute_check;
 use error::CliError;
