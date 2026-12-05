@@ -14,6 +14,7 @@ mod effect_bytes_faults_tests;
 mod effect_channel;
 mod effect_console;
 mod effect_document;
+mod effect_local;
 mod effect_text_faults;
 #[cfg(test)]
 mod effect_text_faults_tests;

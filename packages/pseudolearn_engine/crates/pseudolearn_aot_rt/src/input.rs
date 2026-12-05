@@ -58,7 +58,9 @@ fn convert(entry: &mut Entry<'_>, kind: u32, text: &str) -> Result<Option<u64>, 
         KIND_BOOLEAN => boolean_word(text),
         KIND_CHARACTER => single_character(text),
         KIND_REFERENCE => {
-            let roots = entry.roots()?;
+            let points =
+                u64::try_from(text.chars().count()).map_err(|_| Trap::named("resourceLimit"))?;
+            let roots = entry.allocation_roots(pseudolearn_runtime::text_cells(points)?)?;
             let handle = new_text(&mut entry.engine.heap, text, false, &roots)?;
             Some(u64::from(handle.0))
         }

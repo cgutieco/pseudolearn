@@ -152,6 +152,9 @@ pub(crate) fn cells(heap: &mut Heap, handle: Handle, next: u64) -> Result<(), Me
         .binary_search_by_key(&handle, |block| block.handle)
         .map_err(|_| MemoryError::Internal)?;
     let block = heap.blocks.get_mut(index).ok_or(MemoryError::Internal)?;
+    if block.is_released() || next == crate::heap::RELEASED_CELLS {
+        return Err(MemoryError::Internal);
+    }
     let increase = next.saturating_sub(block.cells);
     block.cells = next;
     heap.allocated_cells = heap

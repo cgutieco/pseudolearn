@@ -10,7 +10,8 @@ pub extern "C" fn rt_aot_text_quote(
     handle: u32,
 ) -> u32 {
     run_entry(context, site, |entry| {
-        let roots = entry.roots()?;
+        let bound = pseudolearn_library::quote_cells_bound(&entry.engine.heap, Handle(handle))?;
+        let roots = entry.allocation_roots(bound)?;
         pseudolearn_library::quote_text(&mut entry.engine.heap, Handle(handle), &roots)
             .map(|handle| u64::from(handle.0))
             .map_err(Trap::from)

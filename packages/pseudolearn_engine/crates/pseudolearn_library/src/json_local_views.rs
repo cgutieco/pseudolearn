@@ -27,6 +27,13 @@ impl<'call> LocalJsonViewCall<'call> {
     }
 }
 
+pub fn is_local_json_view(operation: &EffectOperation) -> bool {
+    operation.family == "json"
+        && operation.receiver == Some(EffectValueKind::JsonValue)
+        && operation.result == EffectValueKind::OptionalJsonValue
+        && matches!(operation.identity, "json_element" | "json_field")
+}
+
 pub fn local_json_view(
     heap: &mut Heap,
     call: LocalJsonViewCall<'_>,
@@ -37,10 +44,7 @@ pub fn local_json_view(
         arguments,
         roots,
     } = call;
-    if operation.family != "json"
-        || operation.receiver != Some(EffectValueKind::JsonValue)
-        || operation.result != EffectValueKind::OptionalJsonValue
-    {
+    if !is_local_json_view(operation) {
         return Ok(None);
     }
     let view = match operation.identity {

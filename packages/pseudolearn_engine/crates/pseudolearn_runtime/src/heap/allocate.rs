@@ -83,25 +83,21 @@ impl Heap {
     ) -> Result<(), MemoryError> {
         #[cfg(feature = "telemetry")]
         self.record(|statistics| {
-            statistics.initialized_words = statistics.initialized_words.saturating_add(
-                u64::try_from(physical.saturating_mul(2).saturating_sub(request.payload))
-                    .unwrap_or(u64::MAX),
-            )
+            statistics.initialized_words = statistics
+                .initialized_words
+                .saturating_add(u64::try_from(physical).unwrap_or(u64::MAX))
         });
-        let kind = initial_kind(&request.shape);
+        let absent = initial_kind(&request.shape).absent();
         let end = address.checked_add(physical).ok_or(MemoryError::Resource)?;
-        self.words
+        let block = self
+            .words
             .get_mut(address..end)
-            .ok_or(MemoryError::Internal)?
-            .fill(0);
-        self.words
-            .get_mut(
-                address
-                    .checked_add(request.payload)
-                    .ok_or(MemoryError::Resource)?..end,
-            )
-            .ok_or(MemoryError::Internal)?
-            .fill(kind.absent());
+            .ok_or(MemoryError::Internal)?;
+        let (header, rest) = block
+            .split_at_mut_checked(request.payload)
+            .ok_or(MemoryError::Internal)?;
+        header.fill(0);
+        rest.fill(absent);
         Ok(())
     }
 
@@ -130,9 +126,12 @@ impl Heap {
             .and_then(|count| count.checked_add(cells))
             .ok_or(MemoryError::Resource)?;
         let threshold = self.collection_threshold();
-        if self.options.collection == CollectionPolicy::Forced
-            || bound > self.options.cells
-            || self.allocated_cells >= threshold
+        let disabled_within_budget =
+            self.options.collection == CollectionPolicy::Disabled && bound <= self.options.cells;
+        if !disabled_within_budget
+            && (self.options.collection == CollectionPolicy::Forced
+                || bound > self.options.cells
+                || self.allocated_cells >= threshold)
         {
             let reachable = self.reachable(roots)?;
             let live = self.marked_cells(&reachable)?;
@@ -150,9 +149,7 @@ impl Heap {
         if physical < COMMON_HEADER_WORDS {
             return Err(MemoryError::Internal);
         }
-        if let Some(addresses) = self.free.get_mut(&physical)
-            && let Some(address) = addresses.pop_first()
-        {
+        if let Some(address) = self.free.take_lowest(physical) {
             return Ok(address);
         }
         let end = self

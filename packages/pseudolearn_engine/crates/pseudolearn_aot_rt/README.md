@@ -59,6 +59,17 @@ archivos se agrupan por dominio.
 - Dos características, ambas desactivadas por omisión: `test-host` y `telemetry`, que reenvían a las de `runtime`.
 - `architecture.yaml` prohíbe `aot_rt` en el grafo de `api` y `wasm` para `wasm32`; solo entra por la característica
   `native` de `api`.
+- Las entradas que asignan construyen las raíces (pila sombra, celdas y tareas) solo si
+  `Heap::may_collect_within(cota)` dice que alguna de sus asignaciones podría recolectar; la cota suma todas las
+  asignaciones de la entrada y nunca puede quedar por debajo de lo asignado, porque una recolección con raíces vacías
+  liberaría valores vivos. Sin cota barata (clonado de colección, instantánea, tareas, respuestas JSON o de bytes) se
+  construyen siempre. Las operaciones locales que no son vista JSON vuelven antes de construir raíces
+  (`effect_local.rs`).
+- Las entradas hoja (`run_leaf_entry`: matemática y azar) no tocan el montículo ni las celdas, así que no asientan la
+  ventana de asignación en línea ni la republican al terminar: la ventana publicada sigue siendo válida porque el
+  montículo no cambió. Solo un fallo asienta la ventana antes de construir el diagnóstico, que sí lee el montículo. En
+  un bucle de redondeos esto reduce a la mitad las instrucciones ejecutadas; una entrada que asigne o lea valores del
+  montículo no puede ser hoja.
 - Códigos de salida del proceso: `0` completado, `3` fallo del programa, `4` límite alcanzado, `5` fallo interno u
   opciones inválidas, `6` fallo del canal de efectos (`EXIT_*` en `process.rs`).
 

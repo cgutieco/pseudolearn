@@ -1,10 +1,10 @@
 use crate::context::AotRuntimeContext;
-use crate::guard::run_entry;
+use crate::guard::run_leaf_entry;
 use crate::trap::Trap;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_aot_random_real(context: *mut AotRuntimeContext, site: u32) -> u32 {
-    run_entry(context, site, |entry| {
+    run_leaf_entry(context, site, |entry| {
         Ok(entry.engine.random.next_real().to_bits())
     })
 }
@@ -15,7 +15,7 @@ pub extern "C" fn rt_aot_random_below(
     site: u32,
     bound: i64,
 ) -> u32 {
-    run_entry(context, site, |entry| {
+    run_leaf_entry(context, site, |entry| {
         let value = u64::try_from(bound)
             .ok()
             .and_then(|bound| entry.engine.random.next_below(bound))
@@ -32,7 +32,7 @@ pub extern "C" fn rt_aot_random_between(
     low: i64,
     high: i64,
 ) -> u32 {
-    run_entry(context, site, |entry| {
+    run_leaf_entry(context, site, |entry| {
         let value = entry
             .engine
             .random

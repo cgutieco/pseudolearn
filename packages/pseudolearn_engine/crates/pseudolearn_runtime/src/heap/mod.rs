@@ -1,17 +1,32 @@
 mod allocate;
 mod collect;
+mod collection_need;
 mod definition;
+mod free_lists;
 mod inline_window;
 mod layouts;
 mod markset;
+mod registry;
+mod sweep;
 
+#[cfg(test)]
+mod allocate_tests;
+#[cfg(test)]
+mod collect_tests;
+#[cfg(test)]
+mod free_lists_tests;
+#[cfg(test)]
+mod registry_tests;
+
+pub(crate) use free_lists::FreeLists;
 pub use inline_window::{InlineBlock, InlineWindow};
+pub(crate) use registry::{BlockRecord, RELEASED_CELLS};
+
 use pseudolearn_abi::{
     ARRAY_KIND_STATUS_MASK, ARRAY_KIND_STATUS_SHIFT, ARRAY_RANK_STATUS_MASK,
     ARRAY_RANK_STATUS_SHIFT, CommonHeader, Handle, LITERAL_STATUS_MASK, OBJECT_PAYLOAD_STATUS_MASK,
     STRING_BREADCRUMBS_HANDLE_WORD_OFFSET, Word,
 };
-use std::collections::{BTreeMap, BTreeSet};
 
 use crate::text::TextArena;
 use crate::{CollectionPolicy, MemoryError, MemoryOptions, ValueKind};
@@ -53,22 +68,15 @@ pub(crate) struct AllocationRequest {
     pub literal: bool,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct BlockRecord {
-    pub handle: Handle,
-    pub physical: u32,
-    pub cells: u64,
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Heap {
     #[cfg(feature = "telemetry")]
-    pub(crate) statistics: std::cell::Cell<crate::HeapStatistics>,
+    pub(crate) statistics: crate::statistics::StatisticsCell,
     pub(crate) words: Vec<u64>,
     pub(crate) used: usize,
     pub(crate) blocks: Vec<BlockRecord>,
     pub(crate) layouts: Vec<Option<ObjectLayout>>,
-    pub(crate) free: BTreeMap<usize, BTreeSet<usize>>,
+    pub(crate) free: FreeLists,
     pub(crate) arena: TextArena,
     pub(crate) ordinal: u64,
     pub(crate) options: MemoryOptions,
@@ -80,12 +88,12 @@ impl Heap {
     pub fn new(options: MemoryOptions) -> Self {
         Self {
             #[cfg(feature = "telemetry")]
-            statistics: std::cell::Cell::default(),
+            statistics: crate::statistics::StatisticsCell::default(),
             words: vec![0],
             used: 1,
             blocks: Vec::new(),
             layouts: Vec::new(),
-            free: BTreeMap::new(),
+            free: FreeLists::default(),
             arena: TextArena::default(),
             ordinal: 0,
             options,
@@ -201,29 +209,6 @@ impl Heap {
             return Err(MemoryError::Internal);
         }
         Ok(payload)
-    }
-
-    pub(crate) fn block(&self, handle: Handle) -> Result<BlockRecord, MemoryError> {
-        self.blocks
-            .binary_search_by_key(&handle, |block| block.handle)
-            .ok()
-            .and_then(|index| self.blocks.get(index).copied())
-            .ok_or(MemoryError::Internal)
-    }
-
-    pub(crate) fn add_block(&mut self, block: BlockRecord) -> Result<(), MemoryError> {
-        self.blocks
-            .try_reserve(1)
-            .map_err(|_| MemoryError::Resource)?;
-        let index = match self
-            .blocks
-            .binary_search_by_key(&block.handle, |entry| entry.handle)
-        {
-            Ok(_) => return Err(MemoryError::Internal),
-            Err(index) => index,
-        };
-        self.blocks.insert(index, block);
-        Ok(())
     }
 
     pub(crate) fn is_literal(&self, handle: Handle) -> Result<bool, MemoryError> {

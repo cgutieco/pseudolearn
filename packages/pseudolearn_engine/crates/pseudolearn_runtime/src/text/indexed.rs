@@ -1,7 +1,7 @@
 use super::{Breadcrumbs, text_content, text_length};
 use crate::heap::{AllocationRequest, Shape};
 use crate::{Handle, Heap, MemoryError};
-use pseudolearn_abi::{STRING_BREADCRUMBS_HANDLE_WORD_OFFSET, TEXT_ASCII_STATUS_MASK};
+use pseudolearn_abi::TEXT_ASCII_STATUS_MASK;
 
 pub fn text_character(heap: &mut Heap, handle: Handle, position: i64) -> Result<char, MemoryError> {
     let length = text_length(heap, handle)?;
@@ -105,30 +105,4 @@ fn publish(heap: &mut Heap, owner: Handle, crumbs: &mut Breadcrumbs) -> Result<(
         u64::try_from(crumbs.positions.len()).map_err(|_| MemoryError::Resource)?,
     )?;
     heap.store(owner, 4, u64::from(crumbs.handle.0))
-}
-
-impl Heap {
-    pub(super) fn discard_breadcrumbs(&mut self) -> Result<(), MemoryError> {
-        self.arena.breadcrumbs.clear();
-        let mut headers = Vec::new();
-        for block in &self.blocks {
-            if self.is_text(block.handle)? {
-                headers.push(block.handle);
-            }
-        }
-        let mut indexes = std::collections::BTreeSet::new();
-        for handle in headers {
-            let index = Handle(
-                u32::try_from(self.word(handle, STRING_BREADCRUMBS_HANDLE_WORD_OFFSET)?)
-                    .map_err(|_| MemoryError::Internal)?,
-            );
-            self.clear_text_index(handle)?;
-            if !index.is_absent() {
-                indexes.insert(index);
-            }
-        }
-        let indexes: Vec<Handle> = indexes.into_iter().collect();
-        self.release_blocks(&indexes)?;
-        Ok(())
-    }
 }

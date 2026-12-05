@@ -2,14 +2,17 @@ mod compact;
 mod create;
 mod parts;
 
+#[cfg(test)]
+mod compact_tests;
+
 use crate::{Heap, MemoryError};
 use pseudolearn_abi::{
     Handle, STRING_ARENA_BYTE_COUNT_WORD_OFFSET, STRING_ARENA_BYTE_OFFSET_WORD_OFFSET,
 };
 
 pub use compact::TextCompaction;
-pub use create::{concat_text, maximum_text_points, new_text};
-pub use parts::{TextPart, concat_parts};
+pub use create::{concat_text, maximum_text_points, new_text, text_cells};
+pub use parts::{TextPart, concat_cells, concat_parts};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct TextArena {

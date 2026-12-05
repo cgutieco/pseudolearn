@@ -181,3 +181,104 @@ fn heap_delta_reverts_block_removal_and_keeps_only_used_words() -> Result<(), St
     assert!(live_allocation_handles(&restored).contains(&discarded));
     Ok(())
 }
+
+fn free_size_mask(heap: &Heap) -> Result<u64, String> {
+    heap.clone()
+        .inline_window()
+        .map(|window| window.free_size_mask)
+        .map_err(|error| format!("{error:?}"))
+}
+
+fn allocate_integers(heap: &mut Heap, length: i64) -> Result<pseudolearn_runtime::Handle, String> {
+    new_array(heap, ValueKind::Integer, &[length], &[]).map_err(|error| format!("{error:?}"))
+}
+
+#[test]
+fn heap_delta_revert_restores_free_size_mask_across_collection() -> Result<(), String> {
+    let mut live = Heap::new(MemoryOptions::default());
+    let retained = allocate_integers(&mut live, 16)?;
+    allocate_integers(&mut live, 4)?;
+    allocate_integers(&mut live, 200)?;
+    let before_collection = live.clone();
+    let mut tip = live.clone();
+    assert_eq!(free_size_mask(&before_collection)?, 0);
+
+    live.collect(&[retained])
+        .map_err(|error| format!("{error:?}"))?;
+    let collected_mask = free_size_mask(&live)?;
+    assert_ne!(collected_mask, 0);
+
+    let delta = advance_heap(&mut tip, &live);
+    assert_eq!(tip, live);
+    assert_eq!(free_size_mask(&tip)?, collected_mask);
+
+    let mut restored = live.clone();
+    revert_heap(&mut restored, &delta).map_err(|error| format!("{error:?}"))?;
+    assert_eq!(restored, before_collection);
+    assert_eq!(free_size_mask(&restored)?, 0);
+    Ok(())
+}
+
+#[test]
+fn heap_delta_revert_restores_intermediate_free_size_mask() -> Result<(), String> {
+    let mut live = Heap::new(MemoryOptions::default());
+    let retained = allocate_integers(&mut live, 8)?;
+    let survivor = allocate_integers(&mut live, 120)?;
+    allocate_integers(&mut live, 2)?;
+    live.collect(&[retained, survivor])
+        .map_err(|error| format!("{error:?}"))?;
+    let intermediate = live.clone();
+    let intermediate_mask = free_size_mask(&intermediate)?;
+    assert_ne!(intermediate_mask, 0);
+    let mut tip = live.clone();
+
+    live.collect(&[retained])
+        .map_err(|error| format!("{error:?}"))?;
+    let final_mask = free_size_mask(&live)?;
+    assert_ne!(final_mask, intermediate_mask);
+    let delta = advance_heap(&mut tip, &live);
+    assert_eq!(free_size_mask(&tip)?, final_mask);
+
+    let mut restored = live.clone();
+    revert_heap(&mut restored, &delta).map_err(|error| format!("{error:?}"))?;
+    assert_eq!(restored, intermediate);
+    assert_eq!(free_size_mask(&restored)?, intermediate_mask);
+    Ok(())
+}
+
+#[test]
+fn heap_delta_without_changes_keeps_empty_free_size_mask() -> Result<(), String> {
+    let live = Heap::new(MemoryOptions::default());
+    let mut tip = live.clone();
+    let delta = advance_heap(&mut tip, &live);
+    assert_eq!(free_size_mask(&tip)?, 0);
+    let mut restored = live.clone();
+    revert_heap(&mut restored, &delta).map_err(|error| format!("{error:?}"))?;
+    assert_eq!(restored, live);
+    assert_eq!(free_size_mask(&restored)?, 0);
+    Ok(())
+}
+
+#[test]
+fn heap_delta_advance_tracks_mask_after_reusing_freed_block() -> Result<(), String> {
+    let mut live = Heap::new(MemoryOptions::default());
+    let retained = allocate_integers(&mut live, 8)?;
+    allocate_integers(&mut live, 24)?;
+    live.collect(&[retained])
+        .map_err(|error| format!("{error:?}"))?;
+    let collected = live.clone();
+    let mut tip = live.clone();
+    assert_ne!(free_size_mask(&collected)?, 0);
+
+    allocate_integers(&mut live, 24)?;
+    assert_eq!(free_size_mask(&live)?, 0);
+    let delta = advance_heap(&mut tip, &live);
+    assert_eq!(tip, live);
+    assert_eq!(free_size_mask(&tip)?, 0);
+
+    let mut restored = live.clone();
+    revert_heap(&mut restored, &delta).map_err(|error| format!("{error:?}"))?;
+    assert_eq!(restored, collected);
+    assert_eq!(free_size_mask(&restored)?, free_size_mask(&collected)?);
+    Ok(())
+}

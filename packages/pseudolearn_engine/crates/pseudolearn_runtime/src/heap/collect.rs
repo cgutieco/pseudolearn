@@ -1,5 +1,5 @@
+use super::Heap;
 use super::markset::MarkSet;
-use super::{BlockRecord, Heap};
 use crate::{MemoryError, ValueKind};
 use pseudolearn_abi::{
     ARRAY_TOTAL_ELEMENTS_WORD_OFFSET, Handle, STRING_BREADCRUMBS_HANDLE_WORD_OFFSET,
@@ -27,14 +27,9 @@ impl Heap {
         #[cfg(feature = "telemetry")]
         self.record(|statistics| statistics.collections = statistics.collections.saturating_add(1));
         let live_cells = self.marked_cells(&reachable)?;
-        let mut dead = Vec::new();
-        for block in &self.blocks {
-            if !reachable.contains(block.handle) && !self.is_literal(block.handle)? {
-                dead.push(block.handle);
-            }
-        }
-        self.release_blocks(&dead)?;
-        self.compact_text()?;
+        let outcome = self.sweep(Some(&reachable))?;
+        let live_texts = self.finish_sweep(outcome)?;
+        self.compact_text_handles(&live_texts)?;
         self.live_cells = live_cells;
         self.allocated_cells = 0;
         Ok(())
@@ -46,12 +41,15 @@ impl Heap {
             statistics.reachability_walks = statistics.reachability_walks.saturating_add(1)
         });
         let mut marked = MarkSet::new(self.used)?;
-        let mut pending = roots.to_vec();
+        let mut pending = Vec::new();
+        pending
+            .try_reserve(roots.len())
+            .map_err(|_| MemoryError::Resource)?;
+        pending.extend_from_slice(roots);
         while let Some(handle) = pending.pop() {
             if handle.is_absent() || !marked.insert(handle)? {
                 continue;
             }
-            self.block(handle)?;
             self.visit_references(handle, &mut pending)?;
         }
         Ok(marked)
@@ -76,8 +74,8 @@ impl Heap {
                 self.reference_elements(handle, count, pending)?;
             }
         } else if header.shape_tag > 2 && header.shape_tag < u32::MAX {
-            let references = self.layout(handle)?.references.clone();
-            self.reference_fields(handle, &references, pending)?;
+            let layout = self.layout(handle)?;
+            self.reference_fields(handle, &layout.references, pending)?;
         } else if header.shape_tag == 2 {
             self.visit_text_index(handle, pending)?;
         }
@@ -184,35 +182,5 @@ impl Heap {
             ));
         }
         Ok(())
-    }
-
-    pub(crate) fn release_blocks(&mut self, handles: &[Handle]) -> Result<(), MemoryError> {
-        for block in self.detach_blocks(handles)? {
-            self.store(block.handle, 0, 0)?;
-            let physical = usize::try_from(block.physical).map_err(|_| MemoryError::Internal)?;
-            let address = usize::try_from(block.handle.0).map_err(|_| MemoryError::Internal)?;
-            self.free.entry(physical).or_default().insert(address);
-        }
-        Ok(())
-    }
-
-    fn detach_blocks(&mut self, handles: &[Handle]) -> Result<Vec<BlockRecord>, MemoryError> {
-        let mut released = Vec::new();
-        released
-            .try_reserve(handles.len())
-            .map_err(|_| MemoryError::Resource)?;
-        let mut pending = handles.iter().peekable();
-        self.blocks.retain(|block| {
-            let matched = pending.next_if(|handle| **handle == block.handle).is_some();
-            if matched {
-                released.push(*block);
-            }
-            !matched
-        });
-        if released.len() == handles.len() {
-            Ok(released)
-        } else {
-            Err(MemoryError::Internal)
-        }
     }
 }

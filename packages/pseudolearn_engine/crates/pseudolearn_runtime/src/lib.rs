@@ -74,8 +74,8 @@ pub use snapshot::{
     set_heap_live_cells, set_heap_ordinal, set_heap_used_words, truncate_arena,
 };
 pub use text::{
-    TextCompaction, TextPart, compare_text, concat_parts, concat_text, maximum_text_points,
-    new_text, text_character, text_content, text_length,
+    TextCompaction, TextPart, compare_text, concat_cells, concat_parts, concat_text,
+    maximum_text_points, new_text, text_cells, text_character, text_content, text_length,
 };
 pub use value::{CollectionPolicy, MemoryError, MemoryOptions, ValueKind};
 
@@ -172,9 +172,11 @@ pub use memory_host::MemoryHostProvider as ExecutionHostProvider;
 #[cfg(not(feature = "test-host"))]
 mod detached_host;
 
+mod host_reply_cells;
 mod host_words;
 mod local_effect;
 mod local_http_effect;
+pub use host_reply_cells::reply_cells_bound;
 pub use host_words::{decode_host_value, host_reply_words};
 pub use local_effect::local_effect;
 pub use pseudolearn_abi::json_layout::JsonNodeKind;

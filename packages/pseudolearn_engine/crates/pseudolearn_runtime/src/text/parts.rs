@@ -1,4 +1,4 @@
-use super::create::{finish_header, header};
+use super::create::{finish_header, header, text_cells};
 use super::{text_content, text_length};
 use crate::{Handle, Heap, MemoryError};
 
@@ -17,27 +17,42 @@ pub fn concat_parts(
     let points = length(heap, left)?
         .checked_add(length(heap, right)?)
         .ok_or(MemoryError::Resource)?;
-    let mut retained = roots.to_vec();
-    for part in [left, right] {
+    let target = allocate_target(heap, [left, right], points, roots)?;
+    let (offset, count) = prefix(heap, left)?;
+    let appended = append_part(heap, right)?;
+    let count = count.checked_add(appended).ok_or(MemoryError::Resource)?;
+    finish_header(heap, target, (offset, count), points)?;
+    Ok(target)
+}
+
+pub fn concat_cells(heap: &Heap, left: TextPart, right: TextPart) -> Result<u64, MemoryError> {
+    text_cells(
+        length(heap, left)?
+            .checked_add(length(heap, right)?)
+            .ok_or(MemoryError::Resource)?,
+    )
+}
+
+fn allocate_target(
+    heap: &mut Heap,
+    parts: [TextPart; 2],
+    points: u64,
+    roots: &[Handle],
+) -> Result<Handle, MemoryError> {
+    if !heap.needs_collection(text_cells(points)?) {
+        return header(heap, points, false, roots);
+    }
+    let mut retained = Vec::new();
+    retained
+        .try_reserve_exact(roots.len().saturating_add(parts.len()))
+        .map_err(|_| MemoryError::Resource)?;
+    retained.extend_from_slice(roots);
+    for part in parts {
         if let TextPart::Text(handle) = part {
             retained.push(handle);
         }
     }
-    let target = header(heap, points, false, &retained)?;
-    let bytes = bytes(heap, right)?;
-    let (offset, count) = prefix(heap, left)?;
-    heap.arena
-        .text
-        .try_reserve(bytes.len())
-        .map_err(|_| MemoryError::Resource)?;
-    heap.arena
-        .text
-        .push_str(std::str::from_utf8(&bytes).map_err(|_| MemoryError::Internal)?);
-    let count = count
-        .checked_add(bytes.len())
-        .ok_or(MemoryError::Resource)?;
-    finish_header(heap, target, (offset, count), points)?;
-    Ok(target)
+    header(heap, points, false, &retained)
 }
 
 fn prefix(heap: &mut Heap, part: TextPart) -> Result<(usize, usize), MemoryError> {
@@ -48,28 +63,40 @@ fn prefix(heap: &mut Heap, part: TextPart) -> Result<(usize, usize), MemoryError
             return Ok((offset, count));
         }
     }
-    let bytes = bytes(heap, part)?;
     let offset = heap.arena.text.len();
-    heap.arena
-        .text
-        .try_reserve(bytes.len())
-        .map_err(|_| MemoryError::Resource)?;
-    heap.arena
-        .text
-        .push_str(std::str::from_utf8(&bytes).map_err(|_| MemoryError::Internal)?);
-    Ok((offset, bytes.len()))
+    Ok((offset, append_part(heap, part)?))
+}
+
+fn append_part(heap: &mut Heap, part: TextPart) -> Result<usize, MemoryError> {
+    match part {
+        TextPart::Text(handle) => {
+            let count = text_content(heap, handle)?.len();
+            let start =
+                usize::try_from(heap.word(handle, 2)?).map_err(|_| MemoryError::Internal)?;
+            let end = start.checked_add(count).ok_or(MemoryError::Internal)?;
+            heap.arena
+                .text
+                .try_reserve(count)
+                .map_err(|_| MemoryError::Resource)?;
+            heap.arena.text.extend_from_within(start..end);
+            Ok(count)
+        }
+        TextPart::Character(character) => {
+            let mut encoded = [0_u8; 4];
+            let encoded = character.encode_utf8(&mut encoded);
+            heap.arena
+                .text
+                .try_reserve(encoded.len())
+                .map_err(|_| MemoryError::Resource)?;
+            heap.arena.text.push_str(encoded);
+            Ok(encoded.len())
+        }
+    }
 }
 
 fn length(heap: &Heap, part: TextPart) -> Result<u64, MemoryError> {
     match part {
         TextPart::Text(handle) => text_length(heap, handle),
         TextPart::Character(_) => Ok(1),
-    }
-}
-
-fn bytes(heap: &Heap, part: TextPart) -> Result<Vec<u8>, MemoryError> {
-    match part {
-        TextPart::Text(handle) => Ok(text_content(heap, handle)?.as_bytes().to_vec()),
-        TextPart::Character(character) => Ok(character.to_string().into_bytes()),
     }
 }

@@ -5,7 +5,8 @@ use crate::kinds::{CHARACTER_OPERAND_FLAG, kind_code, kind_from_code, profile_in
 use crate::trap::Trap;
 use pseudolearn_library::{parse_integer, parse_real};
 use pseudolearn_runtime::{
-    TextPart, compare_text, concat_parts, new_text, text_character, text_content, text_length,
+    TextPart, compare_text, concat_cells, concat_parts, new_text, text_cells, text_character,
+    text_content, text_length,
 };
 use std::cmp::Ordering;
 
@@ -113,7 +114,7 @@ fn text_literal(entry: &mut Entry<'_>, content: Option<&[u8]>) -> Result<u64, Tr
         return Ok(u64::from(handle.0));
     }
     let text = std::str::from_utf8(bytes).map_err(|_| Trap::named("internalFault"))?;
-    let roots = entry.roots()?;
+    let roots = entry.allocation_roots(0)?;
     let handle = new_text(&mut entry.engine.heap, text, true, &roots)?;
     entry
         .engine
@@ -134,7 +135,7 @@ fn operand(word: u64) -> Result<TextPart, Trap> {
 
 fn text_concat(entry: &mut Entry<'_>, left: u64, right: u64) -> Result<u64, Trap> {
     let (left, right) = (operand(left)?, operand(right)?);
-    let roots = entry.roots()?;
+    let roots = entry.allocation_roots(concat_cells(&entry.engine.heap, left, right)?)?;
     let handle = concat_parts(&mut entry.engine.heap, left, right, &roots)?;
     Ok(u64::from(handle.0))
 }
@@ -142,7 +143,8 @@ fn text_concat(entry: &mut Entry<'_>, left: u64, right: u64) -> Result<u64, Trap
 fn text_format(entry: &mut Entry<'_>, word: u64, descriptor: u32) -> Result<u64, Trap> {
     let kind = kind_from_code(kind_code(descriptor))?;
     let text = format_word(entry.engine, word, (kind, profile_index(descriptor)))?;
-    let roots = entry.roots()?;
+    let points = u64::try_from(text.chars().count()).map_err(|_| Trap::named("resourceLimit"))?;
+    let roots = entry.allocation_roots(text_cells(points)?)?;
     let handle = new_text(&mut entry.engine.heap, &text, false, &roots)?;
     Ok(u64::from(handle.0))
 }
@@ -153,12 +155,12 @@ fn text_query(entry: &mut Entry<'_>, operation: u32, handle: u64) -> Result<u64,
         return Ok(text_length(&entry.engine.heap, handle)?);
     }
     let text = text_content(&entry.engine.heap, handle)?;
-    let conversion = Trap::named("stringToNumberConversionFailed").argument("lexeme", text);
+    let conversion = || Trap::named("stringToNumberConversionFailed").argument("lexeme", text);
     match operation {
         TEXT_TO_INTEGER => parse_integer(text)
             .map(|number| u64::from_ne_bytes(number.to_ne_bytes()))
-            .map_err(|_| conversion),
-        TEXT_TO_REAL => parse_real(text).map(f64::to_bits).map_err(|_| conversion),
+            .map_err(|_| conversion()),
+        TEXT_TO_REAL => parse_real(text).map(f64::to_bits).map_err(|_| conversion()),
         _ => Err(Trap::named("internalFault")),
     }
 }

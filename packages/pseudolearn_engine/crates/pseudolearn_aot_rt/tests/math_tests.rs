@@ -154,3 +154,90 @@ fn integer_power_is_exact_and_traps_on_negative_exponents_and_overflow() {
         STATUS_FAILED
     );
 }
+
+fn binary(session: &mut AotSession, operation: u32, left: f64, right: f64) -> u32 {
+    let operands = [left.to_bits(), right.to_bits()];
+    rt_aot_math_binary(session.context_pointer(), 0, operation, operands.as_ptr())
+}
+
+#[test]
+fn binary_with_a_null_operand_pointer_is_an_internal_fault() {
+    for operation in [MATH_ARC_TANGENT2, MATH_REAL_MINIMUM, MATH_REAL_MAXIMUM] {
+        let mut session = session();
+        let status = rt_aot_math_binary(session.context_pointer(), 0, operation, std::ptr::null());
+        assert_eq!(status, STATUS_FAILED);
+        assert_eq!(fault_code(&session), Some(DiagnosticCode::InternalFault));
+    }
+}
+
+#[test]
+fn binary_with_an_unknown_operation_is_an_internal_fault() {
+    let mut session = session();
+    assert_eq!(binary(&mut session, 99, 1.0, 2.0), STATUS_FAILED);
+    assert_eq!(fault_code(&session), Some(DiagnosticCode::InternalFault));
+}
+
+#[test]
+fn minimum_and_maximum_pick_the_expected_operand() {
+    let mut session = session();
+    let cases = [
+        (MATH_REAL_MINIMUM, 1.0, 2.0, 1.0),
+        (MATH_REAL_MINIMUM, 2.0, -3.5, -3.5),
+        (MATH_REAL_MAXIMUM, 1.0, 2.0, 2.0),
+        (MATH_REAL_MAXIMUM, -3.5, -7.0, -3.5),
+        (MATH_REAL_MAXIMUM, f64::MAX, f64::MIN, f64::MAX),
+    ];
+    for (operation, left, right, expected) in cases {
+        assert_eq!(
+            binary(&mut session, operation, left, right),
+            STATUS_CONTINUE
+        );
+        assert_eq!(real_result(&session).to_bits(), expected.to_bits());
+    }
+}
+
+#[test]
+fn minimum_and_maximum_order_signed_zeros() {
+    let mut session = session();
+    let cases = [
+        (MATH_REAL_MINIMUM, 0.0, -0.0, -0.0_f64),
+        (MATH_REAL_MINIMUM, -0.0, 0.0, -0.0),
+        (MATH_REAL_MAXIMUM, -0.0, 0.0, 0.0),
+        (MATH_REAL_MAXIMUM, 0.0, -0.0, 0.0),
+        (MATH_REAL_MAXIMUM, -0.0, -0.0, -0.0),
+    ];
+    for (operation, left, right, expected) in cases {
+        assert_eq!(
+            binary(&mut session, operation, left, right),
+            STATUS_CONTINUE
+        );
+        assert_eq!(real_result(&session).to_bits(), expected.to_bits());
+    }
+}
+
+#[test]
+fn arc_tangent_of_two_operands_follows_the_quadrants() {
+    let mut session = session();
+    let cases = [
+        (1.0, 1.0, std::f64::consts::FRAC_PI_4),
+        (0.0, 1.0, 0.0),
+        (0.0, -1.0, std::f64::consts::PI),
+        (1.0, 0.0, std::f64::consts::FRAC_PI_2),
+    ];
+    for (vertical, horizontal, expected) in cases {
+        let status = binary(&mut session, MATH_ARC_TANGENT2, vertical, horizontal);
+        assert_eq!(status, STATUS_CONTINUE);
+        assert_eq!(real_result(&session).to_bits(), expected.to_bits());
+    }
+}
+
+#[test]
+fn arc_tangent_of_a_non_finite_operand_fails() {
+    let mut session = session();
+    let status = binary(&mut session, MATH_ARC_TANGENT2, f64::NAN, 1.0);
+    assert_eq!(status, STATUS_FAILED);
+    assert_eq!(
+        fault_code(&session),
+        Some(DiagnosticCode::NonFiniteRealResult)
+    );
+}

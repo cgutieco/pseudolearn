@@ -29,7 +29,7 @@ pub(crate) struct EffectFrame<'words> {
     pub(crate) source_node: u32,
     result_class: u32,
     pub(crate) arguments: &'words [u64],
-    cells: &'words [u64],
+    pub(crate) cells: &'words [u64],
 }
 
 impl<'words> EffectFrame<'words> {
@@ -84,7 +84,7 @@ pub(crate) fn perform_effect(
     operation: &EffectOperation,
     frame: &EffectFrame<'_>,
 ) -> Result<u64, Trap> {
-    if !operation.effect && answer_locally(entry, operation, frame)? {
+    if !operation.effect && crate::effect_local::answer_locally(entry, operation, frame)? {
         return Ok(0);
     }
     let arguments = decode_arguments(entry, operation, frame.arguments)?;
@@ -95,55 +95,16 @@ pub(crate) fn perform_effect(
     Ok(0)
 }
 
-fn answer_locally(
-    entry: &mut Entry<'_>,
-    operation: &EffectOperation,
-    frame: &EffectFrame<'_>,
-) -> Result<bool, Trap> {
-    if let Some(value) =
-        pseudolearn_library::local_text_query(&entry.engine.heap, operation, frame.arguments)?
-    {
-        store_reply(entry, operation, frame, &HostReply::Committed(value))?;
-        return Ok(true);
-    }
-    let receiver = Handle(u32::try_from(frame.capability).map_err(|_| internal())?);
-    let mut roots = entry.roots()?;
-    roots
-        .try_reserve(frame.arguments.len().saturating_add(1))
-        .map_err(|_| pseudolearn_runtime::MemoryError::Resource)?;
-    roots.push(receiver);
-    for (word, kind) in frame.arguments.iter().zip(operation.parameters) {
-        if !EffectOperation::is_scalar(*kind) {
-            roots.push(Handle(u32::try_from(*word).map_err(|_| internal())?));
-        }
-    }
-    let call =
-        pseudolearn_library::LocalJsonViewCall::new(receiver, operation, frame.arguments, &roots);
-    let Some(value) = pseudolearn_library::local_json_view(&mut entry.engine.heap, call)? else {
-        return Ok(false);
-    };
-    store_local_view(entry, frame, value)?;
-    Ok(true)
-}
-
-fn store_local_view(
-    entry: &mut Entry<'_>,
-    frame: &EffectFrame<'_>,
-    value: u64,
-) -> Result<(), Trap> {
-    let [cell] = frame.cells else {
-        return Err(internal());
-    };
-    store_word(entry, u32::try_from(*cell).map_err(|_| internal())?, value)
-}
-
-fn store_reply(
+pub(crate) fn store_reply(
     entry: &mut Entry<'_>,
     operation: &EffectOperation,
     frame: &EffectFrame<'_>,
     reply: &HostReply,
 ) -> Result<(), Trap> {
-    let roots = entry.roots()?;
+    let roots = match pseudolearn_runtime::reply_cells_bound(reply)? {
+        Some(cells) => entry.allocation_roots(cells)?,
+        None => entry.roots()?,
+    };
     let results = pseudolearn_runtime::host_reply_words(
         &mut entry.engine.heap,
         reply,

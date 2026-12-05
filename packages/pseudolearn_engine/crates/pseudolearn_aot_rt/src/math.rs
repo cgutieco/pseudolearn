@@ -1,5 +1,5 @@
 use crate::context::AotRuntimeContext;
-use crate::guard::run_entry;
+use crate::guard::run_leaf_entry;
 use crate::trap::Trap;
 use pseudolearn_library::{
     arc_cosine, arc_sine, arc_tangent2, arctangent, ceiling_real, cosine, exponential, floor_real,
@@ -33,7 +33,7 @@ pub extern "C" fn rt_aot_math_unary(
     operation: u32,
     operand: u64,
 ) -> u32 {
-    run_entry(context, site, |_| unary(operation, operand))
+    run_leaf_entry(context, site, |_| unary(operation, operand))
 }
 
 #[unsafe(no_mangle)]
@@ -43,10 +43,13 @@ pub extern "C" fn rt_aot_math_binary(
     operation: u32,
     operands: *const u64,
 ) -> u32 {
-    let pair = crate::guard::borrow_slice(operands, 2).map(<[u64]>::to_vec);
-    run_entry(context, site, |_| match pair.as_deref() {
-        Some([left, right]) => binary(operation, *left, *right),
-        _ => Err(Trap::named("internalFault")),
+    let pair = match crate::guard::borrow_slice(operands, 2) {
+        Some([left, right]) => Some((*left, *right)),
+        _ => None,
+    };
+    run_leaf_entry(context, site, |_| match pair {
+        Some((left, right)) => binary(operation, left, right),
+        None => Err(Trap::named("internalFault")),
     })
 }
 
@@ -57,7 +60,7 @@ pub extern "C" fn rt_aot_real_power(
     base: u64,
     exponent: u64,
 ) -> u32 {
-    run_entry(context, site, |_| {
+    run_leaf_entry(context, site, |_| {
         let value = real_power(f64::from_bits(base), f64::from_bits(exponent))?;
         Ok(value.to_bits())
     })
@@ -70,7 +73,7 @@ pub extern "C" fn rt_aot_integer_power(
     base: i64,
     exponent: i64,
 ) -> u32 {
-    run_entry(context, site, |_| {
+    run_leaf_entry(context, site, |_| {
         let value = int_power(base, exponent).map_err(|error| {
             let trap = Trap::from(error);
             if exponent < 0 {
