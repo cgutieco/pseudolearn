@@ -232,10 +232,10 @@ Map<String, Object?> _arrayPageScenario() => {
   'id': 'multidimensional-visible-page',
   'setup': [
     ..._setup(
-      'Algoritmo P\nDimension valores[2,3] Como Entero;\nFinAlgoritmo\n',
+      'Algoritmo P\nDimension valores[2,3] Como Entero;\nDefinir espera Como Entero <- 0;\nLeer espera;\nFinAlgoritmo\n',
       [],
     ),
-    _drain(),
+    _advance(256),
   ],
   'timed': [
     _call('query_page', {
