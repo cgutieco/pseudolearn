@@ -10,14 +10,25 @@ pub struct HeapStatistics {
     pub initialized_words: u64,
 }
 
+#[derive(Clone, Debug, Default)]
+pub(crate) struct StatisticsCell(std::cell::Cell<HeapStatistics>);
+
+impl PartialEq for StatisticsCell {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for StatisticsCell {}
+
 impl Heap {
     pub fn statistics(&self) -> HeapStatistics {
-        self.statistics.get()
+        self.statistics.0.get()
     }
 
     pub(crate) fn record(&self, update: impl FnOnce(&mut HeapStatistics)) {
-        let mut statistics = self.statistics.get();
+        let mut statistics = self.statistics.0.get();
         update(&mut statistics);
-        self.statistics.set(statistics);
+        self.statistics.0.set(statistics);
     }
 }

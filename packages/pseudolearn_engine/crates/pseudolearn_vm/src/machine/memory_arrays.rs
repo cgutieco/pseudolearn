@@ -40,10 +40,9 @@ impl Machine<'_> {
             let dimensions = values.get(..count).ok_or(INVALID_BYTECODE)?;
             return self.allocate_array_values(destination, element, dimensions);
         }
-        let mut values = [0_i64; 255];
-        let count = self.read_indices_into(dimensions, &mut values)?;
-        let dimensions = values.get(..count).ok_or(INVALID_BYTECODE)?;
-        self.allocate_array_values(destination, element, dimensions)
+        let mut values = vec![0_i64; dimensions.len()];
+        self.read_indices_into(dimensions, &mut values)?;
+        self.allocate_array_values(destination, element, &values)
     }
 
     fn allocate_array_values(

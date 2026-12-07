@@ -263,6 +263,7 @@ fn decode_tasks(
         Opcode::TaskOutcome
         | Opcode::TaskScopeResult
         | Opcode::TaskCancelPoint
+        | Opcode::TaskCleanupCheck
         | Opcode::TaskScopeBoundary => {
             super::task_results::decode(context, loaded, (program_counter, probed), instruction)
         }

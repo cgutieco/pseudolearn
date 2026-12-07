@@ -51,7 +51,7 @@ fn inverse(value: f64, cosine: bool) -> Result<f64, LibraryError> {
             let root = Interval::one(working)
                 .subtract(&argument.multiply(&argument, working))
                 .square_root(working)
-                .ok_or(LibraryError::PrecisionExhausted)?;
+                .ok_or(LibraryError::InvariantViolated)?;
             angle(&argument, &root, working)?
         };
         if value.is_sign_negative() {
@@ -107,7 +107,7 @@ fn angle(
     };
     let ratio = small
         .divide(large, precision)
-        .ok_or(LibraryError::PrecisionExhausted)?;
+        .ok_or(LibraryError::InvariantViolated)?;
     let angle = super::arctangent::halved_arctangent(&ratio, precision)?;
     Ok(if inverted {
         half_turn(precision)?.shift_right(1).subtract(&angle)

@@ -5,10 +5,17 @@
   "titulo": "Mensajes de la CLI",
   "dominio": "herramienta",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "duenos": [
     "responsable-herramientas"
   ],
+  "cambio": {
+    "clase": "ampliacion",
+    "impacto_usuarios": "Un error de ejecución que el anfitrión detecta sin sitio en la fuente, como no poder escribir la salida del programa, se informa con una línea sin posición: {path}: error: {message} [{code}].",
+    "impacto_implementaciones": "El catálogo añade la plantilla diagnosticErrorWithoutPosition, que se escribe sin marcador.",
+    "justificacion": "Un diagnóstico de ejecución que el anfitrión detecta sin sitio en la fuente necesitaba una línea de plantilla sin posición.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "sujetos": [
     "cli"
   ],
@@ -302,6 +309,22 @@
         "path": "lexema",
         "line": "numero",
         "column": "numero",
+        "message": "texto",
+        "code": "lexema"
+      }
+    },
+    "diagnosticErrorWithoutPosition": {
+      "mensajes": {
+        "es": "{path}: error: {message} [{code}]",
+        "en": "{path}: error: {message} [{code}]"
+      },
+      "argumentos": [
+        "path",
+        "message",
+        "code"
+      ],
+      "tipos_argumentos": {
+        "path": "lexema",
         "message": "texto",
         "code": "lexema"
       }
@@ -682,7 +705,7 @@
   "id": "R3",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "Cada diagnóstico de texto de la CLI se escribe como su línea de plantilla seguida de un marcador de dos líneas, que no se traduce: «    {n} | {fuente}» y «{5 + dígitos(n) espacios}| {k espacios}^». n es el número decimal, sin relleno, de la línea donde empieza el tramo; fuente es el texto de esa línea sin su fin de línea y solo se muestra esa línea aunque el tramo cruce varias; k es la columna de inicio menos uno medida sobre la fuente con cada tabulador expandido a cuatro espacios. Si la línea expandida supera 80 columnas se muestra una ventana de 80 columnas centrada en la marca cuando es posible, y cada extremo recortado sustituye su última columna visible por «…». Si el diagnóstico no pertenece a ninguna línea de la fuente, o la fuente no está disponible, solo se escribe la línea de plantilla. La salida --json no cambia.",
+  "texto": "Cada diagnóstico de texto de la CLI se escribe como su línea de plantilla seguida de un marcador de dos líneas, que no se traduce: «    {n} | {fuente}» y «{5 + dígitos(n) espacios}| {k espacios}^». n es el número decimal, sin relleno, de la línea donde empieza el tramo; fuente es el texto de esa línea sin su fin de línea y solo se muestra esa línea aunque el tramo cruce varias; k es la columna de inicio menos uno medida sobre la fuente con cada tabulador expandido a cuatro espacios. Si la línea expandida supera 80 columnas se muestra una ventana de 80 columnas centrada en la marca cuando es posible, y cada extremo recortado sustituye su última columna visible por «…». Si el diagnóstico no pertenece a ninguna línea de la fuente, o la fuente no está disponible, solo se escribe la línea de plantilla. Un diagnóstico sin posición en la fuente se escribe con diagnosticErrorWithoutPosition y sin marcador. La salida --json no cambia.",
   "verificacion": [
     "C4",
     "C5",

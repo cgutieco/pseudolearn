@@ -71,7 +71,7 @@ fn channel_fault(error: ChannelError) -> Trap {
     Trap::named(match error {
         ChannelError::InvalidCapacity => "channelCapacityInvalid",
         ChannelError::CapacityExceeded => "channelCapacityExceeded",
-        ChannelError::IdentityExhausted => "resourceLimit",
+        ChannelError::IdentityExhausted => "executionResourcesExhausted",
         ChannelError::UnknownChannel | ChannelError::InsufficientBranches => "internalFault",
     })
 }
@@ -84,9 +84,9 @@ fn create(entry: &mut Entry<'_>, values: &[TaskValue]) -> Result<u64, Trap> {
     let capacity = capacity_of(*capacity, maximum)?;
     let layout = pseudolearn_runtime::ChannelLayout::new(
         u32::try_from(capacity).map_err(|_| Trap::named("channelCapacityExceeded"))?,
-        u32::try_from(*width).map_err(|_| Trap::named("resourceLimit"))?,
+        u32::try_from(*width).map_err(|_| internal())?,
     )
-    .ok_or_else(|| Trap::named("resourceLimit"))?;
+    .ok_or_else(Trap::resources_exhausted)?;
     let roots = entry.roots()?;
     let storage = pseudolearn_runtime::new_channel_storage(&mut entry.engine.heap, layout, &roots)?;
     let tasks = entry.engine.tasks_mut()?;

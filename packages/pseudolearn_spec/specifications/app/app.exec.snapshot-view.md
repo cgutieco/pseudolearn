@@ -5,7 +5,7 @@
   "titulo": "Proyección del estado de ejecución",
   "dominio": "app",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "duenos": [
     "responsable-aplicacion"
   ],
@@ -43,7 +43,14 @@
       "tipo": "usa"
     }
   ],
-  "titulo_en": "Execution state projection"
+  "titulo_en": "Execution state projection",
+  "cambio": {
+    "clase": "aclaracion",
+    "impacto_usuarios": "Ninguno: la tabla y las páginas de un arreglo se muestran igual. Los casos C1, C6 y C7 consultan ahora un evento en que el arreglo ya es visible en la vista del estado.",
+    "impacto_implementaciones": "Un sujeto app consulta un arreglo por la identidad que publica la vista de ENG.STATE.SNAPSHOT en ese evento; consultar una identidad que la vista no publica devuelve error de uso por API.STATE.QUERY#R1. Los programas de C1, C6 y C7 añaden Escribir 1; tras declarar el arreglo para que un evento posterior lo publique.",
+    "justificacion": "La vista de un evento publica una variable a partir de la sentencia siguiente a su declaración. En C1, C6 y C7 la declaración era la última sentencia, así que ningún evento publicaba el arreglo y el caso solo se cumplía consultando una identidad no publicada, que API.STATE.QUERY#R1 ya rechaza.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  }
 }
 ---
 
@@ -66,7 +73,7 @@
   "perfiles": ["es"],
   "origen": "derivado",
   "operacion": "app",
-  "aplicacion": {"scenario": "snapshot", "input": {"program": "Algoritmo P\nDimension vacio[0] Como Entero;\nFinAlgoritmo\n", "query": "array"}},
+  "aplicacion": {"scenario": "snapshot", "input": {"program": "Algoritmo P\nDimension vacio[0] Como Entero;\nEscribir 1;\nFinAlgoritmo\n", "query": "array"}},
   "espera": {"aplicacion": {"array": {"rank": 1, "dimensions": [0], "indices": [], "cells": []}}}
 }
 ```
@@ -156,7 +163,7 @@
   "perfiles": ["es"],
   "origen": "derivado",
   "operacion": "app",
-  "aplicacion": {"scenario": "snapshot", "input": {"program": "Algoritmo P\nDimension a[5] Como Entero;\nFinAlgoritmo\n", "page_size": 2, "query": "array"}},
+  "aplicacion": {"scenario": "snapshot", "input": {"program": "Algoritmo P\nDimension a[5] Como Entero;\nEscribir 1;\nFinAlgoritmo\n", "page_size": 2, "query": "array"}},
   "espera": {"aplicacion": {"first_page": {"indices": [0, 1], "truncated": true, "next_cursor": "opaque"}, "last_page": {"indices": [4], "truncated": false, "next_cursor": null}}}
 }
 ```
@@ -168,7 +175,7 @@
   "perfiles": ["es"],
   "origen": "derivado",
   "operacion": "app",
-  "aplicacion": {"scenario": "snapshot", "input": {"program": "Algoritmo P\nDimension a[2] Como Entero;\nFinAlgoritmo\n", "page_size": 1, "reuse_cursor_for_event": 1}},
+  "aplicacion": {"scenario": "snapshot", "input": {"program": "Algoritmo P\nDimension a[2] Como Entero;\nEscribir 1;\nFinAlgoritmo\n", "page_size": 1, "reuse_cursor_for_event": 1}},
   "espera": {"aplicacion": {"next_query": {"error": "usage"}, "previous_page_unchanged": true}}
 }
 ```

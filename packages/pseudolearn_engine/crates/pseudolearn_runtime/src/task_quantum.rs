@@ -24,6 +24,10 @@ impl TaskQuantum {
         ready
     }
 
+    pub fn would_yield(&self, task: TaskId, ready: bool) -> bool {
+        self.current == Some(task) && self.mass >= TASK_QUANTUM && ready
+    }
+
     pub fn resumed(&mut self, task: TaskId) {
         self.current = Some(task);
         self.mass = 0;

@@ -52,6 +52,7 @@ flowchart BT
 | Pieza                       | Módulos                                                                                                                           | Papel                                                                                       |
 |-----------------------------|-----------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
 | Opciones, idioma y mensajes | `options`, `locale_resolution`, `messages`, `preferences_command`                                                                 | Argumentos con alias es/en, idioma de interfaz y catálogo generado por `build.rs`           |
+| Flujos estándar             | `standard_streams`, `program_output`, `output_streams`                                                                            | Escriben en stdout y stderr sin pánico y deciden qué hacer si el lector cerró el flujo      |
 | Comandos                    | `check_command`, `run_command`, `build_command`, `format_command`, `translate_command`, `ir_command`, `lock_command`, `project_*` | Una orden por módulo; las de proyecto usan `--proyecto`                                     |
 | Lectura confinada           | `confined_sources`, `project_files`                                                                                               | Abre cada raíz con `cap-std` y entrega los bytes a la API                                   |
 | E/S física                  | `physical_host`, `physical_session`, `tape_files`                                                                                 | Atiende los efectos pendientes con `pseudolearn_host`; lee y escribe cintas                 |
@@ -130,6 +131,23 @@ Destinos de `compilar`: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-u
   LSP no presenta variables de ejecución y el MCP devuelve el JSON de la API sin reformatear, así que no cambian. Solo
   se publica la cantidad de elementos en cola, no los elementos: exigiría conocer el tipo del canal y manejar
   referencias, y ninguna regla lo pide (`SCOPE-YAGNI`).
+- **Flujos cerrados** (`TOOL.CLI.CONVENTIONS#R11`): ninguna orden escribe con `print!` ni `eprint!`, que hacen
+  pánico (código 101) si el lector de una tubería la cerró; `main.rs` lo impide con
+  `#![deny(clippy::print_stdout, clippy::print_stderr)]` y lo que no es un protocolo pasa por `standard_streams`. Hay cuatro casos:
+  - La salida del programa que no se puede escribir termina la ejecución con `executionResourcesExhausted` y código 1,
+    sin guardar la cinta ni atender más efectos. Se informa con la plantilla `diagnosticErrorWithoutPosition`, sin
+    línea ni columna, porque `advance` entrega la salida por lotes sin el sitio de cada escritura y el contrato de la
+    API no se cambia por esto. El ejecutable nativo sí la sitúa en el `Escribir` cuyo vaciado la detecta.
+  - La salida propia de la orden (ayuda, informes, listados, diagnósticos de `comprobar`, el JSON de `--json`) deja de
+    escribirse en silencio si el lector cerró el flujo, y la orden termina con el código que ya le correspondía: un 0
+    fijo haría que `pseudo comprobar malo.pseudo | head` ocultara sus errores, contra `R5`. Cualquier otro fallo de
+    escritura es un error operativo (código 3).
+  - Las órdenes que hablan un protocolo por los flujos (`lsp`, `dap`, `mcp` y `ejecutar --editor`) tratan la salida
+    cerrada como la desconexión del interlocutor: terminan sin mensajes con código 1. No escriben el diagnóstico de
+    salida perdida porque quien lo leería es el mismo interlocutor que se fue.
+  - Lo que no se puede escribir en la salida de error se descarta.
+  `tests/standard_streams.rs` lo verifica con una tubería sin lector, porque un caso `cli` del corpus no puede cerrar
+  los flujos, y `tests/build_closed_streams.rs` hace lo mismo con el ejecutable compilado.
 - Las reglas `TOOL.DAP` están en `cumple` en `conformance.yaml`: sus casos se miden contra `pseudo dap`.
 - Solo se ejecutaron localmente los programas de aceptación en macOS arm64; Linux y Windows se verifican en sus propias
   máquinas.

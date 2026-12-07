@@ -4,7 +4,6 @@ use pseudolearn_abi::Handle;
 
 const MINIMUM_SLACK_WORDS: usize = 1 << 14;
 const REFILL_SLACK_WORDS: usize = 1 << 13;
-const SIZE_MASK_WIDTH: usize = 64;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct InlineWindow {
@@ -34,7 +33,7 @@ impl Heap {
             ordinal: self.ordinal,
             room_cells,
             room_threshold,
-            free_size_mask: self.free_size_mask(),
+            free_size_mask: self.free.mask(),
         })
     }
 
@@ -99,18 +98,6 @@ impl Heap {
         let threshold = self.collection_threshold();
         let room_threshold = threshold.saturating_sub(self.allocated_cells);
         (clamp_signed(room_cells), clamp_signed(room_threshold))
-    }
-
-    fn free_size_mask(&self) -> u64 {
-        let mut mask = 0_u64;
-        for (size, addresses) in &self.free {
-            if addresses.is_empty() {
-                continue;
-            }
-            let bit = (*size).min(SIZE_MASK_WIDTH - 1);
-            mask |= 1_u64.wrapping_shl(u32::try_from(bit).unwrap_or(63));
-        }
-        mask
     }
 }
 

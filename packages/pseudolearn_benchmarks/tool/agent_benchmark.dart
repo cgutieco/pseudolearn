@@ -6,7 +6,7 @@ import 'package:pseudolearn_benchmarks/pseudolearn_benchmarks.dart';
 import 'agent_benchmark_runner.dart';
 
 const String defaultExercises =
-    '../../apps/pseudolearn_app/assets/route/es/es/exercises';
+    '../../apps/pseudolearn_app/assets/route/es/keywords-es/exercises';
 
 Future<void> main(List<String> arguments) async {
   final command = arguments.isEmpty ? '' : arguments.first;

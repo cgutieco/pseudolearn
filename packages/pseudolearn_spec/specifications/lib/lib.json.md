@@ -4,9 +4,15 @@ id: LIB.JSON
 titulo: Valores JSON
 dominio: biblioteca
 estado: estable
-version: "1.0.0"
+version: "1.1.0"
 duenos:
 - responsable-lenguaje
+cambio:
+  clase: aclaracion
+  impacto_usuarios: "Tipo, Longitud, Claves, ComoX, Campo, Elemento, ConElemento, ConCampo y TextoJson funcionan sobre valores de cualquier profundidad; antes un valor construido de 128 niveles o más terminaba con internalFault. AnalizarJson(TextoJson(d)) devuelve ProfundidadExcedida si d supera max_json_depth."
+  impacto_implementaciones: "Ninguna operación sobre ValorJson usa recursión del anfitrión ni un tope de profundidad propio; solo AnalizarJson aplica max_json_depth."
+  justificacion: "J3 y J7 no decían si max_json_depth acota los valores construidos, y la ida y vuelta de J7 era imposible para un valor más profundo que el límite."
+  revisado_por: "César Antonio Gutiérrez Contreras"
 sujetos:
 - engine
 - aot
@@ -90,10 +96,12 @@ revisado_por:
   "id": "J3",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "La profundidad de contenedores JSON se limita por max_json_depth del anfitrión; cada arreglo u objeto cuenta un nivel y el valor raíz contenedor es el nivel uno. El límite es inclusivo. Al superarlo, AnalizarJson devuelve ProfundidadExcedida sin recursión del anfitrión.",
+  "texto": "La profundidad de contenedores JSON se limita por max_json_depth del anfitrión; cada arreglo u objeto cuenta un nivel y el valor raíz contenedor es el nivel uno. El límite es inclusivo. Al superarlo, AnalizarJson devuelve ProfundidadExcedida sin recursión del anfitrión. El límite solo rige AnalizarJson: ConElemento y ConCampo no lo comprueban, y las consultas, ConElemento, ConCampo y TextoJson se completan sobre un valor de cualquier profundidad sin fallo interno.",
   "verificacion": [
     "C10",
-    "C11"
+    "C11",
+    "C44",
+    "C45"
   ]
 }
 ```
@@ -107,7 +115,9 @@ revisado_por:
   "verificacion": [
     "C12",
     "C41",
-    "C42"
+    "C42",
+    "C46",
+    "C47"
   ]
 }
 ```
@@ -145,7 +155,7 @@ revisado_por:
   "id": "J7",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "TextoJson produce JSON compacto, conserva el orden de las claves y el texto de los números originales, y usa los escapes mínimos definidos por el formato. Para cada valor JSON válido d, AnalizarJson(TextoJson(d)) reconstruye el mismo valor.",
+  "texto": "TextoJson produce JSON compacto, conserva el orden de las claves y el texto de los números originales, y usa los escapes mínimos definidos por el formato. Para cada valor JSON válido d cuya profundidad no supera max_json_depth, AnalizarJson(TextoJson(d)) reconstruye el mismo valor; si la supera, devuelve ProfundidadExcedida.",
   "verificacion": [
     "C1",
     "C3",
@@ -1101,6 +1111,99 @@ revisado_por:
   "operacion": "execute",
   "espera": {
     "salida": "0:0:0:0:0:1\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C44",
+  "regla": "J3",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir valor Como ValorJson <- ArregloJson();\nDefinir nivel Como Entero;\nPara nivel <- 2 Hasta 200 Hacer\nvalor <- ArregloJson().ConElemento(valor);\nFinPara\nEscribir valor.Tipo(), \" \", valor.Longitud(), \" \", Longitud(TextoJson(valor));\nSegun valor.Elemento(0) Hacer\nAlgo(interior): Escribir interior.Tipo(), \" \", interior.Longitud();\nNada: Escribir \"ninguno\";\nFinSegun\nSegun AnalizarJson(TextoJson(valor)) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine value as JsonValue <- jsonArray();\ndefine level as integer;\nfor level <- 2 to 200 do\nvalue <- jsonArray().withElement(value);\nendFor\nwrite value.kind(), \" \", value.length(), \" \", length(jsonText(value));\nswitch value.element(0) do\nsome(inner): write inner.kind(), \" \", inner.length();\nnone: write \"none\";\nendSwitch\nswitch parseJson(jsonText(value)) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 64
+  },
+  "espera": {
+    "salida": "{{lexema:jsonKindArray}} 1 400\n{{lexema:jsonKindArray}} 1\n{{lexema:jsonErrorCodeDepthExceeded}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C45",
+  "regla": "J3",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir valor Como ValorJson <- JsonEntero(7);\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 200 Hacer\nvalor <- ObjetoJson().ConCampo(\"a\", valor);\nFinPara\nDefinir claves Como Vector<Cadena> <- valor.Claves();\nEscribir valor.Tipo(), \" \", valor.Longitud(), \" \", claves[0];\nSegun valor.Campo(\"a\") Hacer\nAlgo(interior): Escribir interior.Tipo(), \" \", interior.Claves()[0];\nNada: Escribir \"ninguno\";\nFinSegun\nEscribir valor.ConCampo(\"b\", JsonLogico(Verdadero)).Longitud();\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine value as JsonValue <- jsonInteger(7);\ndefine level as integer;\nfor level <- 1 to 200 do\nvalue <- jsonObject().withField(\"a\", value);\nendFor\ndefine keys as vector<string> <- value.keys();\nwrite value.kind(), \" \", value.length(), \" \", keys[0];\nswitch value.field(\"a\") do\nsome(inner): write inner.kind(), \" \", inner.keys()[0];\nnone: write \"none\";\nendSwitch\nwrite value.withField(\"b\", jsonBoolean(true)).length();\nendAlgorithm\n"
+  },
+  "espera": {
+    "salida": "{{lexema:jsonKindObject}} 1 a\n{{lexema:jsonKindObject}} a\n2\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C46",
+  "regla": "J4",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 129 Hacer\ntexto <- Concatenar(\"[\", texto);\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo, \" \", problem.JsonLinea, \":\", problem.JsonColumna;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 129 do\ntext <- concat(\"[\", text);\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code, \" \", problem.jsonLine, \":\", problem.jsonColumn;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 128
+  },
+  "espera": {
+    "salida": "{{lexema:jsonErrorCodeDepthExceeded}} 1:129\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C47",
+  "regla": "J4",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"x\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 200 Hacer\ntexto <- Concatenar(\"[\", texto);\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo, \" \", problem.JsonLinea, \":\", problem.JsonColumna;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"x\";\ndefine level as integer;\nfor level <- 1 to 200 do\ntext <- concat(\"[\", text);\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code, \" \", problem.jsonLine, \":\", problem.jsonColumn;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 1000
+  },
+  "espera": {
+    "salida": "{{lexema:jsonErrorCodeInvalidSyntax}} 1:201\n",
     "terminacion": "completed"
   }
 }

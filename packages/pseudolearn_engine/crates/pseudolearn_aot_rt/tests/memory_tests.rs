@@ -197,3 +197,91 @@ fn object_copy_of_a_non_object_handle_fails() {
 fn entry_points_reject_a_null_context() {
     assert_eq!(rt_aot_object_new(std::ptr::null_mut(), 0, 0), STATUS_FAILED);
 }
+
+use pseudolearn_runtime::{live_allocation_handles, text_content};
+
+fn text_concat(session: &mut AotSession, left: &str, right: &str) -> Result<u32, String> {
+    let mut words = [0_u64; 2];
+    for (word, content) in words.iter_mut().zip([left, right]) {
+        let pointer = session.context_pointer();
+        let status = rt_aot_text_literal(pointer, 0, content.as_ptr(), content.len());
+        assert_eq!(status, STATUS_CONTINUE);
+        *word = session.context().result_word;
+    }
+    let [left, right] = words;
+    let status = rt_aot_text_concat(session.context_pointer(), 0, left, right);
+    if status != STATUS_CONTINUE {
+        return Err(format!("concat failed: {:?}", fault_code(session)));
+    }
+    u32::try_from(session.context().result_word).map_err(|error| error.to_string())
+}
+
+fn holds(session: &AotSession, handle: u32, expected: &str) -> bool {
+    text_content(session.engine().heap(), Handle(handle)) == Ok(expected)
+}
+
+#[test]
+fn forced_collection_during_concatenation_keeps_rooted_texts_only() -> Result<(), String> {
+    let mut session = session();
+    let kept = text_concat(&mut session, "ab", "cd")?;
+    assert!(session.push_root(kept));
+    let dropped = text_concat(&mut session, "ef", "gh")?;
+    session.engine_mut().force_collection();
+    let fresh = text_concat(&mut session, "x", "y")?;
+    let live = live_allocation_handles(session.engine().heap());
+    assert!(live.contains(&Handle(kept)) && live.contains(&Handle(fresh)));
+    assert!(!holds(&session, dropped, "efgh"));
+    assert!(holds(&session, kept, "abcd"));
+    assert_eq!(heap_live_cells(session.engine().heap()), 2);
+    Ok(())
+}
+
+#[test]
+fn text_allocation_without_a_possible_collection_keeps_unrooted_texts() -> Result<(), String> {
+    let mut session = session();
+    let unrooted = text_concat(&mut session, "ef", "gh")?;
+    text_concat(&mut session, "x", "y")?;
+    assert!(holds(&session, unrooted, "efgh"));
+    Ok(())
+}
+
+#[test]
+fn text_allocation_collects_only_once_the_budget_is_exceeded() -> Result<(), String> {
+    let limits = AotLimits {
+        cells: 4,
+        ..AotLimits::default()
+    };
+    let mut session = session_with(limits, "");
+    let unrooted = text_concat(&mut session, "ab", "cd")?;
+    text_concat(&mut session, "ef", "gh")?;
+    assert!(holds(&session, unrooted, "abcd"));
+    let kept = text_concat(&mut session, "ij", "kl")?;
+    assert!(holds(&session, kept, "ijkl"));
+    assert_eq!(heap_live_cells(session.engine().heap()), 0);
+    assert!(session.push_root(kept));
+    let filler = text_concat(&mut session, "mn", "op")?;
+    assert!(holds(&session, filler, "mnop"));
+    text_concat(&mut session, "qr", "st")?;
+    assert!(!holds(&session, filler, "mnop") && holds(&session, kept, "ijkl"));
+    assert_eq!(heap_live_cells(session.engine().heap()), 2);
+    Ok(())
+}
+
+#[test]
+fn text_allocation_beyond_a_fully_rooted_budget_is_a_cell_limit_failure() -> Result<(), String> {
+    let limits = AotLimits {
+        cells: 4,
+        ..AotLimits::default()
+    };
+    let mut session = session_with(limits, "");
+    for _ in 0..2 {
+        let handle = text_concat(&mut session, "ab", "cd")?;
+        assert!(session.push_root(handle));
+    }
+    assert!(text_concat(&mut session, "ef", "gh").is_err());
+    assert_eq!(
+        fault_code(&session),
+        Some(DiagnosticCode::CellLimitExceeded)
+    );
+    Ok(())
+}

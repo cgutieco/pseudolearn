@@ -21,11 +21,11 @@ pub(crate) fn odd_power_sum(series: &OddPowerSeries<'_>) -> Result<Interval, Lib
         power = power.multiply(&square, series.precision);
         denominator = denominator
             .checked_add(2)
-            .ok_or(LibraryError::PrecisionExhausted)?;
+            .ok_or(LibraryError::InvariantViolated)?;
         negative = series.alternating && !negative;
         let term = power
             .divide_small(denominator)
-            .ok_or(LibraryError::PrecisionExhausted)?;
+            .ok_or(LibraryError::InvariantViolated)?;
         sum = if negative {
             sum.subtract(&term)
         } else {
@@ -35,7 +35,7 @@ pub(crate) fn odd_power_sum(series: &OddPowerSeries<'_>) -> Result<Interval, Lib
             return Ok(sum.widen(2));
         }
     }
-    Err(LibraryError::PrecisionExhausted)
+    Err(LibraryError::InvariantViolated)
 }
 
 pub(crate) struct FactorialSeries<'argument> {
@@ -53,12 +53,12 @@ pub(crate) fn factorial_sum(
     let mut term = first.clone();
     let mut sum = first;
     for index in 1..MAXIMUM_TERMS {
-        let divisor = divisor_at(index).ok_or(LibraryError::PrecisionExhausted)?;
+        let divisor = divisor_at(index).ok_or(LibraryError::InvariantViolated)?;
         let negative = series.alternating && index & 1 == 1;
         term = term
             .multiply(argument, precision)
             .divide_small(divisor)
-            .ok_or(LibraryError::PrecisionExhausted)?;
+            .ok_or(LibraryError::InvariantViolated)?;
         sum = if negative {
             sum.subtract(&term)
         } else {
@@ -68,5 +68,5 @@ pub(crate) fn factorial_sum(
             return Ok(sum.widen(2));
         }
     }
-    Err(LibraryError::PrecisionExhausted)
+    Err(LibraryError::InvariantViolated)
 }

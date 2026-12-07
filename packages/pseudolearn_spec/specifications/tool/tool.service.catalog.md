@@ -5,10 +5,17 @@
   "titulo": "Catálogo normativo de ayuda",
   "dominio": "herramienta",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "duenos": [
     "responsable-herramientas"
   ],
+  "cambio": {
+    "clase": "editorial",
+    "impacto_usuarios": "Ninguno; la ayuda muestra los mismos ejemplos y anclas.",
+    "impacto_implementaciones": "Ninguno; los ejemplos y anclas de LANG.TASK.ISOLATION y LANG.TASK.SCOPE citan su versión 1.0.1, que solo añade casos, los de LANG.TYPES.DICTIONARY citan su versión 1.1.0, que no modifica los elementos citados, y los de LIB.JSON citan su versión 1.1.0, que precisa J3 y J7.",
+    "justificacion": "LANG.TASK.ISOLATION y LANG.TASK.SCOPE subieron de versión al añadir verificación, LANG.TYPES.DICTIONARY subió al precisar su límite estructural, LIB.JSON subió al precisar que max_json_depth solo rige AnalizarJson, y el catálogo cita sus elementos por versión exacta.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "revisado_por": [
     "César Antonio Gutiérrez Contreras"
   ],
@@ -583,7 +590,7 @@
         "anchors": [
           {
             "specification": "LANG.TASK.ISOLATION",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "element": "R4"
           }
         ],
@@ -639,7 +646,7 @@
                 "text": "Intentar copiar un objeto de una clase: Instantanea no acepta objetos y el programa muestra un error.",
                 "case": {
                   "specification": "LANG.TASK.ISOLATION",
-                  "version": "1.0.0",
+                  "version": "1.0.1",
                   "case": "C24"
                 }
               }
@@ -647,7 +654,7 @@
             "examples": [
               {
                 "specification": "LANG.TASK.ISOLATION",
-                "version": "1.0.0",
+                "version": "1.0.1",
                 "case": "C30",
                 "kind": "executable",
                 "note": "Muestra 10 y después 5. La copia se tomó cuando notas valía 10, así que cambiar notas después no la afecta."
@@ -682,7 +689,7 @@
                 "text": "Trying to copy an object of a class: snapshot does not accept objects and the program shows an error.",
                 "case": {
                   "specification": "LANG.TASK.ISOLATION",
-                  "version": "1.0.0",
+                  "version": "1.0.1",
                   "case": "C24"
                 }
               }
@@ -690,7 +697,7 @@
             "examples": [
               {
                 "specification": "LANG.TASK.ISOLATION",
-                "version": "1.0.0",
+                "version": "1.0.1",
                 "case": "C30",
                 "kind": "executable",
                 "note": "Shows 10 and then 5. The copy was taken when grades held 10, so changing grades afterwards does not touch it."
@@ -736,7 +743,7 @@
         "anchors": [
           {
             "specification": "LANG.TASK.ISOLATION",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "element": "R5"
           }
         ],
@@ -836,7 +843,7 @@
                 "text": "Intentar cambiar un elemento de un dato inmutable: el programa muestra un error. Cambia el original en su lugar.",
                 "case": {
                   "specification": "LANG.TASK.ISOLATION",
-                  "version": "1.0.0",
+                  "version": "1.0.1",
                   "case": "C12"
                 }
               }
@@ -844,7 +851,7 @@
             "examples": [
               {
                 "specification": "LANG.TASK.ISOLATION",
-                "version": "1.0.0",
+                "version": "1.0.1",
                 "case": "C31",
                 "kind": "executable",
                 "note": "Muestra 55: lee los dos precios de la copia inmutable y los suma. Leer está permitido; cambiarlos no."
@@ -892,7 +899,7 @@
                 "text": "Trying to change an element of immutable data. The program shows an error. Change the original instead.",
                 "case": {
                   "specification": "LANG.TASK.ISOLATION",
-                  "version": "1.0.0",
+                  "version": "1.0.1",
                   "case": "C12"
                 }
               }
@@ -900,7 +907,7 @@
             "examples": [
               {
                 "specification": "LANG.TASK.ISOLATION",
-                "version": "1.0.0",
+                "version": "1.0.1",
                 "case": "C31",
                 "kind": "executable",
                 "note": "Shows 55: it reads both prices from the immutable copy and adds them. Reading is allowed; changing them is not."
@@ -4042,12 +4049,12 @@
         "anchors": [
           {
             "specification": "LANG.TASK.SCOPE",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "element": "R1"
           },
           {
             "specification": "LANG.TASK.SCOPE",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "element": "R4"
           }
         ],
@@ -4176,7 +4183,7 @@
                 "text": "Escribir Lanzar fuera de un bloque Tareas: el programa muestra un error. Rodea los Lanzar con Tareas y FinTareas.",
                 "case": {
                   "specification": "LANG.TASK.SCOPE",
-                  "version": "1.0.0",
+                  "version": "1.0.1",
                   "case": "C5"
                 }
               }
@@ -4184,7 +4191,7 @@
             "examples": [
               {
                 "specification": "LANG.TASK.SCOPE",
-                "version": "1.0.0",
+                "version": "1.0.1",
                 "case": "C34",
                 "kind": "executable",
                 "note": "Lanza dos tareas: una cuenta desde 10 y otra desde 20. Al llegar a FinTareas el programa espera a ambas y solo después muestra 0."
@@ -4273,7 +4280,7 @@
                 "text": "Writing spawn outside a tasks block: the program shows an error. Wrap the spawn lines with tasks and endTasks.",
                 "case": {
                   "specification": "LANG.TASK.SCOPE",
-                  "version": "1.0.0",
+                  "version": "1.0.1",
                   "case": "C5"
                 }
               }
@@ -4281,7 +4288,7 @@
             "examples": [
               {
                 "specification": "LANG.TASK.SCOPE",
-                "version": "1.0.0",
+                "version": "1.0.1",
                 "case": "C34",
                 "kind": "executable",
                 "note": "Starts two tasks: one counts from 10 and the other from 20. At endTasks the program waits for both and only then shows 0."
@@ -12072,7 +12079,7 @@
         "anchors": [
           {
             "specification": "LANG.TYPES.DICTIONARY",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "R1"
           }
         ],
@@ -12281,7 +12288,7 @@
                 "text": "Leer una clave que no existe: el programa se detiene. Si no estás seguro, usa Buscar.",
                 "case": {
                   "specification": "LANG.TYPES.DICTIONARY",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C2"
                 }
               },
@@ -12289,7 +12296,7 @@
                 "text": "Usar números con decimales como claves: el programa muestra un error.",
                 "case": {
                   "specification": "LANG.TYPES.DICTIONARY",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C3"
                 }
               }
@@ -12297,7 +12304,7 @@
             "examples": [
               {
                 "specification": "LANG.TYPES.DICTIONARY",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C15",
                 "kind": "executable",
                 "note": "Guarda Ana con 15 y Luis con 17. Al guardar 16 en Ana se reemplaza su valor, así que muestra 16. Sigue habiendo 2 pares."
@@ -12363,7 +12370,7 @@
                 "text": "Reading a key that does not exist: the program stops. If you are not sure, use find.",
                 "case": {
                   "specification": "LANG.TYPES.DICTIONARY",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C2"
                 }
               },
@@ -12371,7 +12378,7 @@
                 "text": "Using numbers with decimals as keys: the program shows an error.",
                 "case": {
                   "specification": "LANG.TYPES.DICTIONARY",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C3"
                 }
               }
@@ -12379,7 +12386,7 @@
             "examples": [
               {
                 "specification": "LANG.TYPES.DICTIONARY",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C15",
                 "kind": "executable",
                 "note": "Stores Ana with 15 and Luis with 17. Storing 16 at Ana replaces its value, so it shows 16. There are still 2 pairs."
@@ -15785,7 +15792,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -15929,7 +15936,7 @@
                 "text": "Dejar una coma justo antes de cerrar una lista o un objeto. JSON no la acepta y responde SintaxisInvalida.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C7"
                 }
               },
@@ -15937,7 +15944,7 @@
                 "text": "Usar comillas simples dentro del texto JSON, por ejemplo en las claves. JSON solo acepta comillas dobles.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C32"
                 }
               },
@@ -15948,14 +15955,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C17",
                 "kind": "executable",
                 "note": "El texto tiene espacios después de los dos puntos y de la coma. AnalizarJson lo lee sin problema y TextoJson lo vuelve a escribir compacto: {\"nombre\":\"Ana\",\"edad\":15}."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "Aquí la clave nombre no lleva comillas, así que se usa la rama Error: muestra SintaxisInvalida y la posición del error, línea 3, columna 3."
@@ -16010,7 +16017,7 @@
                 "text": "Leaving a comma right before closing a list or an object. JSON does not accept it and answers InvalidSyntax.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C7"
                 }
               },
@@ -16018,7 +16025,7 @@
                 "text": "Using single quotes inside the JSON text, for example around keys. JSON only accepts double quotes.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C32"
                 }
               },
@@ -16029,14 +16036,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C17",
                 "kind": "executable",
                 "note": "The text has spaces after the colons and the comma. parseJson reads it without trouble and jsonText writes it back compact: {\"nombre\":\"Ana\",\"edad\":15}."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "Here the key nombre has no quotes, so the failure branch runs: it shows InvalidSyntax and where the mistake is, line 3, column 3."
@@ -16074,7 +16081,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -16129,7 +16136,7 @@
                 "text": "Esperar que un texto JSON se muestre sin comillas. TextoJson lo escribe con comillas dobles, como \"Ana\". Para obtener solo Ana usa ComoCadena.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C26"
                 }
               }
@@ -16137,14 +16144,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "Se arma un objeto con nombre y edad, y TextoJson lo muestra como {\"nombre\":\"Ana\",\"edad\":15}, en el mismo orden en que se añadieron los campos."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C17",
                 "kind": "executable",
                 "note": "AnalizarJson lee un texto con espacios y TextoJson lo vuelve a escribir sin los espacios sobrantes."
@@ -16178,7 +16185,7 @@
                 "text": "Expecting a JSON text to show without quotes. jsonText writes it with double quotes, like \"Ana\". To get just Ana, use asText.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C26"
                 }
               }
@@ -16186,14 +16193,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "An object with a name and an age is built, and jsonText shows it as {\"nombre\":\"Ana\",\"edad\":15}, in the same order the fields were added."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C17",
                 "kind": "executable",
                 "note": "parseJson reads a text with spaces and jsonText writes it back without the extra spaces."
@@ -16231,7 +16238,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -16278,14 +16285,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C21",
                 "kind": "executable",
                 "note": "El campo apodo se guarda con JsonNulo() porque la persona no tiene apodo, y TextoJson lo muestra como null."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "La primera línea muestra Nulo, el tipo del dato creado con JsonNulo()."
@@ -16315,14 +16322,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C21",
                 "kind": "executable",
                 "note": "The field apodo (nickname) is saved with jsonNull() because the person has no nickname, and jsonText shows it as null."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "The first line shows Null, the kind of the data created with jsonNull()."
@@ -16360,7 +16367,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -16416,14 +16423,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C38",
                 "kind": "executable",
                 "note": "JsonLogico convierte el Verdadero de aprobado en un dato JSON. TextoJson lo muestra como true y Tipo() responde JsonLogico."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C23",
                 "kind": "executable",
                 "note": "Aquí el valor true viene de leer un texto JSON. Su tipo es JsonLogico y ComoLogico lo devuelve como Verdadero, el mismo dato que crea JsonLogico(Verdadero)."
@@ -16458,14 +16465,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C38",
                 "kind": "executable",
                 "note": "jsonBoolean turns the true value of passed into JSON data. jsonText shows it as true and kind() answers JsonBoolean."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C23",
                 "kind": "executable",
                 "note": "Here the value true comes from reading a JSON text. Its kind is JsonBoolean and asBoolean gives it back as true, the same data jsonBoolean(true) creates."
@@ -16503,7 +16510,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -16559,14 +16566,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "JsonEntero(15) guarda la edad como número, por eso aparece sin comillas en el resultado."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C24",
                 "kind": "executable",
                 "note": "ComoEntero recupera el 15 guardado con JsonEntero, y el programa muestra 16 al sumarle 1."
@@ -16601,14 +16608,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "jsonInteger(15) saves the age as a number, which is why it appears without quotes in the result."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C24",
                 "kind": "executable",
                 "note": "asInteger gets back the 15 saved with jsonInteger, and the program shows 16 after adding 1."
@@ -16646,7 +16653,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -16702,14 +16709,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C21",
                 "kind": "executable",
                 "note": "JsonReal(1.65) guarda la altura y TextoJson la muestra como 1.65."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C25",
                 "kind": "executable",
                 "note": "ComoReal recupera el 12.5 guardado con JsonReal, y el programa muestra 25.0 al multiplicarlo por 2."
@@ -16744,14 +16751,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C21",
                 "kind": "executable",
                 "note": "jsonReal(1.65) saves the height and jsonText shows it as 1.65."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C25",
                 "kind": "executable",
                 "note": "asReal gets back the 12.5 saved with jsonReal, and the program shows 25.0 after multiplying it by 2."
@@ -16789,7 +16796,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -16842,7 +16849,7 @@
                 "text": "Creer que JsonCadena(\"15\") es un número. Sigue siendo un texto, y ComoEntero responde Nada.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C24"
                 }
               }
@@ -16850,14 +16857,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "JsonCadena(\"Ana\") guarda el nombre como texto, por eso aparece entre comillas en el resultado."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C26",
                 "kind": "executable",
                 "note": "ComoCadena recupera el texto Ana sin comillas; TextoJson lo muestra con comillas."
@@ -16889,7 +16896,7 @@
                 "text": "Thinking jsonString(\"15\") is a number. It is still a text, and asInteger answers none.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C24"
                 }
               }
@@ -16897,14 +16904,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "jsonString(\"Ana\") saves the name as a text, which is why it appears in quotes in the result."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C26",
                 "kind": "executable",
                 "note": "asText gets back the text Ana without quotes; jsonText shows it with quotes."
@@ -16942,7 +16949,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -16987,7 +16994,7 @@
                 "text": "Llamar a ConElemento sin guardar el resultado. La lista original no cambia; escribe notas toma el valor de notas.ConElemento(...).",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C20"
                 }
               }
@@ -16995,7 +17002,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C20",
                 "kind": "executable",
                 "note": "Se crea una lista vacía, se le agregan 8 y 10, y TextoJson la muestra con esos dos números entre corchetes. La lista vacía sigue con 0 elementos."
@@ -17023,7 +17030,7 @@
                 "text": "Calling withElement without saving the result. The original list does not change; write grades gets grades.withElement(...).",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C20"
                 }
               }
@@ -17031,7 +17038,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C20",
                 "kind": "executable",
                 "note": "An empty list is created, 8 and 10 are added, and jsonText shows it with those two numbers between square brackets. The empty list still has 0 elements."
@@ -17069,7 +17076,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -17114,7 +17121,7 @@
                 "text": "Llamar a ConCampo sin guardar el resultado. El objeto original no cambia; escribe alumno toma el valor de alumno.ConCampo(...).",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C18"
                 }
               }
@@ -17122,7 +17129,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "Se crea un objeto vacío, se le agregan los campos nombre y edad, y TextoJson muestra {\"nombre\":\"Ana\",\"edad\":15}."
@@ -17150,7 +17157,7 @@
                 "text": "Calling withField without saving the result. The original object does not change; write student gets student.withField(...).",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C18"
                 }
               }
@@ -17158,7 +17165,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "An empty object is created, the fields nombre (name) and edad (age) are added, and jsonText shows {\"nombre\":\"Ana\",\"edad\":15}."
@@ -17196,7 +17203,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -17256,14 +17263,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "Cada línea muestra el tipo de un dato distinto. El 15 y el 1.65 dan JsonNumero, porque ambos son números."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C30",
                 "kind": "executable",
                 "note": "La respuesta de Tipo() se guarda en una variable de tipo TipoJson y luego se muestra: Arreglo."
@@ -17298,14 +17305,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "Each line shows the kind of a different piece of data. Both 15 and 1.65 give JsonNumber, because both are numbers."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C30",
                 "kind": "executable",
                 "note": "The answer of kind() is saved in a variable of type JsonKind and then shown: Array."
@@ -17343,7 +17350,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -17475,7 +17482,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C23",
                 "kind": "executable",
                 "note": "El texto JSON true se lee y su tipo es JsonLogico. ComoLogico trae Verdadero por la rama Algo, y eso es lo que se muestra."
@@ -17526,7 +17533,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C23",
                 "kind": "executable",
                 "note": "The JSON text true is read and its kind is JsonBoolean. asBoolean brings true through the some branch, and that is what is shown."
@@ -17564,7 +17571,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -17700,7 +17707,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C24",
                 "kind": "executable",
                 "note": "La edad 15 es un número entero, así que Algo trae 15 y se muestra 16. El texto \"15\" no es un número, así que sale por Nada y se muestra el signo de interrogación."
@@ -17755,7 +17762,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C24",
                 "kind": "executable",
                 "note": "The age 15 is a whole number, so some brings 15 and 16 is shown. The text \"15\" is not a number, so it goes through none and a question mark is shown."
@@ -17793,7 +17800,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -17926,7 +17933,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C25",
                 "kind": "executable",
                 "note": "El precio 12.5 es un número, así que Algo lo trae y se muestra 25.0 al multiplicarlo por 2. El texto \"12.5\" no es un número y sale por Nada."
@@ -17978,7 +17985,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C25",
                 "kind": "executable",
                 "note": "The price 12.5 is a number, so some brings it and 25.0 is shown after multiplying by 2. The text \"12.5\" is not a number and goes through none."
@@ -18016,7 +18023,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -18151,7 +18158,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C26",
                 "kind": "executable",
                 "note": "ComoCadena entrega Ana, sin comillas. En cambio TextoJson muestra \"Ana\" con comillas, como se escribe en JSON."
@@ -18205,7 +18212,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C26",
                 "kind": "executable",
                 "note": "asText gives Ana, without quotes. jsonText, instead, shows \"Ana\" with quotes, the way it is written in JSON."
@@ -18243,7 +18250,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -18305,7 +18312,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C20",
                 "kind": "executable",
                 "note": "La lista vacía sigue con 0 elementos y notas tiene 2, porque ConElemento crea una lista nueva sin tocar la original."
@@ -18342,7 +18349,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C20",
                 "kind": "executable",
                 "note": "The empty list still has 0 elements and grades has 2, because withElement creates a new list without touching the original."
@@ -18380,7 +18387,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -18520,7 +18527,7 @@
                 "text": "Empezar a contar desde 1. Elemento(1) es el segundo elemento, no el primero.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C27"
                 }
               },
@@ -18531,7 +18538,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C27",
                 "kind": "executable",
                 "note": "La lista tiene 7, 9 y 10. La posición 1 es el segundo elemento, el 9. La posición 3 no existe, así que sale por Nada y se muestra el signo de interrogación."
@@ -18586,7 +18593,7 @@
                 "text": "Counting from 1. element(1) is the second element, not the first.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C27"
                 }
               },
@@ -18597,7 +18604,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C27",
                 "kind": "executable",
                 "note": "The list holds 7, 9 and 10. Position 1 is the second element, 9. Position 3 does not exist, so it goes through none and a question mark is shown."
@@ -18635,7 +18642,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -18775,7 +18782,7 @@
                 "text": "Escribir la clave con otra mayúscula o con un espacio de más. No la encuentra y sale por Nada.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C28"
                 }
               },
@@ -18786,7 +18793,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C28",
                 "kind": "executable",
                 "note": "Campo(\"edad\") encuentra el 15. Campo(\"Edad\") no encuentra nada, porque con la E mayúscula es otra clave, y se muestra el signo de interrogación."
@@ -18841,7 +18848,7 @@
                 "text": "Writing the key with a different capital letter or an extra space. It is not found and goes through none.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C28"
                 }
               },
@@ -18852,7 +18859,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C28",
                 "kind": "executable",
                 "note": "field(\"edad\") finds 15. field(\"Edad\") finds nothing, because with a capital E it is another key, and a question mark is shown."
@@ -18890,7 +18897,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -18952,7 +18959,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C29",
                 "kind": "executable",
                 "note": "El objeto tiene los campos nombre, edad y curso. Para Cada recorre sus claves y las muestra una por línea, en ese mismo orden."
@@ -18989,7 +18996,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C29",
                 "kind": "executable",
                 "note": "The object has the fields nombre, edad and curso. For each goes through its keys and shows them one per line, in that same order."
@@ -19027,7 +19034,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -19105,7 +19112,7 @@
                 "text": "Escribir solo notas.ConElemento(...) sin asignar el resultado. La lista no cambia.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C20"
                 }
               },
@@ -19113,7 +19120,7 @@
                 "text": "Usarlo con un objeto en lugar de una lista. El programa se detiene; para objetos usa ConCampo.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C14"
                 }
               }
@@ -19121,7 +19128,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C20",
                 "kind": "executable",
                 "note": "notas se crea agregando 8 a una lista vacía, y luego se le agrega 10. La lista vacía sigue con 0 elementos y notas tiene 2."
@@ -19160,7 +19167,7 @@
                 "text": "Writing just grades.withElement(...) without assigning the result. The list does not change.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C20"
                 }
               },
@@ -19168,7 +19175,7 @@
                 "text": "Using it with an object instead of a list. The program stops; for objects use withField.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C14"
                 }
               }
@@ -19176,7 +19183,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C20",
                 "kind": "executable",
                 "note": "grades is created by adding 8 to an empty list, and then 10 is added. The empty list still has 0 elements and grades has 2."
@@ -19214,7 +19221,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -19305,7 +19312,7 @@
                 "text": "Escribir solo alumno.ConCampo(...) sin asignar el resultado. El objeto no cambia.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C18"
                 }
               }
@@ -19313,14 +19320,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C19",
                 "kind": "executable",
                 "note": "La edad se pone primero en 15 y luego en 16. El campo edad no se repite: su valor se reemplaza y sigue después de nombre."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "Dos llamadas a ConCampo agregan nombre y edad, en ese orden."
@@ -19365,7 +19372,7 @@
                 "text": "Writing just student.withField(...) without assigning the result. The object does not change.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C18"
                 }
               }
@@ -19373,14 +19380,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C19",
                 "kind": "executable",
                 "note": "The age is first set to 15 and then to 16. The field edad is not repeated: its value is replaced and it stays after nombre."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "Two calls to withField add nombre and edad, in that order."
@@ -19418,7 +19425,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -19487,14 +19494,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "La variable alumno es de tipo ValorJson. Empieza como un objeto vacío y se le agregan campos."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C20",
                 "kind": "executable",
                 "note": "Dos variables ValorJson, vacia y notas: agregar elementos a notas no cambia a vacia."
@@ -19535,14 +19542,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C18",
                 "kind": "executable",
                 "note": "The variable student has type JsonValue. It starts as an empty object and fields are added to it."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C20",
                 "kind": "executable",
                 "note": "Two JsonValue variables, empty and grades: adding elements to grades does not change empty."
@@ -19580,7 +19587,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -19663,14 +19670,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C30",
                 "kind": "executable",
                 "note": "Se guarda en la variable tipo la respuesta de notas.Tipo(). Como notas es una lista, se muestra Arreglo."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "Muestra la clase de seis datos distintos, uno por línea."
@@ -19709,14 +19716,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C30",
                 "kind": "executable",
                 "note": "The answer of grades.kind() is saved in the variable valueKind. Since grades is a list, Array is shown."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "Shows the sort of six different values, one per line."
@@ -19754,7 +19761,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -19875,7 +19882,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "El texto JSON tiene tres líneas y en la tercera la clave nombre no lleva comillas. El problema dice SintaxisInvalida, en la línea 3, columna 3."
@@ -19910,7 +19917,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "The JSON text has three lines and on the third one the key nombre has no quotes. The problem says InvalidSyntax, at line 3, column 3."
@@ -19948,7 +19955,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -20023,7 +20030,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "El código del problema se guarda en la variable codigo, de tipo CodigoErrorJson, y se muestra: SintaxisInvalida."
@@ -20062,7 +20069,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "The code of the problem is saved in the variable errorCode, of type JsonErrorCode, and shown: InvalidSyntax."
@@ -20100,7 +20107,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -20133,7 +20140,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "La primera línea muestra Nulo porque el dato se creó con JsonNulo()."
@@ -20157,7 +20164,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "The first line shows Null because the data was created with jsonNull()."
@@ -20195,7 +20202,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -20229,7 +20236,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C23",
                 "kind": "executable",
                 "note": "Se lee el texto JSON true y Tipo() responde JsonLogico. Después ComoLogico entrega Verdadero."
@@ -20254,7 +20261,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C23",
                 "kind": "executable",
                 "note": "The JSON text true is read and kind() answers JsonBoolean. Then asBoolean gives true."
@@ -20292,7 +20299,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -20326,7 +20333,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "La segunda y la tercera línea muestran JsonNumero: el 15 entero y el 1.65 con decimales son de la misma clase."
@@ -20351,7 +20358,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "The second and third lines show JsonNumber: the whole 15 and the decimal 1.65 are the same sort."
@@ -20389,7 +20396,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -20423,7 +20430,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "La cuarta línea muestra CadenaJson porque el dato se creó con JsonCadena(\"Ana\")."
@@ -20448,7 +20455,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "The fourth line shows JsonStringKind because the data was created with jsonString(\"Ana\")."
@@ -20486,7 +20493,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -20520,14 +20527,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C30",
                 "kind": "executable",
                 "note": "notas se crea con ArregloJson(), así que su tipo es Arreglo y eso es lo que se muestra."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "La quinta línea muestra Arreglo, el tipo de una lista vacía."
@@ -20552,14 +20559,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C30",
                 "kind": "executable",
                 "note": "grades is created with jsonArray(), so its kind is Array and that is what is shown."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "The fifth line shows Array, the kind of an empty list."
@@ -20597,7 +20604,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -20631,7 +20638,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "La última línea muestra Objeto porque el dato se creó con ObjetoJson()."
@@ -20656,7 +20663,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C22",
                 "kind": "executable",
                 "note": "The last line shows Object because the data was created with jsonObject()."
@@ -20694,7 +20701,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -20746,7 +20753,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "problema.Codigo es SintaxisInvalida porque la clave nombre está escrita sin comillas."
@@ -20781,7 +20788,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "problem.code is InvalidSyntax because the key nombre is written without quotes."
@@ -20819,7 +20826,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -20872,7 +20879,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "El texto JSON tiene tres líneas y el error está en la tercera, por eso JsonLinea vale 3."
@@ -20908,7 +20915,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "The JSON text has three lines and the error is on the third, so jsonLine is 3."
@@ -20946,7 +20953,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -20998,7 +21005,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "La línea 3 empieza con dos espacios, así que la n de nombre, donde está el error, es la columna 3."
@@ -21033,7 +21040,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "Line 3 starts with two spaces, so the n of nombre, where the error is, is column 3."
@@ -21071,7 +21078,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -21107,7 +21114,7 @@
                 "text": "Dejar una coma después del último elemento de una lista.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C7"
                 }
               }
@@ -21115,14 +21122,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C32",
                 "kind": "executable",
                 "note": "El texto usa comillas simples alrededor de nombre y de Ana. JSON solo acepta comillas dobles, así que AnalizarJson responde SintaxisInvalida."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "La clave nombre no lleva comillas; el error aparece en la línea 3, columna 3."
@@ -21149,7 +21156,7 @@
                 "text": "Leaving a comma after the last element of a list.",
                 "case": {
                   "specification": "LIB.JSON",
-                  "version": "1.0.0",
+                  "version": "1.1.0",
                   "case": "C7"
                 }
               }
@@ -21157,14 +21164,14 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C32",
                 "kind": "executable",
                 "note": "The text uses single quotes around nombre and Ana. JSON only accepts double quotes, so parseJson answers InvalidSyntax."
               },
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C31",
                 "kind": "executable",
                 "note": "The key nombre has no quotes; the error appears at line 3, column 3."
@@ -21202,7 +21209,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -21236,7 +21243,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C33",
                 "kind": "executable",
                 "note": "Al texto le falta la llave de cierre al final. AnalizarJson llega al final sin encontrarla y responde FinInesperado."
@@ -21261,7 +21268,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C33",
                 "kind": "executable",
                 "note": "The text is missing the closing curly brace at the end. parseJson reaches the end without finding it and answers UnexpectedEnd."
@@ -21299,7 +21306,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -21334,7 +21341,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C34",
                 "kind": "executable",
                 "note": "El objeto tiene dos veces la clave nombre, una con Ana y otra con Luis. AnalizarJson no elige una y responde ClaveDuplicada."
@@ -21360,7 +21367,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C34",
                 "kind": "executable",
                 "note": "The object has the key nombre twice, once with Ana and once with Luis. parseJson does not pick one and answers DuplicateKey."
@@ -21398,7 +21405,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -21432,7 +21439,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C37",
                 "kind": "executable",
                 "note": "El programa arma un texto con 65 corchetes que abren y 65 que cierran: 65 listas, una dentro de otra. Como el límite es 64 niveles, AnalizarJson responde ProfundidadExcedida."
@@ -21457,7 +21464,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C37",
                 "kind": "executable",
                 "note": "The program builds a text with 65 opening and 65 closing square brackets: 65 lists, one inside another. Since the limit is 64 levels, parseJson answers DepthExceeded."
@@ -21495,7 +21502,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -21529,7 +21536,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C35",
                 "kind": "executable",
                 "note": "El texto JSON es una ruta de Windows con una sola barra invertida antes de datos. La d no es una letra permitida después de la barra, así que AnalizarJson responde EscapeInvalido."
@@ -21554,7 +21561,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C35",
                 "kind": "executable",
                 "note": "The JSON text is a Windows path with a single backslash before datos. The d is not an allowed letter after the backslash, so parseJson answers InvalidEscape."
@@ -21592,7 +21599,7 @@
         "anchors": [
           {
             "specification": "LIB.JSON",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "J1"
           }
         ],
@@ -21626,7 +21633,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C36",
                 "kind": "executable",
                 "note": "El texto tiene dos objetos seguidos, uno para Ana y otro para Luis. El primero está completo, pero sobra el segundo, así que AnalizarJson responde ContenidoSobrante."
@@ -21651,7 +21658,7 @@
             "examples": [
               {
                 "specification": "LIB.JSON",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C36",
                 "kind": "executable",
                 "note": "The text has two objects in a row, one for Ana and one for Luis. The first is complete, but the second is left over, so parseJson answers TrailingContent."
@@ -34731,7 +34738,7 @@
         "anchors": [
           {
             "specification": "LANG.TYPES.DICTIONARY",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "element": "R4"
           }
         ],
@@ -34789,7 +34796,7 @@
             "examples": [
               {
                 "specification": "LANG.TYPES.DICTIONARY",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C16",
                 "kind": "executable",
                 "note": "Luis se agregó primero y Ana después, así que Claves da Luis y Ana en ese orden, y Para Cada los muestra uno por línea."
@@ -34822,7 +34829,7 @@
             "examples": [
               {
                 "specification": "LANG.TYPES.DICTIONARY",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "case": "C16",
                 "kind": "executable",
                 "note": "Luis was added first and Ana after, so keys gives Luis and Ana in that order, and For each shows them one per line."

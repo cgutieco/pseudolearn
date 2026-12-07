@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 void main() {
   test('about one hundred tasks come from the route exercises with cases', () {
     final folder = Directory(
-      '../../apps/pseudolearn_app/assets/route/es/es/exercises',
+      '../../apps/pseudolearn_app/assets/route/es/keywords-es/exercises',
     );
     final tasks = agentTasks({
       for (final file in folder.listSync().whereType<File>())

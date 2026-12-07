@@ -46,7 +46,6 @@ fn class(name: &str) -> Result<&'static str, String> {
         "semantic" => Ok("Semantic"),
         "runtime" => Ok("Runtime"),
         "internal" => Ok("Internal"),
-        "resource" => Ok("Resource"),
         _ => Err(format!("Unknown diagnostic class {name}")),
     }
 }

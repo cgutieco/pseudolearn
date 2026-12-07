@@ -1,25 +1,29 @@
 use pseudolearn_runtime::{self as runtime, Handle, ValueKind};
-use pseudolearn_timeline::{VariableValue, capture_frame, format_real};
+use pseudolearn_timeline::{AliasDestination, VariableValue, capture_frame, format_real};
 use pseudolearn_vm::Machine;
 use serde_json::{Map, Value, json};
 
 const MAXIMUM_SLICE_LENGTH: usize = 4096;
 
 pub(crate) fn capture(machine: &Machine<'_>) -> Value {
-    let frames: Vec<_> = (0..machine.active_frames_count())
-        .filter_map(|position| capture_frame(machine, position).ok())
-        .map(|view| frame(&view))
-        .collect();
-    let objects: Map<_, _> = runtime::live_allocation_handles(machine.heap())
-        .into_iter()
+    let views = published_frames(machine);
+    let objects: Map<_, _> = crate::state_objects::published_objects(machine)
+        .into_values()
         .filter_map(|handle| object(machine, handle))
         .collect();
+    let frames: Vec<_> = views.iter().map(frame).collect();
     let mut state = json!({"marcos":frames,"objetos":objects});
     let summaries = machine.task_summaries();
     if let (Some(fields), true) = (state.as_object_mut(), summaries.len() > 1) {
         fields.insert("tareas".to_owned(), tasks(&summaries));
     }
     state
+}
+
+fn published_frames(machine: &Machine<'_>) -> Vec<pseudolearn_timeline::FrameView> {
+    (0..machine.active_frames_count())
+        .filter_map(|position| capture_frame(machine, position).ok())
+        .collect()
 }
 
 fn tasks(summaries: &[runtime::TaskSummary]) -> Value {
@@ -180,7 +184,7 @@ pub(crate) fn frame(frame: &pseudolearn_timeline::FrameView) -> Value {
         .filter(|variable| variable.name != "receiver")
         .map(|variable| {
             let value = if let Some(alias) = &variable.alias {
-                json!({"alias":{"marco":alias.frame_position,"variable":alias.target_name}})
+                json!({"alias":destination(alias)})
             } else {
                 value(&variable.value)
             };
@@ -199,6 +203,23 @@ pub(crate) fn frame(frame: &pseudolearn_timeline::FrameView) -> Value {
         fields.insert("receptor".to_owned(), value(&receiver.value));
     }
     result
+}
+
+fn destination(alias: &AliasDestination) -> Value {
+    match alias {
+        AliasDestination::Variable {
+            frame_position,
+            target_name,
+        } => json!({"marco":frame_position,"variable":target_name}),
+        AliasDestination::Element {
+            identity_ordinal,
+            index,
+        } => json!({"ref":identity_ordinal,"indice":index}),
+        AliasDestination::Field {
+            identity_ordinal,
+            field_name,
+        } => json!({"ref":identity_ordinal,"campo":field_name}),
+    }
 }
 
 pub(crate) fn query(
@@ -245,6 +266,9 @@ fn query_array_slice(
             "array slice exceeds limit",
         ));
     }
+    crate::state_objects::published_handle(machine, reference)
+        .filter(|handle| runtime::is_array_allocation(machine.heap(), *handle))
+        .ok_or_else(|| crate::execution_resource::usage("invalid array reference"))?;
     let values = pseudolearn_timeline::capture_array_slice(
         machine,
         reference,
@@ -259,9 +283,7 @@ fn query_array_slice(
 
 pub(crate) fn query_object(machine: &Machine<'_>, ordinal: u64) -> Result<Value, crate::ApiError> {
     use crate::execution_resource::usage;
-    let handle = runtime::live_allocation_handles(machine.heap())
-        .into_iter()
-        .find(|handle| runtime::allocation_ordinal(machine.heap(), *handle) == Ok(ordinal))
+    let handle = crate::state_objects::published_handle(machine, ordinal)
         .ok_or_else(|| usage("invalid object reference"))?;
     object(machine, handle)
         .map(|(_, object)| object)

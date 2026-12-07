@@ -5,17 +5,23 @@ use pseudolearn_vm::{
     Cell, Machine, machine_cell, machine_defined, machine_reference, machine_scalar,
 };
 
-pub(crate) fn inspect_cell(machine: &Machine<'_>, word: u32, name: &str) -> Option<VariableView> {
+pub(crate) fn inspect_cell(
+    machine: &Machine<'_>,
+    word: u32,
+    (name, position): (&str, usize),
+) -> Option<VariableView> {
     let index = usize::try_from(word.checked_sub(1)?).ok()?;
     let cell = machine_cell(machine, index)?;
-    let alias = find_owner(machine, word).filter(|owner| owner.target_name != name);
     match cell {
         Cell::Local {
             slot,
             absolute,
             kind,
-        } => inspect_local_cell(machine, (slot, absolute, kind), (name, alias)),
-        Cell::Managed(cell) => inspect_managed_cell(machine, cell, (name, alias)),
+        } => {
+            let alias = find_owner(machine, word, position);
+            inspect_local_cell(machine, (slot, absolute, kind), (name, alias))
+        }
+        Cell::Managed(cell) => inspect_managed_cell(machine, cell, name),
     }
 }
 
@@ -44,7 +50,7 @@ fn inspect_local_cell(
 fn inspect_managed_cell(
     machine: &Machine<'_>,
     cell: pseudolearn_runtime::MemoryCell,
-    (name, alias): (&str, Option<AliasDestination>),
+    name: &str,
 ) -> Option<VariableView> {
     let heap = machine.heap();
     let (kind, defined) = if pseudolearn_runtime::is_array_allocation(heap, cell.owner) {
@@ -72,12 +78,33 @@ fn inspect_managed_cell(
         name: name.to_owned(),
         variable_type: crate::inspect::format_kind_type(kind),
         value,
-        alias,
+        alias: managed_destination(machine, cell),
     })
 }
 
-fn find_owner(machine: &Machine<'_>, word: u32) -> Option<AliasDestination> {
-    for position in 0..machine.active_frames_count() {
+fn managed_destination(
+    machine: &Machine<'_>,
+    cell: pseudolearn_runtime::MemoryCell,
+) -> Option<AliasDestination> {
+    let heap = machine.heap();
+    let identity_ordinal = pseudolearn_runtime::allocation_ordinal(heap, cell.owner).ok()?;
+    if pseudolearn_runtime::is_array_allocation(heap, cell.owner) {
+        return Some(AliasDestination::Element {
+            identity_ordinal,
+            index: cell.index,
+        });
+    }
+    let class = pseudolearn_runtime::object_class_identifier(heap, cell.owner).ok()?;
+    let schema = pseudolearn_vm::machine_program(machine).class_schema(class)?;
+    let (field_name, _) = schema.fields.get(cell.index)?;
+    Some(AliasDestination::Field {
+        identity_ordinal,
+        field_name: field_name.clone(),
+    })
+}
+
+fn find_owner(machine: &Machine<'_>, word: u32, inspected: usize) -> Option<AliasDestination> {
+    for position in 0..inspected {
         let frame = machine.active_frame(position)?;
         for (register, name) in frame.names {
             if register.class != RegisterClass::Reference {
@@ -93,7 +120,7 @@ fn find_owner(machine: &Machine<'_>, word: u32) -> Option<AliasDestination> {
                 .reference_base
                 .checked_add(usize::from(register.index))?;
             if machine_reference(machine, absolute) == Some(word) {
-                return Some(AliasDestination {
+                return Some(AliasDestination::Variable {
                     frame_position: position,
                     target_name: name.clone(),
                 });

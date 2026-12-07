@@ -58,7 +58,7 @@ pub fn restore_heap_block(
 }
 
 pub fn live_allocation_handles(heap: &Heap) -> Vec<Handle> {
-    heap.blocks.iter().map(|block| block.handle).collect()
+    heap.live_blocks().map(|block| block.handle).collect()
 }
 
 pub fn is_object_allocation(heap: &Heap, handle: Handle) -> bool {
@@ -183,7 +183,7 @@ pub fn set_heap_live_cells(heap: &mut Heap, count: u64) {
 }
 
 pub fn allocation_handle(heap: &Heap, ordinal: u64) -> Option<Handle> {
-    heap.blocks.iter().find_map(|block| {
+    heap.live_blocks().find_map(|block| {
         (allocation_ordinal(heap, block.handle).ok() == Some(ordinal)).then_some(block.handle)
     })
 }

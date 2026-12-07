@@ -109,8 +109,14 @@ fn grow(heap: &mut Heap, handle: Handle, needed: u32) -> Result<(), MemoryError>
         let value = read_value(heap, handle, index)?;
         crate::collection::storage::write_buffers(heap, buffers, index, (layout, &value))?;
     }
-    heap.store(handle, COLLECTION_SCALARS_OFFSET, u64::from(buffers.0.0))?;
-    heap.store(handle, COLLECTION_REFERENCES_OFFSET, u64::from(buffers.1.0))?;
+    for (offset, fresh) in [
+        (COLLECTION_SCALARS_OFFSET, buffers.0),
+        (COLLECTION_REFERENCES_OFFSET, buffers.1),
+    ] {
+        let replaced = collection::buffer(heap, handle, offset)?;
+        heap.store(handle, offset, u64::from(fresh.0))?;
+        heap.discard_auxiliary(replaced)?;
+    }
     heap.store(handle, COLLECTION_CAPACITY_OFFSET, u64::from(capacity))
 }
 
@@ -137,3 +143,7 @@ fn next_capacity(
         .ok_or(MemoryError::CollectionLimit)?;
     u32::try_from(doubled.min(maximum)).map_err(|_| MemoryError::CollectionLimit)
 }
+
+#[cfg(test)]
+#[path = "vector_tests.rs"]
+mod tests;

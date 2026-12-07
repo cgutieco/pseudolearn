@@ -32,7 +32,7 @@ fn program_without_main_fails_to_load() {
     assert!(compiled.is_ok());
     if let Ok(bytecode) = compiled {
         let loaded = load(&bytecode);
-        assert!(loaded.is_err_and(|trap| trap.code == "missingEntryPoint"));
+        assert!(loaded.is_err_and(|trap| trap.code == "internalFault"));
     }
 }
 

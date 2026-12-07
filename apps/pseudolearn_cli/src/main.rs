@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![deny(clippy::print_stdout, clippy::print_stderr)]
 
 mod adapter;
 mod adapter_ir;
@@ -62,6 +63,7 @@ mod output_streams;
 mod physical_host;
 mod physical_session;
 mod preferences_command;
+mod program_output;
 mod project_build;
 mod project_command;
 mod project_execution;
@@ -71,6 +73,7 @@ mod project_report;
 mod project_session;
 mod run_command;
 mod runtime_archive;
+mod standard_streams;
 mod tape_files;
 mod trace_output;
 mod translate_command;
@@ -109,6 +112,10 @@ mod mcp_knowledge_tests;
 mod mcp_program_tools_tests;
 #[cfg(test)]
 mod native_cache_tests;
+#[cfg(test)]
+mod program_output_tests;
+#[cfg(test)]
+mod standard_streams_tests;
 
 use check_command::execute_check;
 use error::CliError;
@@ -135,7 +142,7 @@ fn main() -> ExitCode {
             let exit_number = error.exit_code();
             match error {
                 CliError::Usage(message) | CliError::Operational(message) => {
-                    eprint!("{message}");
+                    standard_streams::write_error(&message);
                 }
             }
             ExitCode::from(exit_number)
@@ -146,8 +153,7 @@ fn main() -> ExitCode {
 fn dispatch(raw_arguments: &[String]) -> Result<i32, CliError> {
     let options = parse_cli_options(raw_arguments)?;
     if options.help_requested {
-        print!("{}", help_text(&options.interface_language));
-        return Ok(0);
+        return show_help(&options.interface_language);
     }
     let command_name = match &options.command {
         Some(cmd) => cmd.as_str(),
@@ -174,12 +180,17 @@ fn dispatch(raw_arguments: &[String]) -> Result<i32, CliError> {
         "traducir" | "translate" => translate_command::execute_translate(&options),
         "lsp" => Ok(lsp_command::execute_lsp(&options)),
         "dap" => Ok(dap_transport::execute(&options)),
-        "mcp" => Ok(mcp_command::execute_mcp()),
+        "mcp" => mcp_command::execute_mcp(&options.interface_language),
         other => Err(CliError::Usage(unknown_command(
             &options.interface_language,
             other,
         ))),
     }
+}
+
+fn show_help(locale: &str) -> Result<i32, CliError> {
+    standard_streams::write_report(locale, &help_text(locale))?;
+    Ok(0)
 }
 
 fn is_project(options: &options::CliOptions) -> bool {

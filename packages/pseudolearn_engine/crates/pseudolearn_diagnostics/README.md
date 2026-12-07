@@ -41,7 +41,7 @@ Solo importa `pseudolearn_source`; la externa es `serde_json`. `build.rs` lee `e
 | Módulo       | Pieza                                                      | Responsabilidad                                                                                                                          |
 |--------------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
 | `code`       | `DiagnosticCode` (generado)                                | Códigos, plantillas por idioma y política de cada diagnóstico                                                                            |
-| `diagnostic` | `Diagnostic`, `DiagnosticClass`, `DiagnosticSeverity`      | Un diagnóstico con tramo, argumentos y tramos relacionados; clases `Lexical`, `Syntactic`, `Semantic`, `Resource`, `Runtime`, `Internal` |
+| `diagnostic` | `Diagnostic`, `DiagnosticClass`, `DiagnosticSeverity`      | Un diagnóstico con tramo, argumentos y tramos relacionados; clases `Lexical`, `Syntactic`, `Semantic`, `Runtime`, `Internal`             |
 | `arguments`  | `DiagnosticArgument`, `ArgumentKind`, `validate_arguments` | Tipos de argumento y su forma en el formato de intercambio                                                                               |
 | `render`     | `render`, `sort_diagnostics`, `sort_diagnostics_with`      | Texto en un idioma y orden estable por fuente, clase, tramo y código                                                                     |
 
@@ -50,6 +50,9 @@ Solo importa `pseudolearn_source`; la externa es `serde_json`. `build.rs` lee `e
 - Solo puede importar `pseudolearn_source`; casi todos los crates de análisis y ejecución dependen de este.
 - El catálogo es código generado en `OUT_DIR`; para cambiarlo se edita el corpus o los generadores de `codegen/`.
 - Sin `unsafe`.
+- Las clases son exactamente las que usa el catálogo exportado (`lexical`, `syntax`, `semantic`, `runtime`,
+  `internal`); el generador rechaza cualquier otra. El agotamiento de recursos de ejecución es de clase `runtime`, así
+  que no existe una clase de recursos aparte.
 - El ordenamiento es determinista: la salida de `diagnostics` es parte del resultado reproducible del motor
   (`deterministic_output_crates` en `architecture.yaml`).
 

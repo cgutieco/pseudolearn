@@ -7,6 +7,14 @@ fn internal() -> Trap {
     Trap::named("internalFault")
 }
 
+pub(crate) fn reaches_beyond_output(operation: &EffectOperation) -> bool {
+    operation.effect
+        && !matches!(
+            operation.identity,
+            "console_write" | "console_set_exit_code"
+        )
+}
+
 pub(crate) fn remember_exit_code(
     entry: &mut Entry<'_>,
     operation: &EffectOperation,
@@ -43,12 +51,13 @@ pub(crate) fn echo_console(
     if error_stream && !entry.engine.effects.merged_errors {
         return std::io::stderr()
             .write_all(text.as_bytes())
-            .map_err(|_| Trap::named("resourceLimit"));
+            .map_err(|_| Trap::resources_exhausted());
     }
+    entry.engine.last_output_site = Some(entry.site);
     entry
         .engine
         .streams
         .output
         .write_all(text.as_bytes())
-        .map_err(|_| Trap::named("resourceLimit"))
+        .map_err(|_| Trap::resources_exhausted())
 }

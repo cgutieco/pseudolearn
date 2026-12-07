@@ -9,6 +9,7 @@ pub enum LibraryError {
     NonFiniteInput,
     NonFiniteResult,
     PrecisionExhausted,
+    InvariantViolated,
 }
 
 impl From<ArithmeticError> for LibraryError {

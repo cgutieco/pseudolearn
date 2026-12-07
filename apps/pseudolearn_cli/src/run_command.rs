@@ -1,7 +1,8 @@
+use crate::standard_streams::{write_error, write_report};
 use crate::{error::CliError, messages, options::CliOptions};
 use pseudolearn_api::{ApiDiagnostic, ApiSession, ExecuteRequest, detect_vocabulary_profile};
 use serde_json::{Value, json};
-use std::io::{BufRead, Write};
+use std::io::BufRead;
 
 pub fn execute_run(options: &CliOptions) -> Result<i32, CliError> {
     let locale = &options.interface_language;
@@ -54,7 +55,11 @@ fn stream_execution(
     loop {
         let response =
             result(session.call("advance", &json!({"resource":resource,"batch_size":4096})))?;
-        present_batch(options, source, &response, &mut output_bytes)?;
+        if let Some(code) =
+            crate::program_output::show_batch(options, source, &response, &mut output_bytes)
+        {
+            return Ok(code);
+        }
         match response
             .pointer("/termination/kind")
             .and_then(Value::as_str)
@@ -72,14 +77,16 @@ fn stream_execution(
                     return finish(options, source.0, &response);
                 }
             }
-            _ => {
-                if let Some(path) = &options.execution.record_tape {
-                    crate::tape_files::persist(path, &response)?;
-                }
-                return finish(options, source.0, &response);
-            }
+            _ => return conclude(options, source.0, &response),
         }
     }
+}
+
+fn conclude(options: &CliOptions, path: &str, response: &Value) -> Result<i32, CliError> {
+    if let Some(target) = &options.execution.record_tape {
+        crate::tape_files::persist(target, response)?;
+    }
+    finish(options, path, response)
 }
 
 pub(crate) fn feed_input(
@@ -102,56 +109,20 @@ pub(crate) fn feed_input(
     Ok(true)
 }
 
-fn present_batch(
-    options: &CliOptions,
-    source: (&str, &str),
-    response: &Value,
-    printed: &mut usize,
-) -> Result<(), CliError> {
-    if options.json_output {
-        return Ok(());
-    }
-    let output = response.get("output").and_then(Value::as_str).unwrap_or("");
-    let errors = crate::output_streams::error_ranges(response);
-    for (stream, text) in crate::output_streams::segments(output, *printed, &errors) {
-        std::io::stdout().flush().map_err(operational)?;
-        match stream {
-            crate::output_streams::Stream::Output => print!("{text}"),
-            crate::output_streams::Stream::Error => {
-                eprint!("{text}");
-                std::io::stderr().flush().map_err(operational)?;
-            }
-        }
-    }
-    *printed = output.len();
-    std::io::stdout().flush().map_err(operational)?;
-    if options.execution.trace {
-        let events = response
-            .get("events")
-            .and_then(Value::as_array)
-            .map_or(&[][..], Vec::as_slice);
-        crate::trace_output::render(source.0, source.1, &options.interface_language, events);
-    }
-    Ok(())
-}
-
 fn finish(options: &CliOptions, path: &str, response: &Value) -> Result<i32, CliError> {
     if options.json_output {
-        println!("{response}");
+        write_report(&options.interface_language, &format!("{response}\n"))?;
     } else {
         if response
             .pointer("/termination/kind")
             .and_then(Value::as_str)
             == Some("awaiting_input")
         {
-            eprint!(
-                "{}",
-                messages::render(
-                    "inputExhausted",
-                    &options.interface_language,
-                    &[("path", path)]
-                )
-            );
+            write_error(&messages::render(
+                "inputExhausted",
+                &options.interface_language,
+                &[("path", path)],
+            ));
         }
         let diagnostics: Vec<ApiDiagnostic> =
             serde_json::from_value(response.get("diagnostics").cloned().unwrap_or(json!([])))
@@ -183,7 +154,8 @@ fn render_rejected(
 ) -> Result<i32, CliError> {
     let response = pseudolearn_api::execute_program(request);
     if options.json_output {
-        println!("{}", serde_json::to_string(&response).map_err(operational)?);
+        let document = serde_json::to_string(&response).map_err(operational)?;
+        write_report(&options.interface_language, &format!("{document}\n"))?;
     } else {
         render_diagnostics(options, path, &response.diagnostics);
     }
@@ -193,15 +165,12 @@ fn render_rejected(
 pub(crate) fn render_diagnostics(options: &CliOptions, path: &str, diagnostics: &[ApiDiagnostic]) {
     let source = std::fs::read_to_string(path).ok();
     for diagnostic in diagnostics {
-        eprint!(
-            "{}",
-            messages::format_diagnostic_report(
-                &options.interface_language,
-                path,
-                source.as_deref(),
-                diagnostic
-            )
-        );
+        write_error(&messages::format_diagnostic_report(
+            &options.interface_language,
+            path,
+            source.as_deref(),
+            diagnostic,
+        ));
     }
 }
 

@@ -33,7 +33,7 @@ pie: Every trace event is a step. The memory state at any event is rebuilt by ad
 ```traza programa=observar
 ```
 
-Every event can carry the **state change**: written variables, created objects, frames pushed or popped. Adding up the changes from the start gives the full state at any event, and asking about a past event again always gives the same answer. Events are delivered in batches of whatever size the host prefers, without losses or duplicates.
+Every event can carry the **state change**: written variables, objects that appear or that nothing reaches anymore, frames pushed or popped. The view only shows the objects reachable from the visible variables; memory the program abandoned does not appear, even if it has not been reclaimed yet. Adding up the changes from the start gives the full state at any event, and asking about a past event again always gives the same answer. Events are delivered in batches of whatever size the host prefers, without losses or duplicates.
 
 ::: resumen
 - The trace is the list of events; a step is an event.

@@ -5,7 +5,7 @@
   "titulo": "Estado observable",
   "dominio": "motor",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "duenos": [
     "responsable-motor"
   ],
@@ -31,6 +31,13 @@
     }
   ],
   "titulo_en": "Observable state",
+  "cambio": {
+    "clase": "aclaracion",
+    "impacto_usuarios": "La vista de estado deja de listar objetos que ningún valor publicado alcanza, como los que el programa ya abandonó o los elementos retenidos en un canal, y su contenido ya no cambia con el límite de celdas ni con el momento en que se recupera la memoria.",
+    "impacto_implementaciones": "Un sujeto debe calcular objetos como el cierre de las referencias publicadas en la vista, partiendo de los marcos de la tarea en ejecución, y presentar las claves en orden creciente de identidad; uno que liste los bloques aún no recuperados falla C7 a C10. El destino de un parámetro por referencia se publica también cuando es una celda o un campo y cuando el parámetro se llama igual que la variable que recibe.",
+    "justificacion": "D1 ya exigía identidades alcanzables desde los marcos, pero no decía desde qué valores ni qué hacer con los canales, y C2 esperaba un arreglo al que ningún marco publicado hacía referencia. Además, la vista dependía de la recuperación de memoria, lo que MEM.MANAGED.UNOBSERVABLE prohíbe.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "revisado_por": [
     "César Antonio Gutiérrez Contreras"
   ]
@@ -43,7 +50,7 @@
 {
   "id": "D1",
   "termino": "vista de estado",
-  "texto": "Objeto con marcos y objetos. marcos lista los marcos activos del exterior al interior; cada uno tiene unidad (nombre del algoritmo, del subprograma o Clase.método), receptor para métodos y variables por nombre, incluidos los parámetros. Un valor es {valor: representación de LANG.IO.VALUE-FORMAT}, {sin_valor: true}, {ref: identidad} para arreglos y objetos o {alias: destino} para un parámetro por referencia, cuyo destino es {marco, variable}, {ref, indice} o {ref, campo}. objetos asocia cada identidad alcanzable desde los marcos con {clase, campos} o {arreglo: {dimensiones, celdas}}, celdas en orden por filas."
+  "texto": "Objeto con marcos y objetos. marcos lista los marcos activos de la tarea en ejecución del exterior al interior; cada uno tiene unidad (nombre del algoritmo, del subprograma o Clase.método), receptor para métodos y variables por nombre, incluidos los parámetros. Un valor es {valor: representación de LANG.IO.VALUE-FORMAT}, {sin_valor: true}, {ref: identidad} para arreglos y objetos o {alias: destino} para un parámetro por referencia, cuyo destino es {marco, variable}, {ref, indice}, con indice como posición desde cero en las celdas por filas, o {ref, campo}. objetos asocia exactamente cada identidad alcanzable desde la vista publicada con {clase, campos} o {arreglo: {dimensiones, celdas}}, celdas en orden por filas. La vista publicada parte de las variables y los receptores de esos marcos y de los destinos de alias, y sigue solo las referencias {ref} que la propia vista publica en campos, celdas y elementos o entradas de colección; los elementos retenidos en un canal no forman parte de ella. Las claves de objetos aparecen en orden creciente de identidad."
 }
 ```
 
@@ -120,32 +127,23 @@
     "salida": "3\n",
     "terminacion": "completed",
     "estado_en": {
-      "evento": 1,
+      "evento": 2,
       "estado": {
         "marcos": [
           {
             "unidad": "P",
-            "variables": {}
-          }
-        ],
-        "objetos": {
-          "1": {
-            "arreglo": {
-              "dimensiones": [
-                1
-              ],
-              "celdas": [
-                {
-                  "sin_valor": true
-                }
-              ]
+            "variables": {
+              "x": {
+                "sin_valor": true
+              }
             }
           }
-        }
+        ],
+        "objetos": {}
       }
     }
   },
-  "programa": "Algoritmo P\nDimension a[1] Como Entero;\na[0] <- 3;\nEscribir a[0];\nFinAlgoritmo\n",
+  "programa": "Algoritmo P\nDefinir x Como Entero;\nx <- 3;\nEscribir x;\nFinAlgoritmo\n",
   "perfil_base": "es"
 }
 ```
@@ -276,7 +274,10 @@
   "clase": "semantica",
   "texto": "Un parámetro por referencia aparece como alias de su destino y no como copia de su valor.",
   "verificacion": [
-    "C5"
+    "C5",
+    "C11",
+    "C12",
+    "C13"
   ]
 }
 ```
@@ -323,6 +324,176 @@
     }
   },
   "programa": "SubProceso inc(v Como Entero Por Referencia)\nv <- v + 1;\nFinSubProceso\nAlgoritmo P\nDefinir x Como Entero <- 0;\nx <- 1;\ninc(x);\nFinAlgoritmo\n",
+  "perfil_base": "es"
+}
+```
+
+```caso
+{
+  "id": "C11",
+  "regla": "R5",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "trace",
+  "espera": {
+    "salida": "",
+    "terminacion": "completed",
+    "estado_en": {
+      "evento": 6,
+      "estado": {
+        "marcos": [
+          {
+            "unidad": "P",
+            "variables": {
+              "a": {
+                "ref": 1
+              }
+            }
+          },
+          {
+            "unidad": "fijar",
+            "variables": {
+              "v": {
+                "alias": {
+                  "ref": 1,
+                  "indice": 2
+                }
+              }
+            }
+          }
+        ],
+        "objetos": {
+          "1": {
+            "arreglo": {
+              "dimensiones": [
+                2,
+                2
+              ],
+              "celdas": [
+                {
+                  "sin_valor": true
+                },
+                {
+                  "sin_valor": true
+                },
+                {
+                  "valor": "4"
+                },
+                {
+                  "sin_valor": true
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "programa": "SubProceso fijar(v Como Entero Por Referencia)\nv <- 9;\nFinSubProceso\nAlgoritmo P\nDimension a[2, 2] Como Entero;\na[1, 0] <- 4;\nfijar(a[1, 0]);\nFinAlgoritmo\n",
+  "perfil_base": "es"
+}
+```
+
+```caso
+{
+  "id": "C12",
+  "regla": "R5",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "trace",
+  "espera": {
+    "salida": "",
+    "terminacion": "completed",
+    "estado_en": {
+      "evento": 6,
+      "estado": {
+        "marcos": [
+          {
+            "unidad": "P",
+            "variables": {
+              "c": {
+                "ref": 1
+              }
+            }
+          },
+          {
+            "unidad": "fijar",
+            "variables": {
+              "v": {
+                "alias": {
+                  "ref": 1,
+                  "campo": "valor"
+                }
+              }
+            }
+          }
+        ],
+        "objetos": {
+          "1": {
+            "clase": "C",
+            "campos": {
+              "valor": {
+                "valor": "4"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "programa": "Clase C\nPublico Definir valor Como Entero;\nFinClase\nSubProceso fijar(v Como Entero Por Referencia)\nv <- 9;\nFinSubProceso\nAlgoritmo P\nDefinir c Como C <- Nuevo C();\nc.valor <- 4;\nfijar(c.valor);\nFinAlgoritmo\n",
+  "perfil_base": "es"
+}
+```
+
+```caso
+{
+  "id": "C13",
+  "regla": "R5",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "trace",
+  "espera": {
+    "salida": "",
+    "terminacion": "completed",
+    "estado_en": {
+      "evento": 6,
+      "estado": {
+        "marcos": [
+          {
+            "unidad": "P",
+            "variables": {
+              "x": {
+                "valor": "1"
+              }
+            }
+          },
+          {
+            "unidad": "inc",
+            "variables": {
+              "x": {
+                "alias": {
+                  "marco": 0,
+                  "variable": "x"
+                }
+              }
+            }
+          }
+        ],
+        "objetos": {}
+      }
+    }
+  },
+  "programa": "SubProceso inc(x Como Entero Por Referencia)\nx <- x + 1;\nFinSubProceso\nAlgoritmo P\nDefinir x Como Entero <- 0;\nx <- 1;\ninc(x);\nFinAlgoritmo\n",
   "perfil_base": "es"
 }
 ```
@@ -417,5 +588,231 @@
   "propiedad": "Una vista entregada en el evento k es igual antes y después de avanzar hasta el final.",
   "oraculo": "Copia profunda de la vista en el momento de entregarla.",
   "justificacion": "La ejecuta el sujeto engine en R5."
+}
+```
+
+```regla
+{
+  "id": "R8",
+  "fuerza": "DEBE",
+  "clase": "semantica",
+  "texto": "objetos contiene solo identidades alcanzables desde la vista publicada de D1: una identidad que ningún valor publicado alcanza no aparece aunque su memoria siga sin recuperarse, y un elemento retenido solo por un canal tampoco. El contenido de la vista no depende del límite de celdas ni de cuándo ni si se recupera memoria.",
+  "verificacion": [
+    "C7",
+    "C8",
+    "C9",
+    "C10"
+  ]
+}
+```
+
+```caso
+{
+  "id": "C7",
+  "regla": "R8",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "trace",
+  "espera": {
+    "salida": "1\n",
+    "terminacion": "completed",
+    "estado_en": {
+      "evento": 3,
+      "estado": {
+        "marcos": [
+          {
+            "unidad": "P",
+            "variables": {
+              "c": {
+                "ref": 2
+              }
+            }
+          }
+        ],
+        "objetos": {
+          "2": {
+            "clase": "C",
+            "campos": {
+              "valor": {
+                "sin_valor": true
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "programa": "Clase C\nPublico Definir valor Como Entero;\nFinClase\nAlgoritmo P\nDefinir c Como C <- Nuevo C();\nc <- Nuevo C();\nEscribir 1;\nFinAlgoritmo\n",
+  "perfil_base": "es"
+}
+```
+
+```caso
+{
+  "id": "C8",
+  "regla": "R8",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "trace",
+  "espera": {
+    "salida": "1\n",
+    "terminacion": "completed",
+    "estado_en": {
+      "evento": 10,
+      "estado": {
+        "marcos": [
+          {
+            "unidad": "P",
+            "variables": {
+              "i": {
+                "valor": "2"
+              },
+              "a": {
+                "ref": 2
+              }
+            }
+          }
+        ],
+        "objetos": {
+          "2": {
+            "arreglo": {
+              "dimensiones": [
+                2
+              ],
+              "celdas": [
+                {
+                  "valor": "2"
+                },
+                {
+                  "sin_valor": true
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "programa": "Algoritmo P\nPara i <- 1 Hasta 3 Con Paso 1 Hacer\nDimension a[2] Como Entero;\na[0] <- i;\nFinPara\nEscribir 1;\nFinAlgoritmo\n",
+  "perfil_base": "es"
+}
+```
+
+```caso
+{
+  "id": "C9",
+  "regla": "R8",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "trace",
+  "limites": {
+    "celdas": 4
+  },
+  "espera": {
+    "salida": "1\n",
+    "terminacion": "completed",
+    "estado_en": {
+      "evento": 10,
+      "estado": {
+        "marcos": [
+          {
+            "unidad": "P",
+            "variables": {
+              "i": {
+                "valor": "2"
+              },
+              "a": {
+                "ref": 2
+              }
+            }
+          }
+        ],
+        "objetos": {
+          "2": {
+            "arreglo": {
+              "dimensiones": [
+                2
+              ],
+              "celdas": [
+                {
+                  "valor": "2"
+                },
+                {
+                  "sin_valor": true
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "programa": "Algoritmo P\nPara i <- 1 Hasta 3 Con Paso 1 Hacer\nDimension a[2] Como Entero;\na[0] <- i;\nFinPara\nEscribir 1;\nFinAlgoritmo\n",
+  "perfil_base": "es"
+}
+```
+
+```caso
+{
+  "id": "C10",
+  "regla": "R8",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "trace",
+  "espera": {
+    "salida": "1\n",
+    "terminacion": "completed",
+    "estado_en": {
+      "evento": 10,
+      "estado": {
+        "marcos": [
+          {
+            "unidad": "P",
+            "variables": {
+              "buzon": {
+                "canal": {
+                  "identidad": 1,
+                  "capacidad": 1,
+                  "abierto": true,
+                  "en_cola": 1
+                }
+              },
+              "valores": {
+                "ref": 2
+              }
+            }
+          }
+        ],
+        "objetos": {
+          "2": {
+            "vector": {
+              "longitud": 1,
+              "elementos": [
+                {
+                  "valor": "7"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "programas": {
+    "es": "Algoritmo P\nDefinir buzon Como Canal<Inmutable<Vector<Entero>>> <- Canal(1);\nDefinir valores Como Vector<Entero> <- Vector();\nvalores.Agregar(7);\nAguardar buzon.Enviar(Instantanea(valores));\nEscribir 1;\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine buzon as channel<immutable<vector<integer>>> <- channel(1);\ndefine valores as vector<integer> <- vector();\nvalores.append(7);\nawait buzon.send(snapshot(valores));\nwrite 1;\nendAlgorithm\n"
+  }
 }
 ```

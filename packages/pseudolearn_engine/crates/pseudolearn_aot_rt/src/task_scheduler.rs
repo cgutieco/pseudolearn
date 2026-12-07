@@ -2,11 +2,6 @@ use crate::guard::Entry;
 use crate::task_state::{AotTasks, Wakeup};
 use crate::trap::Trap;
 use pseudolearn_runtime::{TaskAgendaError, TaskId};
-use std::cell::Cell;
-
-thread_local! {
-    static TERMINATED: Cell<bool> = const { Cell::new(false) };
-}
 
 pub(crate) fn task_fault(error: TaskAgendaError) -> Trap {
     match error {
@@ -107,10 +102,5 @@ pub(crate) fn terminate(entry: &mut Entry<'_>, status: u32) {
     tasks.termination = Some(status);
     tasks.wakeups.insert(TaskId(0), Wakeup::Terminate(status));
     tasks.current = TaskId(0);
-    TERMINATED.with(|flag| flag.set(true));
     tasks.baton.hand_to(0);
-}
-
-pub(crate) fn already_terminated() -> bool {
-    TERMINATED.with(Cell::get)
 }

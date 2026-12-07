@@ -25,6 +25,7 @@ pub struct AotEngine {
     pub(crate) tasks: Option<Box<crate::task_state::AotTasks>>,
     pub(crate) console_line: Vec<u8>,
     pub(crate) literal_texts: std::collections::HashMap<Box<[u8]>, pseudolearn_abi::Handle>,
+    pub(crate) last_output_site: Option<u32>,
     fault: Option<FaultRecord>,
     notices: Vec<FaultRecord>,
 }
@@ -57,6 +58,7 @@ impl AotEngine {
             tasks: None,
             console_line: Vec::new(),
             literal_texts: std::collections::HashMap::new(),
+            last_output_site: None,
             fault: None,
             notices: Vec::new(),
         }

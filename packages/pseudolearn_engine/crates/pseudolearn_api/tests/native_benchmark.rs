@@ -1,3 +1,5 @@
+#![cfg(feature = "native")]
+
 use pseudolearn_aot_rt::decode_metadata;
 use pseudolearn_api::{
     ExecuteRequest, NativeBuildFailure, build_benchmark_object, conformance_build_request,

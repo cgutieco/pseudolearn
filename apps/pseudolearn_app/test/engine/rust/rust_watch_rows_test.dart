@@ -27,6 +27,16 @@ void main() {
     expect(rows.map((row) => row.isAbsent), [false, true, false]);
   });
 
+  test('an alias of an element or field shows the value it carries', () {
+    final result = RustWatchRows(
+      RustStateApi(_AliasTransport()),
+    ).at(execution: 1, event: 2, taskId: 0, depth: 1);
+    final rows = (result as RustEnvironmentValue).environment.rows;
+
+    expect(rows.map((row) => row.name), ['x', 'cell', 'field', 'same']);
+    expect(rows.map((row) => row.formattedValue), ['3', '4', '-', '3']);
+  });
+
   test('a rejected task query becomes a state failure', () {
     final result = RustWatchRows(
       RustStateApi(_CollectionTransport(frameFailure: 'usage')),
@@ -45,6 +55,37 @@ void main() {
     expect(result, isNot(isA<RustEnvironmentUnavailable>()));
     expect((result as RustEnvironmentFailure).reason, 'internal');
   });
+}
+
+final class _AliasTransport implements RustTransport {
+  @override
+  Object? call(String operation, Map<String, Object?> arguments) =>
+      switch (operation) {
+        'query_frame' => {
+          'unidad': 'P',
+          'variables': {
+            'x': {'valor': '3', 'tipo': 'entero'},
+            'cell': {
+              'alias': {'ref': 1, 'indice': 0},
+              'valor': '4',
+              'tipo': 'entero',
+            },
+            'field': {
+              'alias': {'ref': 2, 'campo': 'name'},
+              'sin_valor': true,
+            },
+            'same': {
+              'alias': {'marco': 0, 'variable': 'x'},
+              'valor': '3',
+              'tipo': 'entero',
+            },
+          },
+        },
+        _ => throw StateError(operation),
+      };
+
+  @override
+  void close() {}
 }
 
 final class _LeafTransport implements RustTransport {

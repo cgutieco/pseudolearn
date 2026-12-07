@@ -27,7 +27,7 @@ flowchart BT
 
 ## Arquitectura
 
-Importa `runtime` y `diagnostics`; las externas son `serde` y `serde_json`.
+Importa `runtime` y `diagnostics`; la única externa es `serde_json`, que solo lee y escribe escalares y cadenas.
 
 | Grupo        | Archivos                                                                         | Responsabilidad                                          |
 |--------------|----------------------------------------------------------------------------------|----------------------------------------------------------|
@@ -43,6 +43,39 @@ Importa `runtime` y `diagnostics`; las externas son `serde` y `serde_json`.
 - Las operaciones son funciones puras sobre valores del runtime, sin acceso al anfitrión; las funciones trascendentes
   tienen implementación propia en `transcendental/`.
 - Sin `unsafe`; la salida es determinista.
+- Las funciones trascendentes y la potencia real deciden el redondeo correcto con intervalos, duplicando la precisión
+  interna de 128 a 16384 bits (`transcendental/ziv.rs`). Un intervalo nunca decide un borde de redondeo exacto, así que
+  los resultados exactos (ceros, unos, potencias exactas, potencias de 10 y de 2) se resuelven antes de entrar al bucle.
+  `LibraryError::PrecisionExhausted` solo indica que la precisión máxima no bastó: es un límite de la representación
+  interna, no un defecto, y el motor lo informa como `executionResourcesExhausted`. Los casos de redondeo más difíciles
+  que se conocen para binary64 quedan muy por debajo de ese techo, aunque para la potencia y `atan2` no existe una
+  búsqueda exhaustiva que lo demuestre. Un bucle sin techo no podría fallar, pero un caso exacto omitido colgaría la
+  ejecución, que es peor que un error.
+- **JSON sin recursión del anfitrión** (`json_validation*.rs`, `json_query.rs`, `json_source_scan.rs`):
+  `AnalizarJson` valida con una pila explícita de contenedores abiertos y una máquina de estados, no con el
+  deserializador de `serde_json`, cuyo tope interno de recursión de 128 niveles convertía en `invalidSyntax` documentos
+  admitidos por un `max_json_depth` mayor. Las consultas (`Tipo`, `Longitud`, `Claves`, `ComoX`, `Campo`, `Elemento`) y
+  la comprobación de tipo de `ConElemento` y `ConCampo` recorren el texto compacto por tramos y cortan el miembro pedido,
+  sin construir un `serde_json::Value`; así un valor construido de cualquier profundidad nunca termina en
+  `internalFault`. `serde_json` solo decodifica escalares y cadenas.
+- **Máximo efectivo de `max_json_depth`** (`json_parse.rs`): `parse_json` aplica `min(max_json_depth, 4096)`
+  (`MAXIMUM_JSON_DEPTH` del runtime), único punto común a VM y nativo; la cinta conserva el valor pedido. Se recorta en
+  vez de rechazar para que ninguna configuración aceptada antes pase a ser inválida, y 4096 (64 veces el valor
+  predeterminado) acota la pila auxiliar y el coste de los casos que fijan el borde (ENG.LIMITS R12).
+- **Posiciones de error estables** (`json_syntax_error.rs`, `json_positions.rs`): cada error lleva los bytes consumidos al
+  detectarlo y `consumed_position` los convierte en línea y columna de puntos de código. Se conservan las posiciones que
+  ya observaban los programas: un byte inesperado se informa en sí mismo; un escape `\u` inválido, tras sus cuatro
+  dígitos; la clave repetida y el contenedor que excede la profundidad, tras los espacios que los siguen y, si viene a
+  continuación, el cierre del contenedor (en un arreglo, la coma y sus espacios). Los tests de regresión
+  (`json_parse_regression_tests.rs`) fijan esas posiciones. Un número decimal en el nivel más profundo ya no cuenta como
+  un nivel más, como ocurría con el analizador anterior.
+- Las demás comprobaciones (contadores y términos de las series, divisores positivos, argumentos ya reducidos,
+  conversiones de exponentes en la potencia exacta) protegen invariantes que la reducción garantiza;
+  `LibraryError::InvariantViolated` las señala y el motor las informa como `internalFault`.
+- El corpus no lleva casos de la precisión agotada: ningún dato conocido la alcanza y el resultado esperado de un caso
+  se deriva de la regla, no de una captura. La correspondencia se prueba en los tests del bucle y de los traductores de
+  errores de la VM y del nativo; los bordes observables (cero con signo de `atan2` tras el desbordamiento inferior,
+  potencias más allá del límite exacto, argumentos enormes) quedan como tests de este crate.
 
 ## Comandos útiles
 

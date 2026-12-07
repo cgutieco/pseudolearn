@@ -9,7 +9,7 @@ pub(crate) fn page(
     ordinal: u64,
     range: (usize, usize),
 ) -> Result<(Vec<Value>, usize), ApiError> {
-    let handle = runtime::allocation_handle(machine.heap(), ordinal)
+    let handle = crate::state_objects::published_handle(machine, ordinal)
         .ok_or_else(|| usage("invalid object reference"))?;
     if runtime::is_collection_allocation(machine.heap(), handle) {
         return collection(machine, handle, range);

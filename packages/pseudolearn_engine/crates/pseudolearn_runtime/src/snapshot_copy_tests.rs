@@ -165,3 +165,138 @@ fn insert_dictionary(
         &[dictionary, key],
     )
 }
+
+#[test]
+fn plans_exactly_the_cells_that_the_copy_allocates() -> Result<(), crate::MemoryError> {
+    let mut heap = Heap::new(MemoryOptions::default());
+    let child = new_vector(&mut heap, layout(0), &[])?;
+    let parent = new_vector(&mut heap, layout(1), &[child])?;
+    for _ in 0..2 {
+        vector_append(
+            &mut heap,
+            parent,
+            &CollectionWords {
+                scalars: vec![],
+                references: vec![child],
+            },
+            &[parent, child],
+        )?;
+    }
+    let plan = crate::plan_snapshot(&heap, &[parent, parent])?;
+    let planned = plan.cells();
+    let before = heap.allocated_cells;
+    crate::snapshot_copy_planned(&mut heap, plan, &[parent])?;
+    assert!(planned > 0);
+    assert_eq!(heap.allocated_cells.checked_sub(before), Some(planned));
+    Ok(())
+}
+
+#[test]
+fn plans_no_cells_for_absent_sources_and_returns_them_unchanged() -> Result<(), crate::MemoryError>
+{
+    let mut heap = Heap::new(MemoryOptions::default());
+    let plan = crate::plan_snapshot(&heap, &[crate::Handle(0)])?;
+    assert_eq!(plan.cells(), 0);
+    assert_eq!(
+        crate::snapshot_copy_planned(&mut heap, plan, &[])?,
+        vec![crate::Handle(0)]
+    );
+    Ok(())
+}
+
+#[test]
+fn plans_no_cells_for_an_empty_source_list() -> Result<(), crate::MemoryError> {
+    let mut heap = Heap::new(MemoryOptions::default());
+    let plan = crate::plan_snapshot(&heap, &[])?;
+    assert_eq!(plan.cells(), 0);
+    assert_eq!(
+        crate::snapshot_copy_planned(&mut heap, plan, &[])?,
+        Vec::new()
+    );
+    Ok(())
+}
+
+#[test]
+fn a_planned_copy_that_cannot_collect_needs_no_roots() -> Result<(), crate::MemoryError> {
+    let mut heap = Heap::new(MemoryOptions::default());
+    let kept = new_vector(&mut heap, layout(0), &[])?;
+    let original = new_vector(&mut heap, layout(0), &[kept])?;
+    let plan = crate::plan_snapshot(&heap, &[original])?;
+    assert!(!heap.may_collect_within(plan.cells()));
+    let copied = crate::snapshot_copy_planned(&mut heap, plan, &[])?;
+    assert_ne!(copied, vec![original]);
+    assert!(heap.block(kept).is_ok());
+    Ok(())
+}
+
+#[test]
+fn a_plan_beyond_the_cell_budget_reports_that_it_may_collect() -> Result<(), crate::MemoryError> {
+    let mut heap = Heap::new(MemoryOptions {
+        cells: 1,
+        ..MemoryOptions::default()
+    });
+    let original = new_vector(&mut heap, layout(0), &[])?;
+    let plan = crate::plan_snapshot(&heap, &[original])?;
+    assert!(heap.may_collect_within(plan.cells()));
+    assert_eq!(
+        crate::snapshot_copy_planned(&mut heap, plan, &[original]),
+        Err(crate::MemoryError::CellLimit)
+    );
+    Ok(())
+}
+
+fn dictionary_buffers(
+    heap: &Heap,
+    dictionary: crate::Handle,
+) -> Result<Vec<crate::Handle>, crate::MemoryError> {
+    use pseudolearn_abi::dictionary_layout::{
+        DICTIONARY_HASHES_OFFSET, DICTIONARY_INDEX_OFFSET, DICTIONARY_KEYS_OFFSET,
+        DICTIONARY_OCCUPIED_OFFSET,
+    };
+    use pseudolearn_abi::vector_layout::{COLLECTION_REFERENCES_OFFSET, COLLECTION_SCALARS_OFFSET};
+    [
+        COLLECTION_SCALARS_OFFSET,
+        COLLECTION_REFERENCES_OFFSET,
+        DICTIONARY_KEYS_OFFSET,
+        DICTIONARY_HASHES_OFFSET,
+        DICTIONARY_OCCUPIED_OFFSET,
+        DICTIONARY_INDEX_OFFSET,
+    ]
+    .into_iter()
+    .map(|offset| crate::collection::buffer(heap, dictionary, offset))
+    .filter(|buffer| !buffer.as_ref().is_ok_and(|handle| handle.is_absent()))
+    .collect()
+}
+
+#[test]
+fn copied_dictionaries_own_buffers_the_original_may_release() -> Result<(), crate::MemoryError> {
+    let mut heap = Heap::new(MemoryOptions::default());
+    let original = crate::new_dictionary(
+        &mut heap,
+        pseudolearn_abi::DictionaryLayout {
+            value: layout(0),
+            key: pseudolearn_abi::DictionaryKeyKind::Integer,
+        },
+        &[],
+    )?;
+    for key in 0..8 {
+        insert_dictionary(&mut heap, original, crate::Handle(key), u64::from(key))?;
+    }
+    let copied = snapshot_copy(&mut heap, original, &[original])?;
+    let owned = dictionary_buffers(&heap, copied)?;
+    let released = dictionary_buffers(&heap, original)?;
+    assert!(owned.iter().all(|buffer| !released.contains(buffer)));
+    insert_dictionary(&mut heap, original, crate::Handle(8), 8)?;
+    assert!(released.iter().all(|buffer| heap.block(*buffer).is_err()));
+    for key in 9..40 {
+        insert_dictionary(&mut heap, original, crate::Handle(key), u64::from(key))?;
+    }
+    assert!(owned.iter().all(|buffer| heap.block(*buffer).is_ok()));
+    for key in 0..8 {
+        assert_eq!(
+            crate::dictionary_get(&heap, copied, key)?.scalars,
+            vec![key]
+        );
+    }
+    Ok(())
+}

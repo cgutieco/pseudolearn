@@ -31,7 +31,7 @@ fn attempt(argument: &Decomposed, precision: u64) -> Result<Option<f64>, Library
     let inverted = magnitude.lower > one.lower;
     let base = if inverted {
         one.divide(&magnitude, working)
-            .ok_or(LibraryError::PrecisionExhausted)?
+            .ok_or(LibraryError::InvariantViolated)?
     } else {
         magnitude
     };
@@ -52,10 +52,10 @@ pub(super) fn halved_arctangent(base: &Interval, precision: u64) -> Result<Inter
         let hypotenuse = one
             .add(&reduced.multiply(&reduced, precision))
             .square_root(precision)
-            .ok_or(LibraryError::PrecisionExhausted)?;
+            .ok_or(LibraryError::InvariantViolated)?;
         reduced = reduced
             .divide(&one.add(&hypotenuse), precision)
-            .ok_or(LibraryError::PrecisionExhausted)?;
+            .ok_or(LibraryError::InvariantViolated)?;
     }
     let series = OddPowerSeries {
         argument: &reduced,

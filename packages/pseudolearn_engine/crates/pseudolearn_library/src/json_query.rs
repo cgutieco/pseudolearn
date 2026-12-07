@@ -1,37 +1,45 @@
 #![forbid(unsafe_code)]
 
-use crate::json_text::{compact_text, parse_document};
+use crate::json_source_scan::{scan_array_elements, scan_object_fields};
+use crate::json_text::{normalize_text, parse_scalar};
 use pseudolearn_runtime::{HostValue, JsonNodeKind, MemoryError};
 
 pub fn kind(text: &str) -> Result<HostValue, MemoryError> {
-    let value = parse_document(text)?;
-    let ordinal = match value {
-        serde_json::Value::Null => JsonNodeKind::Null,
-        serde_json::Value::Bool(_) => JsonNodeKind::Boolean,
-        serde_json::Value::Number(_) => JsonNodeKind::Number,
-        serde_json::Value::String(_) => JsonNodeKind::String,
-        serde_json::Value::Array(_) => JsonNodeKind::Array,
-        serde_json::Value::Object(_) => JsonNodeKind::Object,
+    let ordinal = match normalize_text(text)?.as_bytes().first() {
+        Some(b'n') => JsonNodeKind::Null,
+        Some(b't' | b'f') => JsonNodeKind::Boolean,
+        Some(b'-' | b'0'..=b'9') => JsonNodeKind::Number,
+        Some(b'"') => JsonNodeKind::String,
+        Some(b'[') => JsonNodeKind::Array,
+        Some(b'{') => JsonNodeKind::Object,
+        _ => return Err(MemoryError::Internal),
     };
     Ok(HostValue::JsonKind(ordinal.tag()))
 }
 
 pub fn as_boolean(text: &str) -> Result<HostValue, MemoryError> {
-    let value = parse_document(text)?;
-    Ok(HostValue::OptionalBoolean(value.as_bool()))
+    let value = match normalize_text(text)?.as_str() {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    };
+    Ok(HostValue::OptionalBoolean(value))
 }
 
 pub fn as_integer(text: &str) -> Result<HostValue, MemoryError> {
-    let value = parse_document(text)?;
+    let value = scalar(text)?;
     Ok(HostValue::OptionalInteger(
-        value.as_number().and_then(serde_json::Number::as_i64),
+        value
+            .as_ref()
+            .and_then(serde_json::Value::as_number)
+            .and_then(serde_json::Number::as_i64),
     ))
 }
 
 pub fn as_real(text: &str) -> Result<HostValue, MemoryError> {
-    let value = parse_document(text)?;
-    let number = value
-        .as_number()
+    let number = scalar(text)?
+        .as_ref()
+        .and_then(serde_json::Value::as_number)
         .and_then(serde_json::Number::as_f64)
         .filter(|number| number.is_finite())
         .map(f64::to_bits);
@@ -39,15 +47,20 @@ pub fn as_real(text: &str) -> Result<HostValue, MemoryError> {
 }
 
 pub fn as_text(text: &str) -> Result<HostValue, MemoryError> {
-    let value = parse_document(text)?;
-    Ok(HostValue::OptionalText(value.as_str().map(str::to_owned)))
+    let value = scalar(text)?;
+    Ok(HostValue::OptionalText(
+        value
+            .as_ref()
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned),
+    ))
 }
 
 pub fn length(text: &str) -> Result<HostValue, MemoryError> {
-    let value = parse_document(text)?;
-    let count = match &value {
-        serde_json::Value::Array(values) => values.len(),
-        serde_json::Value::Object(values) => values.len(),
+    let source = normalize_text(text)?;
+    let count = match source.as_bytes().first() {
+        Some(b'[') => scan_array_elements(&source)?.len(),
+        Some(b'{') => scan_object_fields(&source)?.len(),
         _ => 0,
     };
     i64::try_from(count)
@@ -56,31 +69,56 @@ pub fn length(text: &str) -> Result<HostValue, MemoryError> {
 }
 
 pub fn element(text: &str, index: i64) -> Result<HostValue, MemoryError> {
-    let value = parse_document(text)?;
-    let index = usize::try_from(index).ok();
-    let found = value
-        .as_array()
-        .and_then(|values| index.and_then(|index| values.get(index)))
-        .map(compact_text)
+    let source = normalize_text(text)?;
+    let Some(index) = usize::try_from(index).ok() else {
+        return Ok(HostValue::OptionalJsonValue(None));
+    };
+    if source.as_bytes().first() != Some(&b'[') {
+        return Ok(HostValue::OptionalJsonValue(None));
+    }
+    let found = scan_array_elements(&source)?
+        .get(index)
+        .map(|span| slice(&source, span.start, span.end))
         .transpose()?;
     Ok(HostValue::OptionalJsonValue(found))
 }
 
 pub fn field(text: &str, name: &str) -> Result<HostValue, MemoryError> {
-    let value = parse_document(text)?;
-    let found = value
-        .as_object()
-        .and_then(|values| values.get(name))
-        .map(compact_text)
+    let source = normalize_text(text)?;
+    if source.as_bytes().first() != Some(&b'{') {
+        return Ok(HostValue::OptionalJsonValue(None));
+    }
+    let found = scan_object_fields(&source)?
+        .iter()
+        .find(|span| span.name == name)
+        .map(|span| slice(&source, span.value_start, span.value_end))
         .transpose()?;
     Ok(HostValue::OptionalJsonValue(found))
 }
 
 pub fn keys(text: &str) -> Result<HostValue, MemoryError> {
-    let value = parse_document(text)?;
-    let names = value
-        .as_object()
-        .map(|values| values.keys().cloned().collect())
-        .unwrap_or_default();
+    let source = normalize_text(text)?;
+    if source.as_bytes().first() != Some(&b'{') {
+        return Ok(HostValue::TextList(Vec::new()));
+    }
+    let names = scan_object_fields(&source)?
+        .into_iter()
+        .map(|span| span.name)
+        .collect();
     Ok(HostValue::TextList(names))
+}
+
+fn scalar(text: &str) -> Result<Option<serde_json::Value>, MemoryError> {
+    let source = normalize_text(text)?;
+    if matches!(source.as_bytes().first(), Some(b'[' | b'{')) {
+        return Ok(None);
+    }
+    parse_scalar(&source).map(Some)
+}
+
+fn slice(source: &str, start: usize, end: usize) -> Result<String, MemoryError> {
+    source
+        .get(start..end)
+        .map(str::to_owned)
+        .ok_or(MemoryError::Internal)
 }

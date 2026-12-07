@@ -6,9 +6,10 @@ use crate::editor_session::{Inbound, Running, drive, emit};
 use crate::error::CliError;
 use crate::options::CliOptions;
 use crate::project_session::prepare;
+use crate::standard_streams::end_protocol;
 use pseudolearn_api::ApiSession;
 use serde_json::{Value, json};
-use std::io::{BufRead, Read};
+use std::io::{BufRead, Read, Write};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
@@ -30,13 +31,11 @@ pub fn execute_editor(options: &CliOptions) -> Result<i32, CliError> {
         launch_file(options)?
     };
     let mut sink = std::io::stdout().lock();
-    emit(&mut sink, &hello()).map_err(operational)?;
-    match launch {
-        Launch::Rejected(rejection) => {
-            emit(&mut sink, &rejection).map_err(operational)?;
-            emit(&mut sink, &finished(FinishStatus::Failed, None)).map_err(operational)?;
-            Ok(FinishStatus::Failed.exit_code())
-        }
+    if let Err(error) = emit(&mut sink, &hello()) {
+        return end_protocol(&error, &options.interface_language);
+    }
+    let presented = match launch {
+        Launch::Rejected(rejection) => reject(&mut sink, &rejection),
         Launch::Started(mut started) => {
             let inbound = spawn_reader(Box::new(std::io::stdin()));
             let running = Running {
@@ -49,10 +48,19 @@ pub fn execute_editor(options: &CliOptions) -> Result<i32, CliError> {
                     .transpose()
                     .map_err(operational)?,
             };
-            let status = drive(running, &inbound, &mut sink).map_err(operational)?;
-            Ok(status.exit_code())
+            drive(running, &inbound, &mut sink)
         }
+    };
+    match presented {
+        Ok(status) => Ok(status.exit_code()),
+        Err(error) => end_protocol(&error, &options.interface_language),
     }
+}
+
+fn reject<Sink: Write>(sink: &mut Sink, rejection: &Value) -> std::io::Result<FinishStatus> {
+    emit(sink, rejection)?;
+    emit(sink, &finished(FinishStatus::Failed, None))?;
+    Ok(FinishStatus::Failed)
 }
 
 fn launch_project(options: &CliOptions) -> Result<Launch, CliError> {

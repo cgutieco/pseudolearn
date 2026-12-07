@@ -119,8 +119,8 @@ impl Machine<'_> {
 
     pub(crate) fn yield_task(&mut self) -> Result<Flow, Fault> {
         let current = self.tasks.current;
-        let has_ready = self.tasks.agenda.has_ready();
-        if !self.tasks.quantum.at_backedge(current, has_ready) {
+        let may_yield = self.tasks.agenda.may_yield(current);
+        if !self.tasks.quantum.at_backedge(current, may_yield) {
             return Ok(Flow::Continue);
         }
         self.tasks

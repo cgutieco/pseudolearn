@@ -102,7 +102,7 @@ fn emit_collision_diagnostic(
         Some(source_content),
         &diagnostic,
     );
-    eprint!("{rendered_line}");
+    crate::standard_streams::write_error(&rendered_line);
 }
 
 fn line_and_column(text: &str, offset: usize) -> (u32, u32) {
@@ -138,7 +138,7 @@ fn write_translation_output(
             CliError::Operational(unreadable_input(&options.interface_language, target_path))
         })?;
     } else {
-        print!("{translated_content}");
+        crate::standard_streams::write_report(&options.interface_language, translated_content)?;
     }
     Ok(())
 }
@@ -162,7 +162,7 @@ fn emit_parse_diagnostics(options: &CliOptions, target_path: &str, source_conten
             Some(source_content),
             diagnostic_entry,
         );
-        eprint!("{rendered_line}");
+        crate::standard_streams::write_error(&rendered_line);
     }
 }
 

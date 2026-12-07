@@ -5,7 +5,14 @@
   "titulo": "Buena formación de la RI",
   "dominio": "ri",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "cambio": {
+    "clase": "editorial",
+    "impacto_usuarios": "Ninguno.",
+    "impacto_implementaciones": "Ninguno; los programas de C15 y C16 dan posición a task.yield_check para que R12 sea la única regla que incumplen.",
+    "justificacion": "IR.INSTRUCTIONS declara que task.yield_check puede agotar los recursos de la ejecución, y R7 exige posición a toda instrucción que declara trampas.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "duenos": [
     "responsable-motor"
   ],
@@ -460,7 +467,7 @@
   ],
   "origen": "derivado",
   "operacion": "ir",
-  "programa_ri": "module P es\nfunc @worker() -> unit {\nb0() mass 0:\n  task.yield_check\n  return\n}\n",
+  "programa_ri": "module P es\nfunc @worker() -> unit {\nb0() mass 0:\n  task.yield_check @1:1-1:2\n  return\n}\n",
   "espera": {
     "ri": {
       "aceptada": false,
@@ -478,7 +485,7 @@
   ],
   "origen": "derivado",
   "operacion": "ir",
-  "programa_ri": "module P es\nfunc suspendible @main() -> unit {\nb0() mass 0:\n  task.yield_check\n  return\n}\n",
+  "programa_ri": "module P es\nfunc suspendible @main() -> unit {\nb0() mass 0:\n  task.yield_check @1:1-1:2\n  return\n}\n",
   "espera": {
     "ri": {
       "aceptada": false,

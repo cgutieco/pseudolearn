@@ -4,6 +4,10 @@ use crate::{Fault, RuntimeValue, evaluate::INVALID_BYTECODE};
 use pseudolearn_bytecode::{Register, RegisterClass};
 use pseudolearn_runtime::{ChannelError, ChannelReply, ChannelStep, TaskChannelId};
 
+#[cfg(test)]
+#[path = "channels_tests.rs"]
+mod tests;
+
 impl Machine<'_> {
     pub(crate) fn channel_operation(&mut self, site: u32) -> Result<Flow, Fault> {
         let site = self
@@ -92,9 +96,9 @@ impl Machine<'_> {
         };
         let layout = pseudolearn_runtime::ChannelLayout::new(
             u32::try_from(capacity).map_err(|_| "channelCapacityExceeded")?,
-            u32::try_from(*width).map_err(|_| "resourceLimit")?,
+            u32::try_from(*width).map_err(|_| crate::evaluate::RESOURCES_EXHAUSTED)?,
         )
-        .ok_or("resourceLimit")?;
+        .ok_or(crate::evaluate::RESOURCES_EXHAUSTED)?;
         let roots = self.memory_roots()?;
         let storage = pseudolearn_runtime::new_channel_storage(&mut self.heap, layout, &roots)
             .map_err(super::memory::memory_fault)?;
@@ -251,7 +255,7 @@ pub(super) fn channel_fault(error: ChannelError) -> Fault {
     match error {
         ChannelError::InvalidCapacity => "channelCapacityInvalid",
         ChannelError::CapacityExceeded => "channelCapacityExceeded",
-        ChannelError::IdentityExhausted => "resourceLimit",
+        ChannelError::IdentityExhausted => crate::evaluate::RESOURCES_EXHAUSTED,
         ChannelError::UnknownChannel | ChannelError::InsufficientBranches => INVALID_BYTECODE,
     }
 }

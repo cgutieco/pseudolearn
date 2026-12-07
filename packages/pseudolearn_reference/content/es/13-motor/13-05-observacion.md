@@ -43,7 +43,7 @@ grande
 ```traza programa=observar
 ```
 
-Cada evento puede llevar el **cambio de estado**: variables escritas, objetos creados, marcos apilados o retirados. Sumar los cambios desde el principio da el estado completo en cualquier evento, y volver a consultar un evento pasado da siempre lo mismo. Los eventos se entregan por lotes del tamaño que prefiera el anfitrión, sin pérdidas ni duplicados.
+Cada evento puede llevar el **cambio de estado**: variables escritas, objetos que aparecen o que ya nadie alcanza, marcos apilados o retirados. La vista solo muestra los objetos a los que llegan las variables visibles; la memoria que el programa abandonó no aparece, aunque todavía no se haya recuperado. Sumar los cambios desde el principio da el estado completo en cualquier evento, y volver a consultar un evento pasado da siempre lo mismo. Los eventos se entregan por lotes del tamaño que prefiera el anfitrión, sin pérdidas ni duplicados.
 
 ::: resumen
 - La traza es la lista de eventos; un paso es un evento.

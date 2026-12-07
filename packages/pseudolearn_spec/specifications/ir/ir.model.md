@@ -5,7 +5,14 @@
   "titulo": "Modelo de la representación intermedia",
   "dominio": "ri",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "cambio": {
+    "clase": "editorial",
+    "impacto_usuarios": "Ninguno.",
+    "impacto_implementaciones": "Ninguno; los programas de los casos dan posición a cell.field, que IR.WELL-FORMEDNESS#R7 exige a toda instrucción que declara trampas.",
+    "justificacion": "IR.INSTRUCTIONS declara que cell.field puede agotar los recursos de la ejecución.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "duenos": [
     "responsable-motor"
   ],
@@ -61,7 +68,7 @@
       "aceptada": true
     }
   },
-  "programa_ri": "module P es\nclass C { valor: i64 }\nfunc @sub.inc(%0: cell<i64>) -> unit {\nb0() mass 1:\n  stmt.enter @2:1-2:12\n  %1 = cell.load %0 @2:6-2:7\n  %2 = const.i64 1\n  %3 = int.add %1, %2 @2:6-2:11\n  cell.store %0, %3\n  stmt.exit @2:1-2:12\n  return\n}\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = object.new C @6:6-6:17\n  %1 = cell.field %0, valor\n  %2 = const.i64 0\n  cell.store %1, %2\n  call @sub.inc(%1) @7:1-7:9\n  return\n}\n"
+  "programa_ri": "module P es\nclass C { valor: i64 }\nfunc @sub.inc(%0: cell<i64>) -> unit {\nb0() mass 1:\n  stmt.enter @2:1-2:12\n  %1 = cell.load %0 @2:6-2:7\n  %2 = const.i64 1\n  %3 = int.add %1, %2 @2:6-2:11\n  cell.store %0, %3\n  stmt.exit @2:1-2:12\n  return\n}\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = object.new C @6:6-6:17\n  %1 = cell.field %0, valor @7:5-7:8\n  %2 = const.i64 0\n  cell.store %1, %2\n  call @sub.inc(%1) @7:1-7:9\n  return\n}\n"
 }
 ```
 
@@ -151,7 +158,7 @@
       "aceptada": true
     }
   },
-  "programa_ri": "module P es\nclass C { valor: i64 }\nfunc @sub.inc(%0: cell<i64>) -> unit {\nb0() mass 1:\n  stmt.enter @2:1-2:12\n  %1 = cell.load %0 @2:6-2:7\n  %2 = const.i64 1\n  %3 = int.add %1, %2 @2:6-2:11\n  cell.store %0, %3\n  stmt.exit @2:1-2:12\n  return\n}\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = object.new C @6:6-6:17\n  %1 = cell.field %0, valor\n  %2 = const.i64 0\n  cell.store %1, %2\n  call @sub.inc(%1) @7:1-7:9\n  return\n}\n"
+  "programa_ri": "module P es\nclass C { valor: i64 }\nfunc @sub.inc(%0: cell<i64>) -> unit {\nb0() mass 1:\n  stmt.enter @2:1-2:12\n  %1 = cell.load %0 @2:6-2:7\n  %2 = const.i64 1\n  %3 = int.add %1, %2 @2:6-2:11\n  cell.store %0, %3\n  stmt.exit @2:1-2:12\n  return\n}\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = object.new C @6:6-6:17\n  %1 = cell.field %0, valor @7:5-7:8\n  %2 = const.i64 0\n  cell.store %1, %2\n  call @sub.inc(%1) @7:1-7:9\n  return\n}\n"
 }
 ```
 

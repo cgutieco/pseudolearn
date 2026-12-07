@@ -6,20 +6,26 @@ fn identity(seed: i64) -> Value {
         "profile":"es","seed":seed,"statement_limit":null,})
 }
 
-fn live_input() -> Vec<u8> {
-    json!({"host":{"clock":[7]},"identity":identity(1),
-        "max_tape_bytes":null,"tape":null})
-    .to_string()
-    .into_bytes()
+fn input_with_host(host: Value) -> Vec<u8> {
+    json!({"host":host,"identity":identity(1),"max_tape_bytes":null,"tape":null})
+        .to_string()
+        .into_bytes()
 }
 
 #[test]
-fn live_input_builds_a_channel_with_configured_host() -> Result<(), String> {
-    let channel = EffectInput::parse(&live_input())
+fn secret_only_host_builds_a_channel() -> Result<(), String> {
+    let channel = EffectInput::parse(&input_with_host(json!({"secrets":{}})))
         .ok_or("input rejected")?
         .into_channel(Vec::new())?;
     assert_eq!(channel.host_observation().0, 0);
     assert!(channel.failure().is_none());
+    Ok(())
+}
+
+#[test]
+fn non_object_host_is_rejected() -> Result<(), String> {
+    let parsed = EffectInput::parse(&input_with_host(json!(5))).ok_or("input rejected")?;
+    assert!(parsed.into_channel(Vec::new()).is_err());
     Ok(())
 }
 
@@ -58,15 +64,5 @@ fn rejected_output_carries_the_failure_code() -> Result<(), String> {
     );
     assert_eq!(document.get("host_calls"), Some(&json!(0)));
     assert_eq!(document.get("exit_code"), None);
-    Ok(())
-}
-
-#[test]
-fn retired_host_authority_configuration_is_rejected() -> Result<(), String> {
-    let input = json!({"host":{"permissions":[]},"identity":identity(1),
-        "max_tape_bytes":null,"tape":null})
-    .to_string();
-    let parsed = EffectInput::parse(input.as_bytes()).ok_or("input rejected")?;
-    assert!(parsed.into_channel(Vec::new()).is_err());
     Ok(())
 }

@@ -1,4 +1,4 @@
-use crate::json_positions::{code_point_position, end_of_text};
+use crate::json_positions::{code_point_position, consumed_position, end_of_text};
 
 #[test]
 fn places_the_end_of_text_after_its_last_character() {
@@ -28,4 +28,13 @@ fn clamps_columns_and_lines_outside_the_text() {
     assert_eq!(code_point_position("ab", 0, 1), (1, 1));
     assert_eq!(code_point_position("ab", 5, 2), (5, 1));
     assert_eq!(code_point_position("ñ", 1, 2), (1, 1));
+}
+
+#[test]
+fn places_consumed_bytes_on_their_line_and_code_point_column() {
+    assert_eq!(consumed_position("abc", 0), (1, 1));
+    assert_eq!(consumed_position("abc", 2), (1, 2));
+    assert_eq!(consumed_position("\"a\nb\"", 3), (2, 1));
+    assert_eq!(consumed_position("[\n  ñx", 6), (2, 3));
+    assert_eq!(consumed_position("ab", 99), (1, 2));
 }

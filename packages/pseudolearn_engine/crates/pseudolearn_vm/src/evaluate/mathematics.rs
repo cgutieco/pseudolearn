@@ -5,7 +5,7 @@ use pseudolearn_library::{
     square_root,
 };
 
-use super::arithmetic_fault;
+use super::{RESOURCES_EXHAUSTED, arithmetic_fault};
 use crate::Fault;
 
 #[cold]
@@ -16,7 +16,8 @@ pub(super) fn library_fault(error: LibraryError) -> Fault {
         LibraryError::NegativeSquareRoot
         | LibraryError::NonFiniteInput
         | LibraryError::NonFiniteResult => "nonFiniteRealResult",
-        LibraryError::PrecisionExhausted => "internalFault",
+        LibraryError::PrecisionExhausted => RESOURCES_EXHAUSTED,
+        LibraryError::InvariantViolated => "internalFault",
     }
 }
 

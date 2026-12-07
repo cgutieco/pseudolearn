@@ -120,10 +120,12 @@ impl Machine<'_> {
 
     fn save_cell(&mut self, destination: u16, cell: Cell) -> Result<(), Fault> {
         let index = u32::try_from(self.cells.len())
-            .map_err(|_| "resourceLimit")?
+            .map_err(|_| crate::evaluate::RESOURCES_EXHAUSTED)?
             .checked_add(1)
-            .ok_or("resourceLimit")?;
-        self.cells.try_reserve(1).map_err(|_| "resourceLimit")?;
+            .ok_or(crate::evaluate::RESOURCES_EXHAUSTED)?;
+        self.cells
+            .try_reserve(1)
+            .map_err(|_| crate::evaluate::RESOURCES_EXHAUSTED)?;
         self.cells.push(cell);
         self.set_reference(destination, index)
     }

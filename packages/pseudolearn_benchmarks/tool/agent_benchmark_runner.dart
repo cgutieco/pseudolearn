@@ -47,7 +47,7 @@ final class AgentRunSettings {
       pseudo: pseudo,
       exercises: positional.isNotEmpty
           ? positional.first
-          : '../../apps/pseudolearn_app/assets/route/es/es/exercises',
+          : '../../apps/pseudolearn_app/assets/route/es/keywords-es/exercises',
       output: positional.length > 1
           ? positional[1]
           : 'results/agent-trials.json',

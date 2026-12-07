@@ -69,6 +69,28 @@ pub(crate) fn run_entry(
     }
 }
 
+pub(crate) fn run_leaf_entry(
+    context: *mut AotRuntimeContext,
+    site: u32,
+    operation: impl FnOnce(&mut Entry<'_>) -> Result<u64, Trap>,
+) -> u32 {
+    let Some(mut entry) = open_entry(context, site) else {
+        return STATUS_FAILED;
+    };
+    match operation(&mut entry) {
+        Ok(word) => {
+            entry.context.result_word = word;
+            STATUS_CONTINUE
+        }
+        Err(trap) => {
+            if entry.engine.settle_inline(entry.context).is_err() {
+                return entry.fail(crate::inline_allocation::settle_failure());
+            }
+            entry.fail(trap)
+        }
+    }
+}
+
 impl Entry<'_> {
     pub(crate) fn refresh(&mut self) {
         self.engine.publish_inline(self.context);
@@ -77,7 +99,7 @@ impl Entry<'_> {
     }
 
     pub(crate) fn allocation_roots(&self, cells: u64) -> Result<Vec<Handle>, Trap> {
-        if self.engine.heap.needs_collection(cells) {
+        if self.engine.heap.may_collect_within(cells) {
             self.roots()
         } else {
             Ok(Vec::new())

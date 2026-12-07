@@ -1088,7 +1088,6 @@ version = "0.1.0"
 dependencies = [
  "pseudolearn_diagnostics",
  "pseudolearn_runtime",
- "serde",
  "serde_json",
 ]
 

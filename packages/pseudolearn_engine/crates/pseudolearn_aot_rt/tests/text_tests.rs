@@ -263,3 +263,32 @@ fn comparison_with_an_invalid_character_is_an_internal_fault() {
     let status = rt_aot_text_compare(session.context_pointer(), 0, word, invalid);
     assert_eq!(status, STATUS_FAILED);
 }
+
+#[test]
+fn failed_conversions_report_the_lexeme_and_valid_ones_return_the_number() {
+    for (operation, lexeme) in [
+        (TEXT_TO_INTEGER, "12a"),
+        (TEXT_TO_REAL, ""),
+        (TEXT_TO_INTEGER, "ñ"),
+    ] {
+        let mut session = session();
+        let word = literal(&mut session, lexeme);
+        let status = rt_aot_text_query(session.context_pointer(), 0, operation, word);
+        assert_eq!(status, STATUS_FAILED);
+        let code = DiagnosticCode::StringToNumberConversionFailed;
+        assert_eq!(fault_code(&session), Some(code));
+        let fault = session.engine().fault();
+        let arguments = fault.map(|record| record.arguments.clone());
+        assert_eq!(
+            arguments,
+            Some(vec![("lexeme".to_owned(), lexeme.to_owned())])
+        );
+    }
+    let mut session = session();
+    let word = literal(&mut session, "-9223372036854775808");
+    let status = rt_aot_text_query(session.context_pointer(), 0, TEXT_TO_INTEGER, word);
+    assert_eq!(status, STATUS_CONTINUE);
+    let expected = u64::from_ne_bytes(i64::MIN.to_ne_bytes());
+    assert_eq!(session.context().result_word, expected);
+    assert!(session.engine().fault().is_none());
+}

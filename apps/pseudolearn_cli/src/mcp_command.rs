@@ -1,28 +1,28 @@
+use crate::error::CliError;
 use crate::mcp_protocol::{
     INVALID_PARAMS, METHOD_NOT_FOUND, McpMessage, error, initialize_result, parse_line, success,
 };
+use crate::standard_streams::{deliver, end_protocol};
 use serde_json::Value;
-use std::io::{BufRead, Write};
+use std::io::BufRead;
 
-pub(crate) fn execute_mcp() -> i32 {
+pub(crate) fn execute_mcp(locale: &str) -> Result<i32, CliError> {
     let input = std::io::stdin().lock();
     let mut output = std::io::stdout().lock();
     for line in input.lines() {
         let Ok(line) = line else {
-            return 3;
+            return Ok(3);
         };
         if line.trim().is_empty() {
             continue;
         }
         if let Some(response) = respond(&line)
-            && writeln!(output, "{response}")
-                .and_then(|()| output.flush())
-                .is_err()
+            && let Err(error) = deliver(&mut output, &format!("{response}\n"))
         {
-            return 3;
+            return end_protocol(&error, locale);
         }
     }
-    0
+    Ok(0)
 }
 
 pub(crate) fn respond(line: &str) -> Option<Value> {

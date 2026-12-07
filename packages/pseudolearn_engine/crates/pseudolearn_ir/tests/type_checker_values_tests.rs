@@ -43,7 +43,7 @@ fn reinterpretation_preserves_the_bank_and_forbids_cell_casts() {
 fn transport_load_is_typed_without_changing_checked_cell_load() {
     for operand in ["%0", "i64"] {
         let source = format!(
-            "module P en\nfunc @main() -> unit {{\nb0() mass 0:\n  %0 = cell.local str\n  %1 = cell.load_raw {operand} @4:1-4:5\n  return\n}}\n"
+            "module P en\nfunc @main() -> unit {{\nb0() mass 0:\n  %0 = cell.local str @1:1-1:2\n  %1 = cell.load_raw {operand} @4:1-4:5\n  return\n}}\n"
         );
         let parsed = parse_module(&source);
         assert!(parsed.is_ok(), "{parsed:?}");

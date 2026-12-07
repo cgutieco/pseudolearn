@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use crate::json_text::{compact_text, parse_document};
+use crate::json_text::{compact_text, normalize_text};
 use pseudolearn_runtime::{HostValue, MemoryError};
 use serde_json::{Map, Number, Value};
 
@@ -19,22 +19,20 @@ pub fn construct(identity: &str, arguments: &[HostValue]) -> Result<HostValue, M
 }
 
 pub fn with_element(source: &str, element: &str) -> Result<HostValue, MemoryError> {
-    let value = parse_document(source)?;
-    if !value.is_array() {
+    let source = normalize_text(source)?;
+    if source.as_bytes().first() != Some(&b'[') {
         return Err(MemoryError::JsonKindMismatch);
     }
-    let source = crate::json_text::normalize_text(source)?;
-    let element = crate::json_text::normalize_text(element)?;
+    let element = normalize_text(element)?;
     crate::json_source::append_array(&source, &element).map(HostValue::JsonValue)
 }
 
 pub fn with_field(source: &str, name: &str, field: &str) -> Result<HostValue, MemoryError> {
-    let value = parse_document(source)?;
-    if !value.is_object() {
+    let source = normalize_text(source)?;
+    if source.as_bytes().first() != Some(&b'{') {
         return Err(MemoryError::JsonKindMismatch);
     }
-    let source = crate::json_text::normalize_text(source)?;
-    let field = crate::json_text::normalize_text(field)?;
+    let field = normalize_text(field)?;
     crate::json_source::replace_object_field(&source, name, &field).map(HostValue::JsonValue)
 }
 

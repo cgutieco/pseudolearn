@@ -91,9 +91,9 @@ fn task_result_instruction(
     match (operation, operands) {
         (Operation::TaskOutcome, [Operand::Identifier(status), values @ ..]) if matches!(status.as_str(), "success" | "error") && values.iter().all(|operand| matches!(operand, Operand::Value(value) if get_type(*value).is_some_and(|kind| kind != IrType::Unit))) => Ok(Some(IrType::Unit)),
         (Operation::TaskScopeResult, [Operand::Value(scope), Operand::Type(IrType::Object(_))]) if get_type(*scope) == Some(IrType::I64) => Ok(Some(IrType::I64)),
-        (Operation::TaskCancelPoint, [Operand::BlockTarget { arguments, .. }]) if arguments.is_empty() => Ok(Some(IrType::Unit)),
+        (Operation::TaskCancelPoint | Operation::TaskCleanupCheck, [Operand::BlockTarget { arguments, .. }]) if arguments.is_empty() => Ok(Some(IrType::Unit)),
         (Operation::TaskScopeBoundary, [Operand::Value(scope), Operand::BlockTarget { arguments, .. }]) if arguments.is_empty() && get_type(*scope) == Some(IrType::I64) => Ok(Some(IrType::Unit)),
-        (Operation::TaskOutcome | Operation::TaskScopeResult | Operation::TaskCancelPoint | Operation::TaskScopeBoundary, _) => Err(TypeError),
+        (Operation::TaskOutcome | Operation::TaskScopeResult | Operation::TaskCancelPoint | Operation::TaskCleanupCheck | Operation::TaskScopeBoundary, _) => Err(TypeError),
         _ => Ok(None),
     }
 }

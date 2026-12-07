@@ -72,7 +72,23 @@ máquina entre pausas.
   (`deterministic_output_crates`).
 - El resultado es siempre un `RunExit` (`Completed`, `AwaitingInput`, `AwaitingEffect`, `Cancelled`, `LimitReached`,
   `Service`, `Trap`); los fallos de ejecución son `VmTrap`, no excepciones.
+- `VmTrap::new` es el único punto que fija el código de un fallo: un nombre que no está en el catálogo de
+  diagnósticos (por ejemplo `invalidBytecode`, que señala una invariante del bytecode) se convierte ahí en
+  `internalFault`. La terminación, el evento `failure` y el diagnóstico leen ese mismo `code`, así que ningún nombre
+  interno llega al cable. Los fallos físicos de memoria, ventanas de registros, celdas y salida, y la precisión agotada
+  de las funciones matemáticas, usan `executionResourcesExhausted`.
 - `RunOptions::twin_mode` elige entre `Fast`, `Probed` y `Differential`.
+- **Puntos de cancelación guardados por el cuanto**: un `task.cancel_point` seguido de `task.yield_check` se decodifica
+  como `GuardedCancelPoint`, que solo captura el punto cuando `TaskQuantum::would_yield` anuncia que la cesión va a
+  ocurrir. Es equivalente a registrarlo en cada vuelta, porque el punto solo se consulta mientras la tarea está
+  suspendida, y evita copiar la continuación en las vueltas sin cesión. Tras reanudar, la masa vale cero y el mismo
+  puente no vuelve a ceder.
+- **Retorno durante una limpieza**: `finish_call` borra el punto de cancelación de la profundidad que retorna antes de
+  encadenar la limpieza del marco llamador. Un punto en esa profundidad se registró después de aplicar su aterrizaje
+  (por ejemplo, al ceder dentro del propio cuerpo de `Diferir`) y aplicarlo repetiría la limpieza.
+- **`task.cleanup_check`**: si la tarea está en limpieza y la cancelación se aplicó en este mismo marco
+  (`cleanup_depths`), borra el punto del marco y salta a su destino; si no, continúa. Así una cancelación recibida
+  dentro de un cuerpo de `Diferir` termina ese cuerpo y luego ejecuta las limpiezas exteriores.
 - Sin `unsafe`.
 
 ## Comandos útiles

@@ -171,14 +171,9 @@ fn execute_while_body(
                 .unwrap_or_else(|| context.builder.next_value());
             loop_back_arguments.push(next_value);
         }
-        context.builder.emit_void(
-            Operation::Jump,
-            vec![Operand::BlockTarget {
-                target_block: header_block,
-                arguments: loop_back_arguments,
-            }],
-            None,
-        );
+        let back = (header_block, loop_back_arguments, span);
+        let (source, builder) = (context.expression_context, &mut *context.builder);
+        crate::yield_landings::jump_back(source, &body_environment, builder, back);
     }
 }
 

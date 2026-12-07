@@ -34,6 +34,7 @@ mod lower_arrays;
 mod lower_calls;
 mod lower_cells;
 mod lower_channels;
+mod lower_cleanup_check;
 mod lower_collections;
 mod lower_control;
 mod lower_effects;
@@ -47,6 +48,7 @@ mod lower_snapshot;
 mod lower_tasks;
 mod lower_text;
 mod lower_virtual;
+mod lower_yield;
 mod lowering;
 mod memory_regions;
 mod object_allocation;
@@ -54,6 +56,11 @@ mod object_emitter;
 mod object_fast_path;
 mod runtime_calls;
 mod shadow_stack;
+mod snapshot_cells;
+#[cfg(test)]
+mod snapshot_cells_tests;
+#[cfg(test)]
+mod snapshot_roots_tests;
 mod target;
 mod task_dispatch;
 mod task_unwinding;

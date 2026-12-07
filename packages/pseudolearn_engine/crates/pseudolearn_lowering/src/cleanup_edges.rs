@@ -8,6 +8,9 @@ use pseudolearn_semantic::StatementId;
 pub struct CleanupScopes {
     pub scopes: Vec<Vec<Vec<StatementId>>>,
     pub origins: Vec<pseudolearn_ir::OriginEntry>,
+    pub bodies_in_progress: u32,
+    pub landings_in_progress: u32,
+    pub in_place_pending: bool,
 }
 
 pub(crate) fn emit(
@@ -25,6 +28,8 @@ pub(crate) fn emit(
         .flat_map(|scope| scope.iter().rev().cloned())
         .collect();
     let mut origins = Vec::new();
+    let enclosing_pending = std::mem::take(&mut builder.cleanup.in_place_pending);
+    builder.cleanup.bodies_in_progress = builder.cleanup.bodies_in_progress.saturating_add(1);
     for body in cleanups {
         let mut statements = StatementContext {
             expression_context: context,
@@ -34,7 +39,24 @@ pub(crate) fn emit(
         };
         crate::statements::lower_statement_list(&body, &mut statements);
     }
+    builder.cleanup.bodies_in_progress = builder.cleanup.bodies_in_progress.saturating_sub(1);
     builder.cleanup.origins.extend(origins);
+    settle_in_place(context, environment, builder, (depth, enclosing_pending));
+}
+
+fn settle_in_place(
+    context: &ExpressionContext<'_>,
+    environment: &VariableEnvironment,
+    builder: &mut FunctionBuilder,
+    (depth, enclosing_pending): (usize, bool),
+) {
+    let cleanup = &builder.cleanup;
+    let pending = cleanup.in_place_pending;
+    let outermost = cleanup.bodies_in_progress == 0 && cleanup.landings_in_progress == 0;
+    if pending && outermost && depth > 0 {
+        crate::cleanup_checks::emit_after(context, environment, builder, depth);
+    }
+    builder.cleanup.in_place_pending = enclosing_pending || (pending && !outermost);
 }
 
 pub(crate) fn finish(context: &mut StatementContext<'_, '_>) {

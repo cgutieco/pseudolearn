@@ -28,7 +28,7 @@ Flujo de ejecución, en orden.
 ```mermaid
 flowchart LR
     EXP["see export"] --> FMT["cargo fmt --check"] --> CLP["clippy -D warnings"] --> TST["cargo test --workspace"]
-    TST --> RCK["rust-checks all ."] --> TCH["rust-checks toolchain ../.."] --> DNY["cargo deny check"]
+    TST --> AOT["cargo test -p pseudolearn_aot_rt"] --> RCK["rust-checks all ."] --> TCH["rust-checks toolchain ../.."] --> DNY["cargo deny check"]
 ```
 
 ## Reglas que conviene saber
@@ -37,6 +37,9 @@ flowchart LR
 - Es herramienta (`tooling: true`) con `may_import` vacío y sin `unsafe`.
 - Los pasos se ejecutan con `workspace`: Clippy y los tests cubren todos los crates del motor, incluidos `xtask` y las
   herramientas.
+- Tras los tests del espacio de trabajo se repiten los de `pseudolearn_aot_rt` sin características. En `--workspace`
+  Cargo unifica `test-host` en ese crate (la activa `bench_worker` a través de `api`), así que el proveedor físico que
+  usan los binarios nativos de la CLI solo se compila y se prueba en la ejecución con `-p`.
 
 ## Comandos útiles
 

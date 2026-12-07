@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use pseudolearn_bytecode::{Register, RegisterClass};
 
-use crate::evaluate::INVALID_BYTECODE;
+use crate::evaluate::{INVALID_BYTECODE, RESOURCES_EXHAUSTED};
 use crate::events::{EventPayload, TraceClass, TraceEvent};
 use crate::load::{CallSite, LoadedFunction};
 use crate::machine::{ControlFrame, Cursor, Flow, Machine};
@@ -12,8 +12,6 @@ use crate::{Fault, RuntimeValue};
 
 mod arguments;
 mod resolve;
-
-const RESOURCE_LIMIT: Fault = "resourceLimit";
 
 impl<'program> Machine<'program> {
     pub(crate) fn call<const TASK_RUNTIME: bool>(&mut self, site: u32) -> Result<Flow, Fault> {
@@ -43,7 +41,9 @@ impl<'program> Machine<'program> {
     }
 
     fn push_control_frame(&mut self, site: &CallSite, caller: Cursor) -> Result<(), Fault> {
-        self.frames.try_reserve(1).map_err(|_| RESOURCE_LIMIT)?;
+        self.frames
+            .try_reserve(1)
+            .map_err(|_| RESOURCES_EXHAUSTED)?;
         let frame_position = self.frames.len();
         self.frames.push(ControlFrame {
             function: Arc::clone(&self.current),
@@ -117,7 +117,7 @@ impl<'program> Machine<'program> {
                         .scalar_window
                         .saturating_sub(self.current.scalar_outgoing),
                 )
-                .ok_or(RESOURCE_LIMIT)?,
+                .ok_or(RESOURCES_EXHAUSTED)?,
             reference_base: self
                 .cursor
                 .reference_base
@@ -126,17 +126,17 @@ impl<'program> Machine<'program> {
                         .reference_window
                         .saturating_sub(self.current.reference_outgoing),
                 )
-                .ok_or(RESOURCE_LIMIT)?,
+                .ok_or(RESOURCES_EXHAUSTED)?,
         };
         self.ensure_capacity(
             cursor
                 .scalar_base
                 .checked_add(callee.scalar_window)
-                .ok_or(RESOURCE_LIMIT)?,
+                .ok_or(RESOURCES_EXHAUSTED)?,
             cursor
                 .reference_base
                 .checked_add(callee.reference_window)
-                .ok_or(RESOURCE_LIMIT)?,
+                .ok_or(RESOURCES_EXHAUSTED)?,
         )?;
         self.clear_window(cursor, callee)?;
         Ok(cursor)
@@ -146,7 +146,7 @@ impl<'program> Machine<'program> {
         let reference_end = cursor
             .reference_base
             .checked_add(callee.reference_window)
-            .ok_or(RESOURCE_LIMIT)?;
+            .ok_or(RESOURCES_EXHAUSTED)?;
         self.references
             .get_mut(cursor.reference_base..reference_end)
             .ok_or(INVALID_BYTECODE)?
@@ -155,7 +155,7 @@ impl<'program> Machine<'program> {
         let scalar_end = cursor
             .scalar_base
             .checked_add(callee.scalar_window)
-            .ok_or(RESOURCE_LIMIT)?;
+            .ok_or(RESOURCES_EXHAUSTED)?;
         self.defined
             .get_mut(cursor.scalar_base..scalar_end)
             .ok_or(INVALID_BYTECODE)?
@@ -189,11 +189,11 @@ impl<'program> Machine<'program> {
         value: Option<RuntimeValue>,
     ) -> Result<Flow, Fault> {
         if TASK_RUNTIME {
-            if let Some(flow) = self.cancelled_return() {
-                return Ok(flow);
-            }
             if let Some(points) = self.tasks.cancel_points.get_mut(&self.tasks.current) {
                 points.remove(&self.frames.len());
+            }
+            if let Some(flow) = self.cancelled_return() {
+                return Ok(flow);
             }
         }
         let Some(frame) = self.frames.pop() else {

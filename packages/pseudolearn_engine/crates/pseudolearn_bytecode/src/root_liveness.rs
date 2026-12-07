@@ -48,7 +48,7 @@ fn outgoing(
         if let BytecodeOperand::BlockTarget { target, arguments } = operand {
             branching = !matches!(
                 instruction.opcode.as_name(),
-                "task.cancel_point" | "task.scope_boundary"
+                "task.cancel_point" | "task.cleanup_check" | "task.scope_boundary"
             );
             let edge = branch_roots(variant, (*target, arguments), live, class)?;
             outgoing.extend(edge);

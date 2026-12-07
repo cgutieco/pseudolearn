@@ -114,8 +114,8 @@ final class RustWatchRows {
       return value;
     }
     final alias = value['alias'] as Map<String, Object?>;
-    final frameIndex = alias['marco'] as int;
-    if (frameIndex >= frames.length) return value;
+    final frameIndex = alias['marco'];
+    if (frameIndex is! int || frameIndex >= frames.length) return value;
     final target = frames[frameIndex]['variables'] as Map<String, Object?>;
     return target[alias['variable']] ?? value;
   }

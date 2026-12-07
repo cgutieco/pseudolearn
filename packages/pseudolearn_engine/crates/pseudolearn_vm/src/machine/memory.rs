@@ -5,6 +5,10 @@ use crate::load::{Source, memory::MemoryOp};
 use pseudolearn_bytecode::{Register, RegisterClass};
 use pseudolearn_runtime::{self as runtime, Handle, MemoryError};
 
+#[cfg(test)]
+#[path = "memory_tests.rs"]
+mod tests;
+
 impl Machine<'_> {
     pub(crate) fn memory_operation(&mut self, site: u32) -> Result<Flow, Fault> {
         let function = std::sync::Arc::clone(&self.current);
@@ -119,9 +123,8 @@ impl Machine<'_> {
             .ok_or(INVALID_BYTECODE)?
             .clone();
         let cells = u64::try_from(layout.fields.len())
-            .map_err(|_| "resourceLimit")?
-            .checked_add(1)
-            .ok_or("resourceLimit")?;
+            .unwrap_or(u64::MAX)
+            .saturating_add(1);
         let roots = self.collection_roots(cells)?;
         let handle =
             runtime::new_object_shared(&mut self.heap, layout, &roots).map_err(memory_fault)?;
@@ -219,7 +222,7 @@ impl Machine<'_> {
 
 pub(super) fn memory_fault(error: MemoryError) -> Fault {
     match error {
-        MemoryError::Resource => "resourceLimit",
+        MemoryError::Resource => crate::evaluate::RESOURCES_EXHAUSTED,
         MemoryError::Internal => "internalFault",
         MemoryError::CellLimit => "cellLimitExceeded",
         MemoryError::NegativeSize => "negativeArraySize",

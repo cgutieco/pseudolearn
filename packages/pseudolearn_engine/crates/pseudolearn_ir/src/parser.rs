@@ -233,6 +233,7 @@ impl Parser {
         &mut self,
         columns: &mut InstructionColumns,
     ) -> Result<InstructionId, String> {
+        let line = self.current_line();
         let result = self.parse_optional_result();
         let operation_name = self.expect_word("")?;
         let operation = Operation::from_name(&operation_name)
@@ -243,7 +244,7 @@ impl Parser {
         ) {
             Vec::new()
         } else {
-            crate::class_operand::restore(operation, self.parse_instruction_operands()?)
+            crate::class_operand::restore(operation, self.parse_instruction_operands(line)?)
         };
         let span = if let TokenKind::Span(span) = self.peek() {
             let captured = *span;
@@ -260,9 +261,9 @@ impl Parser {
         Ok(columns.push_instruction(definition, &operands))
     }
 
-    fn parse_instruction_operands(&mut self) -> Result<Vec<Operand>, String> {
+    fn parse_instruction_operands(&mut self, line: u32) -> Result<Vec<Operand>, String> {
         let mut operands = Vec::new();
-        while self.is_operand_start() {
+        while self.is_operand_start(line) {
             operands.push(parse_operand(
                 &self.tokens,
                 &mut self.cursor,
@@ -277,11 +278,17 @@ impl Parser {
         Ok(operands)
     }
 
-    fn is_operand_start(&self) -> bool {
+    fn current_line(&self) -> u32 {
+        self.tokens.get(self.cursor).map_or(0, |token| token.line)
+    }
+
+    fn is_operand_start(&self, line: u32) -> bool {
+        if matches!(self.peek(), TokenKind::Block(_)) {
+            return self.current_line() == line;
+        }
         matches!(
             self.peek(),
             TokenKind::Value(_)
-                | TokenKind::Block(_)
                 | TokenKind::FunctionAt(_)
                 | TokenKind::Integer(_)
                 | TokenKind::Float(_)

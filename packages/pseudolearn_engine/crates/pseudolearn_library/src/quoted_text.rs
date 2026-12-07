@@ -1,4 +1,6 @@
-use pseudolearn_runtime::{Handle, Heap, MemoryError, new_text, text_content};
+use pseudolearn_runtime::{
+    Handle, Heap, MemoryError, new_text, text_cells, text_content, text_length,
+};
 
 pub fn quote_text(
     heap: &mut Heap,
@@ -31,4 +33,13 @@ pub fn quote_text(
     let mut retained = roots.to_vec();
     retained.push(handle);
     new_text(heap, &quoted, false, &retained)
+}
+
+pub fn quote_cells_bound(heap: &Heap, handle: Handle) -> Result<u64, MemoryError> {
+    text_cells(
+        text_length(heap, handle)?
+            .checked_mul(10)
+            .and_then(|points| points.checked_add(2))
+            .ok_or(MemoryError::Resource)?,
+    )
 }

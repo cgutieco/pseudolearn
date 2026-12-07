@@ -5,7 +5,7 @@
   "titulo": "Modelo de diagnóstico",
   "dominio": "lenguaje",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "duenos": [
     "responsable-lenguaje"
   ],
@@ -17,6 +17,13 @@
     "introducida_en": "2027"
   },
   "depende_de": [],
+  "cambio": {
+    "clase": "aclaracion",
+    "impacto_usuarios": "Ninguno; los diagnósticos no cambian.",
+    "impacto_implementaciones": "Ninguno; un motor ya informaba la clase interna en sus fallos internos.",
+    "justificacion": "DIAG.CATALOG ya asignaba la clase interna al fallo interno del motor, pero R1 enumeraba solo las otras cuatro.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "revisado_por": [
     "César Antonio Gutiérrez Contreras"
   ]
@@ -30,7 +37,7 @@
   "id": "R1",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "Un diagnóstico contiene código estable, clase léxica/sintáctica/semántica/ejecución, severidad, tramo principal, tramos relacionados y argumentos tipados de lexema/token/tipo/término/número. No contiene texto de mensaje ni idioma. Lexema conserva texto del usuario; tokens y tipos se resuelven con vocabulario, términos con idioma de interfaz. Los tramos proceden de la fuente original.",
+  "texto": "Un diagnóstico contiene código estable, clase léxica/sintáctica/semántica/ejecución/interna, severidad, tramo principal, tramos relacionados y argumentos tipados de lexema/token/tipo/término/número. No contiene texto de mensaje ni idioma. Lexema conserva texto del usuario; tokens y tipos se resuelven con vocabulario, términos con idioma de interfaz. Los tramos proceden de la fuente original.",
   "verificacion": [
     "C1",
     "C2"

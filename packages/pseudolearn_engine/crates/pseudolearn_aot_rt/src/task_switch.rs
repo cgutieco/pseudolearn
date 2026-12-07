@@ -62,8 +62,8 @@ fn switch_away(entry: &mut Entry<'_>, site: u32) -> Result<Parked, Trap> {
         },
     );
     let next = crate::task_scheduler::schedule_next(entry)?;
-    crate::task_threads::hand_to(entry, next)?;
     let baton = std::sync::Arc::clone(&entry.engine.tasks_mut()?.baton);
+    crate::task_threads::hand_to(entry, next)?;
     Ok((baton, owner))
 }
 

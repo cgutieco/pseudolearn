@@ -250,7 +250,12 @@ fn advance(
         span,
         state,
     );
-    jump(header, vec![next, next_text], state);
+    crate::yield_landings::jump_back(
+        state.context,
+        state.environment,
+        state.builder,
+        (header, vec![next, next_text], span),
+    );
 }
 
 fn primitive(

@@ -22,7 +22,7 @@ pub fn execute_check(options: &CliOptions, paths: &[String]) -> Result<i32, CliE
 
     for source in &sources {
         let (file_has_error, json_representation) =
-            check_source(options, &source.path, &source.text);
+            check_source(options, &source.path, &source.text)?;
         if file_has_error {
             has_error = true;
         }
@@ -33,7 +33,7 @@ pub fn execute_check(options: &CliOptions, paths: &[String]) -> Result<i32, CliE
 
     if options.json_output {
         let root = json!({ "files": json_files });
-        println!("{root}");
+        crate::standard_streams::write_report(&options.interface_language, &format!("{root}\n"))?;
     }
 
     if has_error { Ok(1) } else { Ok(0) }
@@ -43,7 +43,7 @@ fn check_source(
     options: &CliOptions,
     file_path: &str,
     content: &str,
-) -> (bool, Option<serde_json::Value>) {
+) -> Result<(bool, Option<serde_json::Value>), CliError> {
     let vocabulary = determine_vocabulary(options, content);
     let request = AnalyzeRequest {
         source: None,
@@ -58,10 +58,10 @@ fn check_source(
 
     if options.json_output {
         let json_representation = build_json_file(file_path, &response.diagnostics);
-        (has_error, Some(json_representation))
+        Ok((has_error, Some(json_representation)))
     } else {
-        render_diagnostics(file_path, content, &response, &options.interface_language);
-        (has_error, None)
+        render_diagnostics(file_path, content, &response, &options.interface_language)?;
+        Ok((has_error, None))
     }
 }
 
@@ -79,12 +79,13 @@ fn render_diagnostics(
     content: &str,
     response: &AnalyzeResponse,
     interface_language: &str,
-) {
+) -> Result<(), CliError> {
     for diagnostic in &response.diagnostics {
         let formatted =
             format_diagnostic_report(interface_language, file_path, Some(content), diagnostic);
-        print!("{formatted}");
+        crate::standard_streams::write_report(interface_language, &formatted)?;
     }
+    Ok(())
 }
 
 fn build_json_file(file_path: &str, diagnostics: &[ApiDiagnostic]) -> serde_json::Value {

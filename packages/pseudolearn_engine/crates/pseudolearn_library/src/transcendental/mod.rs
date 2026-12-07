@@ -19,6 +19,8 @@ mod ziv;
 mod binary64_tests;
 #[cfg(test)]
 mod power_exact_tests;
+#[cfg(test)]
+mod ziv_tests;
 
 pub use arctangent::arctangent;
 pub use exponential::exponential;

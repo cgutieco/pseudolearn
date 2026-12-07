@@ -47,7 +47,7 @@ fn apply_formatting_action(
             if formatted_content != source_content {
                 let notification =
                     format_required_message(&options.interface_language, target_path);
-                eprint!("{notification}");
+                crate::standard_streams::write_error(&notification);
                 return Ok(true);
             }
         }
@@ -55,10 +55,13 @@ fn apply_formatting_action(
             std::fs::write(target_path, formatted_content).map_err(|_| {
                 CliError::Operational(unreadable_input(&options.interface_language, target_path))
             })?;
-            println!("{target_path}");
+            crate::standard_streams::write_report(
+                &options.interface_language,
+                &format!("{target_path}\n"),
+            )?;
         }
         FormatAction::Print => {
-            print!("{formatted_content}");
+            crate::standard_streams::write_report(&options.interface_language, formatted_content)?;
         }
     }
     Ok(false)
@@ -89,7 +92,7 @@ fn check_syntax(options: &CliOptions, target_path: &str, source_content: &str) -
                 Some(source_content),
                 diagnostic_entry,
             );
-            eprint!("{rendered_line}");
+            crate::standard_streams::write_error(&rendered_line);
         }
         return 1;
     }

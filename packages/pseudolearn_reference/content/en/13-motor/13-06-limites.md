@@ -3,8 +3,8 @@ id: motor.limites
 numero: "13.6"
 tipo: motor
 titulo: Engine limits
-anclas: [ENG.LIMITS#R1, ENG.LIMITS#R2, ENG.LIMITS#R3, ENG.LIMITS#R4, ENG.LIMITS#R5, ENG.LIMITS#R6, ENG.LIMITS#R7, ENG.LIMITS#R8, ENG.LIMITS#R9, ENG.LIMITS#R10, ENG.LIMITS#R11, ENG.LIMITS#R12, ENG.LIMITS#R13]
-diagnosticos: [recursionDepthExceeded, cellLimitExceeded, statementBudgetExhausted, taskLimitExceeded, channelCapacityExceeded]
+anclas: [ENG.LIMITS#R1, ENG.LIMITS#R2, ENG.LIMITS#R3, ENG.LIMITS#R4, ENG.LIMITS#R5, ENG.LIMITS#R6, ENG.LIMITS#R7, ENG.LIMITS#R8, ENG.LIMITS#R9, ENG.LIMITS#R10, ENG.LIMITS#R11, ENG.LIMITS#R12, ENG.LIMITS#R13, ENG.LIMITS#R15]
+diagnosticos: [recursionDepthExceeded, cellLimitExceeded, statementBudgetExhausted, taskLimitExceeded, channelCapacityExceeded, executionResourcesExhausted]
 terminos: [limit, budget, cell]
 ---
 
@@ -35,6 +35,7 @@ pie: Four resources with their cap. Exhausting depth or cells is a program failu
 - Every host allows at least 1000 frames and 4194304 cells.
 - The app uses 1000 frames; the terminal, 100000 and no statement budget.
 - No limit exhausts the host's stack or produces an internal failure.
+- If the machine runs out of memory or another resource the execution needs before any limit is reached, the program fails with `executionResourcesExhausted`; only this failure and the time limit may depend on the machine.
 - Network and JSON limits do not end the program: they arrive as error values.
 :::
 

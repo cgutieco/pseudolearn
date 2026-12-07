@@ -1,5 +1,4 @@
 use crate::context::{AotRuntimeContext, STATUS_CONTINUE, STATUS_UNWIND};
-use crate::engine::AotEngine;
 use crate::guard::{Entry, with_entry};
 use crate::task_baton::{Baton, Turn};
 use crate::task_state::TaskDispatcher;
@@ -24,30 +23,33 @@ struct TaskStart {
 pub(crate) fn hand_to(entry: &mut Entry<'_>, next: TaskId) -> Result<(), Trap> {
     let frame_limit = entry.context.frame_limit;
     let root_capacity = entry.context.root_capacity;
-    let engine = std::ptr::from_mut::<AotEngine>(entry.engine).expose_provenance();
+    let engine = entry.context.engine_state.expose_provenance();
     let tasks = entry.engine.tasks_mut()?;
-    let start = tasks.pending_starts.remove(&next);
+    if let Some(start) = tasks.pending_starts.remove(&next) {
+        let begin = TaskStart {
+            baton: Arc::clone(&tasks.baton),
+            task: next,
+            engine,
+            frame_limit,
+            root_capacity,
+            dispatcher: tasks
+                .dispatcher
+                .ok_or_else(|| Trap::named("internalFault"))?,
+            function: start.function,
+            arguments: start.arguments,
+        };
+        spawn_waiting(begin)?;
+    }
     tasks.baton.hand_to(next.0);
-    let Some(start) = start else {
-        return Ok(());
-    };
-    let begin = TaskStart {
-        baton: Arc::clone(&tasks.baton),
-        task: next,
-        engine,
-        frame_limit,
-        root_capacity,
-        dispatcher: tasks
-            .dispatcher
-            .ok_or_else(|| Trap::named("internalFault"))?,
-        function: start.function,
-        arguments: start.arguments,
-    };
+    Ok(())
+}
+
+fn spawn_waiting(start: TaskStart) -> Result<(), Trap> {
     std::thread::Builder::new()
         .stack_size(TASK_STACK_BYTES)
-        .spawn(move || run_task(begin))
+        .spawn(move || run_task(start))
         .map(|_| ())
-        .map_err(|_| Trap::named("resourceLimit"))
+        .map_err(|_| Trap::resources_exhausted())
 }
 
 fn run_task(start: TaskStart) {
@@ -64,7 +66,7 @@ fn run_task(start: TaskStart) {
     }
     (start.dispatcher)(pointer, start.function, words.as_ptr());
     let status = context.fault_status;
-    if crate::task_scheduler::already_terminated() {
+    if !start.baton.holds(start.task.0) {
         return;
     }
     let _finished = with_entry(pointer, 0, |entry| {

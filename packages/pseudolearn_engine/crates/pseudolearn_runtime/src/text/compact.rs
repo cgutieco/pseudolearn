@@ -10,13 +10,35 @@ pub struct TextCompaction {
 
 impl Heap {
     pub fn compact_text(&mut self) -> Result<TextCompaction, MemoryError> {
+        let live_texts = self.retain_texts()?;
+        self.compact_text_handles(&live_texts)
+    }
+
+    pub(crate) fn compact_text_handles(
+        &mut self,
+        handles: &[Handle],
+    ) -> Result<TextCompaction, MemoryError> {
         let previous_length = self.arena.text.len();
-        let mut handles = Vec::new();
-        for block in &self.blocks {
-            if self.is_text(block.handle)? {
-                handles.push(block.handle);
-            }
-        }
+        let merged = self.merged_ranges(handles)?;
+        let ranges = if merged == [(0, previous_length)] {
+            vec![(0, previous_length, 0)]
+        } else {
+            let ranges = self.move_ranges(&merged)?;
+            self.relocate_headers(handles, &ranges)?;
+            ranges
+        };
+        let current_length = ranges.last().map_or(0, |(start, end, target)| {
+            target.saturating_add(end.saturating_sub(*start))
+        });
+        self.arena.text.truncate(current_length);
+        Ok(TextCompaction {
+            ranges,
+            previous_length,
+            current_length,
+        })
+    }
+
+    fn merged_ranges(&self, handles: &[Handle]) -> Result<Vec<(usize, usize)>, MemoryError> {
         let mut intervals = handles
             .iter()
             .map(|handle| self.text_range(*handle))
@@ -32,18 +54,7 @@ impl Heap {
                 merged.push((start, end));
             }
         }
-        let ranges = self.move_ranges(&merged)?;
-        self.relocate_headers(&handles, &ranges)?;
-        let current_length = ranges.last().map_or(0, |(start, end, target)| {
-            target.saturating_add(end.saturating_sub(*start))
-        });
-        self.arena.text.truncate(current_length);
-        self.discard_breadcrumbs()?;
-        Ok(TextCompaction {
-            ranges,
-            previous_length,
-            current_length,
-        })
+        Ok(merged)
     }
 
     fn text_range(&self, handle: Handle) -> Result<(usize, usize), MemoryError> {
@@ -59,25 +70,27 @@ impl Heap {
         &mut self,
         merged: &[(usize, usize)],
     ) -> Result<Vec<(usize, usize, usize)>, MemoryError> {
-        let total = merged.iter().try_fold(0_usize, |total, (start, end)| {
-            total
-                .checked_add(end.saturating_sub(*start))
-                .ok_or(MemoryError::Resource)
-        })?;
-        let mut text = String::new();
-        text.try_reserve_exact(total)
-            .map_err(|_| MemoryError::Resource)?;
-        let mut ranges = Vec::new();
-        for (start, end) in merged {
-            let fragment = self
-                .arena
-                .text
-                .get(*start..*end)
-                .ok_or(MemoryError::Internal)?;
-            ranges.push((*start, *end, text.len()));
-            text.push_str(fragment);
+        if merged
+            .iter()
+            .any(|(start, end)| self.arena.text.get(*start..*end).is_none())
+        {
+            return Err(MemoryError::Internal);
         }
-        self.arena.text = text;
+        let mut ranges = Vec::new();
+        ranges
+            .try_reserve_exact(merged.len())
+            .map_err(|_| MemoryError::Resource)?;
+        let mut bytes = std::mem::take(&mut self.arena.text).into_bytes();
+        let mut target = 0_usize;
+        for (start, end) in merged {
+            bytes.copy_within(*start..*end, target);
+            ranges.push((*start, *end, target));
+            target = target
+                .checked_add(end.saturating_sub(*start))
+                .ok_or(MemoryError::Internal)?;
+        }
+        bytes.truncate(target);
+        self.arena.text = String::from_utf8(bytes).map_err(|_| MemoryError::Internal)?;
         Ok(ranges)
     }
 
@@ -88,10 +101,14 @@ impl Heap {
     ) -> Result<(), MemoryError> {
         for handle in handles {
             let (start, end) = self.text_range(*handle)?;
-            let (old, _, target) = ranges
-                .iter()
-                .find(|(old, limit, _)| *old <= start && end <= *limit)
+            let position = ranges
+                .partition_point(|(old, _, _)| *old <= start)
+                .checked_sub(1)
                 .ok_or(MemoryError::Internal)?;
+            let (old, limit, target) = ranges.get(position).ok_or(MemoryError::Internal)?;
+            if end > *limit {
+                return Err(MemoryError::Internal);
+            }
             let moved = target
                 .checked_add(start.saturating_sub(*old))
                 .ok_or(MemoryError::Internal)?;

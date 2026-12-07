@@ -172,7 +172,7 @@ fn rejects_array_cell_with_incompatible_element_type() -> Result<(), BytecodeErr
 
 #[test]
 fn rejects_field_cell_with_incompatible_field_type() -> Result<(), BytecodeError> {
-    let source = "module P es\nclass C { value: i64 }\nfunc @main(%0: obj<C>) -> unit {\nb0() mass 0:\n  %1 = cell.field %0, value\n  return\n}\n";
+    let source = "module P es\nclass C { value: i64 }\nfunc @main(%0: obj<C>) -> unit {\nb0() mass 0:\n  %1 = cell.field %0, value @1:1-1:2\n  return\n}\n";
     let mut candidate = module(source)?;
     set_destination_type(
         &mut candidate,
@@ -222,8 +222,7 @@ fn rejects_object_store_with_a_value_that_differs_from_the_field() -> Result<(),
 
 #[test]
 fn rejects_local_cell_with_incompatible_value_type() -> Result<(), BytecodeError> {
-    let source =
-        "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = cell.local i64\n  return\n}\n";
+    let source = "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = cell.local i64 @1:1-1:2\n  return\n}\n";
     let mut candidate = module(source)?;
     set_destination_type(
         &mut candidate,
@@ -239,7 +238,7 @@ fn rejects_local_cell_with_incompatible_value_type() -> Result<(), BytecodeError
 
 #[test]
 fn rejects_cell_store_with_incompatible_value_type() -> Result<(), BytecodeError> {
-    let source = "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = cell.local i64\n  %1 = const.i64 2\n  %2 = const.str \"x\"\n  cell.store %0, %1\n  return\n}\n";
+    let source = "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = cell.local i64 @1:1-1:2\n  %1 = const.i64 2\n  %2 = const.str \"x\"\n  cell.store %0, %1\n  return\n}\n";
     let mut candidate = module(source)?;
     let position = instruction_index(&candidate, Opcode::CellStore)?;
     let function = candidate
@@ -287,7 +286,7 @@ fn accepts_subtype_at_block_edge_and_rejects_unrelated_type() -> Result<(), Byte
 
 #[test]
 fn rejects_cell_load_with_wrong_destination_type() -> Result<(), BytecodeError> {
-    let source = "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = cell.local i64\n  %1 = cell.load %0 @1:1-1:2\n  return\n}\n";
+    let source = "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = cell.local i64 @1:1-1:2\n  %1 = cell.load %0 @1:1-1:2\n  return\n}\n";
     let mut candidate = module(source)?;
     let position = instruction_index(&candidate, Opcode::CellLoad)?;
     let function = candidate

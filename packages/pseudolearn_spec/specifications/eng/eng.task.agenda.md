@@ -5,10 +5,17 @@
   "titulo": "Diagnóstico de bloqueo de tareas",
   "dominio": "motor",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "duenos": [
     "responsable-lenguaje"
   ],
+  "cambio": {
+    "clase": "aclaracion",
+    "impacto_usuarios": "Ninguno; fija que las limpiezas de una tarea cancelada se ejecutan sin repartir el turno.",
+    "impacto_implementaciones": "Una tarea que ejecuta sus limpiezas por cancelación no cede al alcanzar el cuanto, aunque haya otra tarea lista.",
+    "justificacion": "R5 no decía qué ocurre con los bucles de una limpieza ejecutada por cancelación, donde LANG.TASK.SCOPE ya prohíbe suspender.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "revisado_por": [
     "César Antonio Gutiérrez Contreras"
   ],
@@ -233,7 +240,7 @@
   "id": "R5",
   "fuerza": "DEBE",
   "clase": "ejecucion",
-  "texto": "Cada tarea acumula masa de sentencia desde su reanudación, incluyendo las llamadas síncronas. Solo las aristas de retorno de bucles de unidades suspendibles comprueban el cuanto 1024. Si no se alcanza, la masa se conserva. Al alcanzar el cuanto, se pone a cero; con cola lista no vacía se cede al final, con cola vacía continúa sin suspensión.",
+  "texto": "Cada tarea acumula masa de sentencia desde su reanudación, incluyendo las llamadas síncronas. Solo las aristas de retorno de bucles de unidades suspendibles comprueban el cuanto 1024. Si no se alcanza, la masa se conserva. Al alcanzar el cuanto, se pone a cero; con cola lista no vacía se cede al final, con cola vacía continúa sin suspensión. Una tarea que ejecuta sus limpiezas por cancelación no cede.",
   "verificacion": [
     "C8",
     "C9",

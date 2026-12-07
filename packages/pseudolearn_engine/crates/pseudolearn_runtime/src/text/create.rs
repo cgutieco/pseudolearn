@@ -46,21 +46,7 @@ pub(super) fn header(
     literal: bool,
     roots: &[Handle],
 ) -> Result<Handle, MemoryError> {
-    let cells = if literal {
-        0
-    } else {
-        points
-            .checked_div(8)
-            .and_then(|whole| {
-                whole.checked_add(u64::from(
-                    points
-                        .checked_rem(8)
-                        .is_some_and(|remainder| remainder != 0),
-                ))
-            })
-            .and_then(|count| count.checked_add(1))
-            .ok_or(MemoryError::Resource)?
-    };
+    let cells = if literal { 0 } else { text_cells(points)? };
     heap.allocate(
         AllocationRequest {
             shape: Shape::Text,
@@ -72,6 +58,13 @@ pub(super) fn header(
         },
         roots,
     )
+}
+
+pub fn text_cells(points: u64) -> Result<u64, MemoryError> {
+    points
+        .div_ceil(8)
+        .checked_add(1)
+        .ok_or(MemoryError::Resource)
 }
 
 pub(super) fn finish_header(
