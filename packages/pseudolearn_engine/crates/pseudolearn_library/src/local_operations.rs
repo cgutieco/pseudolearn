@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use crate::{bytes_operations, json_build, json_parse, json_query, json_text};
+use crate::{bytes_operations, json_parse, json_query};
 use crate::{text_case, text_replace, text_search, text_split};
 use pseudolearn_runtime::{HostValue, MemoryError};
 
@@ -56,9 +56,6 @@ fn json_operation(
 ) -> Result<Option<HostValue>, MemoryError> {
     let value = match identity {
         "json_parse" => Some(parse_json(arguments, maximum_json_depth)?),
-        "json_text" => Some(serialize_json(arguments)?),
-        "json_null" | "json_boolean" | "json_integer" | "json_real" | "json_string"
-        | "json_array" | "json_object" => Some(json_build::construct(identity, arguments)?),
         "json_kind" => Some(json_kind(receiver)?),
         "json_as_boolean" => Some(json_optional_boolean(receiver)?),
         "json_as_integer" => Some(json_optional_integer(receiver)?),
@@ -68,8 +65,6 @@ fn json_operation(
         "json_element" => Some(json_element(receiver, arguments)?),
         "json_field" => Some(json_field(receiver, arguments)?),
         "json_keys" => Some(json_keys(receiver)?),
-        "json_with_element" => Some(json_with_element(receiver, arguments)?),
-        "json_with_field" => Some(json_with_field(receiver, arguments)?),
         _ => None,
     };
     Ok(value)
@@ -83,13 +78,6 @@ fn parse_json(
         return Err(MemoryError::Internal);
     };
     json_parse::parse_json(text, maximum_json_depth).map(HostValue::JsonResult)
-}
-
-fn serialize_json(arguments: &[HostValue]) -> Result<HostValue, MemoryError> {
-    let [HostValue::JsonValue(text)] = arguments else {
-        return Err(MemoryError::Internal);
-    };
-    json_text::normalize_text(text).map(HostValue::Text)
 }
 
 fn json_kind(receiver: Option<&HostValue>) -> Result<HostValue, MemoryError> {
@@ -138,26 +126,6 @@ fn json_field(
 
 fn json_keys(receiver: Option<&HostValue>) -> Result<HostValue, MemoryError> {
     json_query::keys(json_value(receiver)?)
-}
-
-fn json_with_element(
-    receiver: Option<&HostValue>,
-    arguments: &[HostValue],
-) -> Result<HostValue, MemoryError> {
-    let [HostValue::JsonValue(element)] = arguments else {
-        return Err(MemoryError::Internal);
-    };
-    json_build::with_element(json_value(receiver)?, element)
-}
-
-fn json_with_field(
-    receiver: Option<&HostValue>,
-    arguments: &[HostValue],
-) -> Result<HostValue, MemoryError> {
-    let [HostValue::Text(name), HostValue::JsonValue(value)] = arguments else {
-        return Err(MemoryError::Internal);
-    };
-    json_build::with_field(json_value(receiver)?, name, value)
 }
 
 fn json_value(receiver: Option<&HostValue>) -> Result<&str, MemoryError> {

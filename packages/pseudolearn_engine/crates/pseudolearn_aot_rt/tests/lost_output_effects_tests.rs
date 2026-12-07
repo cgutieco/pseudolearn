@@ -104,7 +104,7 @@ fn request_clock(context: *mut AotRuntimeContext) {
     let cells = effect_operation_cells("request_clock").map_or(0, |(_, results)| results);
     let mut buffer = vec![0, 0, 0];
     buffer.extend((0..cells).map(|_| set_aside_cell(context)));
-    rt_aot_effect_call(context, 1, descriptor, buffer.as_ptr());
+    rt_aot_effect_call(context, 1, descriptor, buffer.as_mut_ptr());
 }
 
 extern "C" fn write_then_request(context: *mut AotRuntimeContext) {

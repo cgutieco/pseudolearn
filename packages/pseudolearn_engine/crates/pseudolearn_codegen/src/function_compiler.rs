@@ -157,6 +157,8 @@ fn initial_state<'func, 'program>(
         HashMap<pseudolearn_ir::ValueId, IrType>,
     ),
 ) -> Lowering<'func, 'program> {
+    let origins = &environment.module.origins.entries;
+    let roots = live_roots(function, &types, environment.parameter_roots, origins);
     Lowering {
         builder,
         environment,
@@ -169,20 +171,17 @@ fn initial_state<'func, 'program>(
         blocks: HashMap::new(),
         cold_blocks: Vec::new(),
         propagate_block: None,
-        types: types.clone(),
+        types,
         defined_values: crate::defined_producers::collect(function),
         definitions: HashMap::new(),
-        live_roots: live_roots(
-            function,
-            &types,
-            environment.parameter_roots,
-            &environment.module.origins.entries,
-        ),
+        live_roots: roots,
         scope: crate::dominated_facts::Scope::for_function(function),
         variables: None,
         flag_variables: HashMap::new(),
         cell_frame_variable: None,
         transport_cells: HashMap::new(),
+        buffer_cells: crate::transport_cells::buffer_cell_values(function),
+        buffer_cell_slots: HashMap::new(),
         snapshot_cells: crate::snapshot_cells::release_points(function),
         unwinding: None,
     }

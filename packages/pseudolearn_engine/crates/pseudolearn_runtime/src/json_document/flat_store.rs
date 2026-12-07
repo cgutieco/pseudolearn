@@ -67,7 +67,7 @@ fn store_block_contents(
         u64::try_from(text.len()).map_err(|_| MemoryError::Resource)?,
     )?;
     store_nodes(heap, block, nodes)?;
-    store_text(heap, block, payload, text)
+    super::text_words::pack_text_words(heap, block, payload, text)
 }
 
 fn store_nodes(heap: &mut Heap, block: Handle, nodes: &[JsonNode]) -> Result<(), MemoryError> {
@@ -103,29 +103,6 @@ fn store_node(
             start.checked_add(offset).ok_or(MemoryError::Resource)?,
             value,
         )?;
-    }
-    Ok(())
-}
-
-fn store_text(
-    heap: &mut Heap,
-    block: Handle,
-    text_start: usize,
-    text: &[u8],
-) -> Result<(), MemoryError> {
-    for (index, byte) in text.iter().copied().enumerate() {
-        let word_offset = text_start
-            .checked_add(index.checked_div(8).ok_or(MemoryError::Internal)?)
-            .ok_or(MemoryError::Resource)?;
-        let shift = u32::try_from(index.checked_rem(8).ok_or(MemoryError::Internal)?)
-            .map_err(|_| MemoryError::Internal)?
-            .checked_mul(8)
-            .ok_or(MemoryError::Internal)?;
-        let word = heap.word(block, word_offset)?
-            | u64::from(byte)
-                .checked_shl(shift)
-                .ok_or(MemoryError::Internal)?;
-        heap.store(block, word_offset, word)?;
     }
     Ok(())
 }

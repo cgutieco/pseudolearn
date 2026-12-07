@@ -1,7 +1,8 @@
 use super::JsonNode;
-use super::heap::{read_node, read_text};
+use super::heap::{node_count, read_node, view_parts};
+use super::text_words::read_text_into;
 use crate::{Handle, Heap, MemoryError};
-use pseudolearn_abi::json_layout::JsonNodeKind;
+use pseudolearn_abi::json_layout::{JSON_BLOCK_TEXT_LENGTH_WORD_OFFSET, JsonNodeKind};
 
 #[derive(Clone, Copy)]
 struct Document<'heap> {
@@ -9,45 +10,59 @@ struct Document<'heap> {
     block: Handle,
 }
 
-enum Step {
-    Close(char),
-    Node {
-        index: usize,
-        named: bool,
-        separated: bool,
-    },
+struct ContainerFrame {
+    next_child: Option<usize>,
+    object: bool,
+    emitted_any: bool,
 }
 
-pub(super) fn write_node(
+pub fn render_cells_bound(heap: &Heap, document: Handle) -> Option<u64> {
+    let (block, _) = view_parts(heap, document).ok()?;
+    let nodes = node_count(heap, block).ok()?;
+    let text_length =
+        usize::try_from(heap.word(block, JSON_BLOCK_TEXT_LENGTH_WORD_OFFSET).ok()?).ok()?;
+    let escaped_bytes = text_length.checked_mul(6)?;
+    let structural_bytes = nodes.checked_mul(8)?.checked_add(8)?;
+    let total_bytes = escaped_bytes.checked_add(structural_bytes)?;
+    let words = total_bytes.checked_add(7)?.checked_div(8)?;
+    u64::try_from(words).ok()?.checked_add(1)
+}
+
+pub(super) fn write_node_bytes(
     heap: &Heap,
     block: Handle,
     index: usize,
-    output: &mut String,
+    output: &mut Vec<u8>,
 ) -> Result<(), MemoryError> {
     let document = Document { heap, block };
-    let mut pending = vec![Step::Node {
-        index,
-        named: false,
-        separated: false,
-    }];
-    while let Some(step) = pending.pop() {
-        match step {
-            Step::Close(closing) => output.push(closing),
-            Step::Node {
-                index,
-                named,
-                separated,
-            } => {
-                if separated {
-                    output.push(',');
-                }
-                let node = read_node(heap, block, index)?;
-                if named {
-                    write_name(document, &node, output)?;
-                }
-                write_value(document, &node, output, &mut pending)?;
-            }
+    let mut scratch = Vec::new();
+    let mut stack: Vec<ContainerFrame> = Vec::new();
+    let root = read_node(heap, block, index)?;
+    write_value(document, &root, (&mut scratch, &mut stack), output)?;
+    while let Some(frame) = stack.last_mut() {
+        let Some(child_index) = frame.next_child else {
+            let closing = if frame.object { b'}' } else { b']' };
+            stack.pop();
+            push_byte(output, closing)?;
+            continue;
+        };
+        if frame.emitted_any {
+            push_byte(output, b',')?;
         }
+        frame.emitted_any = true;
+        let child = read_node(heap, block, child_index)?;
+        frame.next_child = child.next_sibling;
+        let named = frame.object;
+        if named {
+            write_quoted_span(
+                document,
+                (child.name_offset, child.name_length),
+                &mut scratch,
+                output,
+            )?;
+            push_byte(output, b':')?;
+        }
+        write_value(document, &child, (&mut scratch, &mut stack), output)?;
     }
     Ok(())
 }
@@ -55,81 +70,64 @@ pub(super) fn write_node(
 fn write_value(
     document: Document<'_>,
     node: &JsonNode,
-    output: &mut String,
-    pending: &mut Vec<Step>,
+    state: (&mut Vec<u8>, &mut Vec<ContainerFrame>),
+    output: &mut Vec<u8>,
 ) -> Result<(), MemoryError> {
+    let (scratch, stack) = state;
     match node.kind {
-        JsonNodeKind::Null => output.push_str("null"),
+        JsonNodeKind::Null => push_bytes(output, b"null")?,
         JsonNodeKind::Boolean | JsonNodeKind::Number => {
-            output.push_str(&text_of(document, node.value_offset, node.value_length)?);
+            read_text_into(
+                document.heap,
+                document.block,
+                (node.value_offset, node.value_length),
+                output,
+            )?;
         }
         JsonNodeKind::String => {
-            output.push_str(&quoted(&text_of(
+            write_quoted_span(
                 document,
-                node.value_offset,
-                node.value_length,
-            )?)?);
+                (node.value_offset, node.value_length),
+                scratch,
+                output,
+            )?;
         }
         JsonNodeKind::Array | JsonNodeKind::Object => {
-            schedule_children(document, node, output, pending)?;
+            let object = node.kind == JsonNodeKind::Object;
+            push_byte(output, if object { b'{' } else { b'[' })?;
+            stack.try_reserve(1).map_err(|_| MemoryError::Resource)?;
+            stack.push(ContainerFrame {
+                next_child: node.first_child,
+                object,
+                emitted_any: false,
+            });
         }
     }
     Ok(())
 }
 
-fn schedule_children(
+fn write_quoted_span(
     document: Document<'_>,
-    node: &JsonNode,
-    output: &mut String,
-    pending: &mut Vec<Step>,
+    span: (usize, usize),
+    scratch: &mut Vec<u8>,
+    output: &mut Vec<u8>,
 ) -> Result<(), MemoryError> {
-    let object = node.kind == JsonNodeKind::Object;
-    output.push(if object { '{' } else { '[' });
-    let children = child_indices(document, node)?;
-    pending
-        .try_reserve(children.len().saturating_add(1))
+    scratch.clear();
+    read_text_into(document.heap, document.block, span, scratch)?;
+    let text = std::str::from_utf8(scratch).map_err(|_| MemoryError::Internal)?;
+    serde_json::to_writer(output, text).map_err(|_| MemoryError::Internal)
+}
+
+fn push_byte(output: &mut Vec<u8>, byte: u8) -> Result<(), MemoryError> {
+    output.try_reserve(1).map_err(|_| MemoryError::Resource)?;
+    output.push(byte);
+    Ok(())
+}
+
+fn push_bytes(output: &mut Vec<u8>, bytes: &[u8]) -> Result<(), MemoryError> {
+    output
+        .try_reserve(bytes.len())
         .map_err(|_| MemoryError::Resource)?;
-    pending.push(Step::Close(if object { '}' } else { ']' }));
-    for (position, index) in children.into_iter().enumerate().rev() {
-        pending.push(Step::Node {
-            index,
-            named: object,
-            separated: position > 0,
-        });
-    }
+    output.extend_from_slice(bytes);
     Ok(())
-}
-
-fn child_indices(document: Document<'_>, node: &JsonNode) -> Result<Vec<usize>, MemoryError> {
-    let mut children = Vec::new();
-    let mut child = node.first_child;
-    for _ in 0..node.child_count {
-        let index = child.ok_or(MemoryError::Internal)?;
-        children.try_reserve(1).map_err(|_| MemoryError::Resource)?;
-        children.push(index);
-        child = read_node(document.heap, document.block, index)?.next_sibling;
-    }
-    Ok(children)
-}
-
-fn write_name(
-    document: Document<'_>,
-    node: &JsonNode,
-    output: &mut String,
-) -> Result<(), MemoryError> {
-    output.push_str(&quoted(&text_of(
-        document,
-        node.name_offset,
-        node.name_length,
-    )?)?);
-    output.push(':');
-    Ok(())
-}
-
-fn text_of(document: Document<'_>, offset: usize, length: usize) -> Result<String, MemoryError> {
-    read_text(document.heap, document.block, offset, length)
-}
-
-fn quoted(value: &str) -> Result<String, MemoryError> {
-    serde_json::to_string(value).map_err(|_| MemoryError::Internal)
 }

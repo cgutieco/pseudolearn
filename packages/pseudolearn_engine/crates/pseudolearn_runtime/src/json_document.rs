@@ -3,8 +3,32 @@
 mod flat;
 mod flat_store;
 mod heap;
+mod query;
+#[cfg(test)]
+mod query_tests;
 mod reader;
 mod render;
+#[cfg(test)]
+mod render_tests;
+mod scalar;
+#[cfg(test)]
+mod scalar_tests;
+mod splice;
+#[cfg(test)]
+mod splice_tests;
+mod subtree_builder;
+#[cfg(test)]
+mod subtree_builder_tests;
+mod text_words;
+#[cfg(test)]
+mod text_words_tests;
+
+pub use query::{
+    json_as_boolean, json_as_text, json_keys, json_kind, json_length, json_number_token,
+};
+pub use render::render_cells_bound;
+pub use scalar::{JsonScalar, new_json_scalar, scalar_cells};
+pub use splice::{json_with_element, json_with_field, splice_cells_bound};
 
 use crate::{Handle, Heap, MemoryError};
 use pseudolearn_abi::json_layout::JsonNodeKind;
@@ -29,11 +53,19 @@ pub fn new_json_document(
     heap::new_view(heap, block, 0, roots)
 }
 
-pub fn json_document_text(heap: &Heap, document: Handle) -> Result<String, MemoryError> {
+pub fn json_document_text_into(
+    heap: &Heap,
+    document: Handle,
+    output: &mut Vec<u8>,
+) -> Result<(), MemoryError> {
     let (block, node) = heap::view_parts(heap, document)?;
-    let mut output = String::new();
-    render::write_node(heap, block, node, &mut output)?;
-    Ok(output)
+    render::write_node_bytes(heap, block, node, output)
+}
+
+pub fn json_document_text(heap: &Heap, document: Handle) -> Result<String, MemoryError> {
+    let mut output = Vec::new();
+    json_document_text_into(heap, document, &mut output)?;
+    String::from_utf8(output).map_err(|_| MemoryError::Internal)
 }
 
 pub fn json_element_view(

@@ -19,6 +19,19 @@ impl Machine<'_> {
             self.complete_local_view(&site, value)?;
             return Ok(Flow::Continue);
         }
+        if !operation.effect
+            && let Some(value) = self.try_local_json_build(&site, operation)?
+        {
+            self.complete_local_view(&site, value)?;
+            return Ok(Flow::Continue);
+        }
+        if !operation.effect
+            && let Some(value) = self.try_local_json_query(&site, operation)?
+        {
+            let reply = pseudolearn_runtime::HostReply::Committed(value);
+            self.complete_effect(&site, operation, &reply)?;
+            return Ok(Flow::Continue);
+        }
         if let Some(value) = self.try_local_text_query(&site, operation)? {
             let reply = pseudolearn_runtime::HostReply::Committed(value);
             self.complete_effect(&site, operation, &reply)?;
@@ -102,6 +115,36 @@ impl Machine<'_> {
         }
         let call = pseudolearn_library::LocalJsonViewCall::new(receiver, operation, &words, &roots);
         pseudolearn_library::local_json_view(&mut self.heap, call)
+            .map_err(super::memory::memory_fault)
+    }
+
+    fn try_local_json_build(
+        &mut self,
+        site: &EffectSite,
+        operation: &EffectOperation,
+    ) -> Result<Option<u64>, Fault> {
+        if !pseudolearn_library::is_local_json_build(operation) {
+            return Ok(None);
+        }
+        let receiver = pseudolearn_runtime::Handle(self.reference(site.capability)?);
+        let words = self.effect_argument_words(site, operation)?;
+        let roots = self.memory_roots()?;
+        let call =
+            pseudolearn_library::LocalJsonBuildCall::new(receiver, operation, &words, &roots);
+        pseudolearn_library::local_json_build(&mut self.heap, call)
+            .map_err(super::memory::memory_fault)
+    }
+
+    fn try_local_json_query(
+        &self,
+        site: &EffectSite,
+        operation: &EffectOperation,
+    ) -> Result<Option<HostValue>, Fault> {
+        if operation.family != "json" {
+            return Ok(None);
+        }
+        let receiver = pseudolearn_runtime::Handle(self.reference(site.capability)?);
+        pseudolearn_library::local_json_query(&self.heap, receiver, operation)
             .map_err(super::memory::memory_fault)
     }
 

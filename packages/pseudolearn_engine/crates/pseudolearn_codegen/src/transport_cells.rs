@@ -6,8 +6,11 @@ use crate::lowering::Lowering;
 use crate::runtime_calls::{RuntimeCall, call_runtime};
 use crate::type_mapping::kind_code;
 use cranelift_codegen::ir::{InstBuilder, Value, types};
+use pseudolearn_aot_rt::{KIND_REFERENCE, effect_operation_cells};
 use pseudolearn_ir::{Function, InstructionId, Operand, Operation, ValueId};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+const EFFECT_FIRST_ARGUMENT: usize = 4;
 
 pub(crate) fn transport_instructions(function: &Function) -> Vec<InstructionId> {
     let mut uses = Uses::default();
@@ -32,6 +35,130 @@ pub(crate) fn transport_instructions(function: &Function) -> Vec<InstructionId> 
                 .is_some_and(|value| uses.only_transport(value))
         })
         .collect()
+}
+
+pub(crate) fn buffer_cell_values(function: &Function) -> HashSet<ValueId> {
+    let mut analysis = BufferAnalysis::default();
+    for (block_index, block) in function.blocks.iter().enumerate() {
+        analysis
+            .rejected
+            .extend(block.parameters.iter().map(|(value, _)| *value));
+        for (step, instruction) in block.instructions.iter().copied().enumerate() {
+            analysis.visit(function, (block_index, step), instruction);
+        }
+    }
+    analysis.eligible()
+}
+
+#[derive(Default)]
+struct BufferAnalysis {
+    definitions: HashMap<ValueId, (usize, usize, bool)>,
+    writers: HashMap<ValueId, (usize, usize)>,
+    loads: HashMap<ValueId, Vec<(usize, usize)>>,
+    rejected: HashSet<ValueId>,
+}
+
+impl BufferAnalysis {
+    fn visit(&mut self, function: &Function, site: (usize, usize), instruction: InstructionId) {
+        let operation = function.columns.operation(instruction);
+        let operands = function.columns.operands(instruction);
+        match operation {
+            Some(Operation::CellLocal) => {
+                if let Some(result) = function.columns.result(instruction) {
+                    self.definitions
+                        .insert(result, (site.0, site.1, is_scalar_cell(operands)));
+                }
+            }
+            Some(Operation::EffectCall) => self.visit_effect_call(site, operands),
+            Some(Operation::CellLoadRaw) => self.visit_load_raw(site, operands),
+            _ => self.reject_operands(operands),
+        }
+    }
+
+    fn visit_effect_call(&mut self, site: (usize, usize), operands: &[Operand]) {
+        let Some(first_cell) = effect_first_result_cell(operands) else {
+            self.reject_operands(operands);
+            return;
+        };
+        for (position, operand) in operands.iter().enumerate() {
+            let Operand::Value(value) = operand else {
+                self.reject_operand(operand);
+                continue;
+            };
+            if position < first_cell || self.writers.insert(*value, site).is_some() {
+                self.rejected.insert(*value);
+            }
+        }
+    }
+
+    fn visit_load_raw(&mut self, site: (usize, usize), operands: &[Operand]) {
+        for (position, operand) in operands.iter().enumerate() {
+            if position == 0
+                && let Operand::Value(value) = operand
+            {
+                self.loads.entry(*value).or_default().push(site);
+            } else {
+                self.reject_operand(operand);
+            }
+        }
+    }
+
+    fn reject_operands(&mut self, operands: &[Operand]) {
+        for operand in operands {
+            self.reject_operand(operand);
+        }
+    }
+
+    fn reject_operand(&mut self, operand: &Operand) {
+        match operand {
+            Operand::Value(value) => {
+                self.rejected.insert(*value);
+            }
+            Operand::BlockTarget { arguments, .. } | Operand::FunctionTarget { arguments, .. } => {
+                self.rejected.extend(arguments.iter().copied());
+            }
+            _ => {}
+        }
+    }
+
+    fn eligible(&self) -> HashSet<ValueId> {
+        let mut selected = HashSet::new();
+        for (value, &(def_block, def_step, scalar)) in &self.definitions {
+            if !scalar || self.rejected.contains(value) {
+                continue;
+            }
+            let Some(&(write_block, write_step)) = self.writers.get(value) else {
+                continue;
+            };
+            if write_block != def_block || write_step <= def_step {
+                continue;
+            }
+            let same_block_after = self.loads.get(value).is_none_or(|reads| {
+                reads.iter().all(|&(read_block, read_step)| {
+                    read_block == write_block && read_step > write_step
+                })
+            });
+            if same_block_after {
+                selected.insert(*value);
+            }
+        }
+        selected
+    }
+}
+
+fn is_scalar_cell(operands: &[Operand]) -> bool {
+    let Some(Operand::Type(stored)) = operands.first() else {
+        return false;
+    };
+    kind_code(stored).is_some_and(|code| code != KIND_REFERENCE)
+}
+
+fn effect_first_result_cell(operands: &[Operand]) -> Option<usize> {
+    let Some(Operand::Identifier(identity)) = operands.get(1) else {
+        return None;
+    };
+    let (arguments, _) = effect_operation_cells(identity)?;
+    EFFECT_FIRST_ARGUMENT.checked_add(arguments)
 }
 
 #[derive(Default)]
@@ -84,6 +211,14 @@ pub(crate) fn hoist(lowering: &mut Lowering<'_, '_>) -> Result<(), CodegenError>
         return Ok(());
     }
     for instruction in transport_instructions(lowering.function) {
+        if lowering
+            .function
+            .columns
+            .result(instruction)
+            .is_some_and(|value| lowering.buffer_cells.contains(&value))
+        {
+            continue;
+        }
         let cell = publish(lowering, instruction)?;
         lowering.transport_cells.insert(instruction, cell);
     }

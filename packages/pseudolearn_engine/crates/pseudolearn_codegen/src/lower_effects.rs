@@ -2,14 +2,14 @@
 
 use crate::abi_signatures::Entry;
 use crate::error::CodegenError;
-use crate::inline_memory::spill_words;
+use crate::inline_memory::spill_words_slot;
 use crate::lower_text::value_type_of;
 use crate::lowering::{Instruction, Lowering, bind_result, operand_value};
 use crate::runtime_calls::{RuntimeCall, call_runtime};
 use crate::shadow_stack::{pop_roots, push_roots};
 use crate::word_conversion::to_word;
 use cranelift_codegen::ir::{InstBuilder, Value, types};
-use pseudolearn_ir::{IrType, Operand, Operation};
+use pseudolearn_ir::{IrType, Operand, Operation, ValueId};
 
 pub(crate) const OPERATIONS: &[Operation] = &[Operation::EffectCall, Operation::EffectAwait];
 
@@ -28,25 +28,26 @@ pub(crate) fn lower(
     let shape = shape_of(instruction)?;
     let operation = pseudolearn_aot_rt::effect_operation_index(shape.identity)
         .ok_or(CodegenError::InvalidModule("unknown effect operation"))?;
-    check_arity(instruction, shape.identity)?;
+    let first_cell = check_arity(instruction, shape.identity)?;
     let class = result_class(lowering, shape.result_type)?;
     let mut words = vec![
         capability_word(lowering, instruction)?,
         constant_word(lowering, u64::from(shape.source_node)),
         constant_word(lowering, u64::from(class)),
     ];
-    words.extend(operand_words(lowering, instruction)?);
-    let buffer = spill_words(lowering, &words)?;
+    let buffered = append_operand_words(lowering, instruction, first_cell, &mut words)?;
+    let (slot, buffer) = spill_words_slot(lowering, &words)?;
+    for (identifier, offset) in buffered {
+        lowering
+            .buffer_cell_slots
+            .insert(identifier, (slot, offset));
+    }
     let descriptor = lowering
         .builder
         .ins()
         .iconst(types::I32, i64::from(operation));
     let call = RuntimeCall {
-        target: if instruction.operation == Operation::EffectAwait {
-            Entry::EffectAwait
-        } else {
-            Entry::EffectCall
-        },
+        target: entry_target(instruction.operation, shape.identity)?,
         code_name: "internalFault",
         span: instruction.span,
         operands: &[descriptor, buffer],
@@ -58,14 +59,28 @@ pub(crate) fn lower(
     Ok(())
 }
 
-fn check_arity(instruction: &Instruction<'_>, identity: &str) -> Result<(), CodegenError> {
+fn entry_target(operation: Operation, identity: &str) -> Result<Entry, CodegenError> {
+    if operation == Operation::EffectAwait {
+        return Ok(Entry::EffectAwait);
+    }
+    let pure = pseudolearn_aot_rt::effect_operation_is_pure(identity)
+        .ok_or(CodegenError::InvalidModule("unknown effect operation"))?;
+    Ok(if pure {
+        Entry::LibraryCall
+    } else {
+        Entry::EffectCall
+    })
+}
+
+fn check_arity(instruction: &Instruction<'_>, identity: &str) -> Result<usize, CodegenError> {
     let (arguments, cells) = pseudolearn_aot_rt::effect_operation_cells(identity)
         .ok_or(CodegenError::InvalidModule("unknown effect operation"))?;
-    let expected = arguments
-        .checked_add(cells)
-        .and_then(|count| count.checked_add(FIRST_ARGUMENT));
+    let first_cell = FIRST_ARGUMENT
+        .checked_add(arguments)
+        .ok_or(CodegenError::InvalidModule("effect call arity"))?;
+    let expected = first_cell.checked_add(cells);
     if expected == Some(instruction.operands.len()) {
-        return Ok(());
+        return Ok(first_cell);
     }
     Err(CodegenError::InvalidModule("effect call arity"))
 }
@@ -121,13 +136,35 @@ fn capability_word(
     operand_word(lowering, instruction, 0)
 }
 
-fn operand_words(
+fn append_operand_words(
     lowering: &mut Lowering<'_, '_>,
     instruction: &Instruction<'_>,
-) -> Result<Vec<Value>, CodegenError> {
-    (FIRST_ARGUMENT..instruction.operands.len())
-        .map(|position| operand_word(lowering, instruction, position))
-        .collect()
+    first_cell: usize,
+    words: &mut Vec<Value>,
+) -> Result<Vec<(ValueId, i32)>, CodegenError> {
+    let mut buffered = Vec::new();
+    for position in FIRST_ARGUMENT..instruction.operands.len() {
+        let is_buffer_cell = instruction.operation == Operation::EffectCall
+            && position >= first_cell
+            && matches!(
+                instruction.operands.get(position),
+                Some(Operand::Value(identifier)) if lowering.buffer_cells.contains(identifier)
+            );
+        if is_buffer_cell
+            && let Some(Operand::Value(identifier)) = instruction.operands.get(position)
+        {
+            let offset = words
+                .len()
+                .checked_mul(8)
+                .and_then(|bytes| i32::try_from(bytes).ok())
+                .ok_or(CodegenError::InvalidModule("operand buffer too large"))?;
+            words.push(constant_word(lowering, 0));
+            buffered.push((*identifier, offset));
+        } else {
+            words.push(operand_word(lowering, instruction, position)?);
+        }
+    }
+    Ok(buffered)
 }
 
 fn result_class(lowering: &Lowering<'_, '_>, result_type: &IrType) -> Result<u32, CodegenError> {

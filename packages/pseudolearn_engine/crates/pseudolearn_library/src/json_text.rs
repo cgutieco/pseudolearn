@@ -10,10 +10,6 @@ pub fn parse_scalar(text: &str) -> Result<Value, MemoryError> {
     serde_json::from_str(text).map_err(|_| MemoryError::Internal)
 }
 
-pub fn compact_text(value: &Value) -> Result<String, MemoryError> {
-    serde_json::to_string(value).map_err(|_| MemoryError::Internal)
-}
-
 pub fn normalize_text(text: &str) -> Result<String, MemoryError> {
     compact_source(text)
 }

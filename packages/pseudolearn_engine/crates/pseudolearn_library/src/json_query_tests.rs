@@ -1,4 +1,3 @@
-use crate::json_build::{with_element, with_field};
 use crate::json_query::{
     as_boolean, as_integer, as_real, as_text, element, field, keys, kind, length,
 };
@@ -23,40 +22,6 @@ fn returns_absence_for_mismatched_or_unrepresentable_values() {
     assert_eq!(as_real("1e400"), Ok(HostValue::OptionalReal(None)));
     assert_eq!(field("[]", "x"), Ok(HostValue::OptionalJsonValue(None)));
     assert_eq!(element("{}", 0), Ok(HostValue::OptionalJsonValue(None)));
-}
-
-#[test]
-fn updates_existing_fields_and_appends_array_elements() {
-    assert_eq!(
-        with_field(r#"{"a":1,"b":2,"c":3}"#, "b", "9"),
-        Ok(HostValue::JsonValue(r#"{"a":1,"b":9,"c":3}"#.to_owned()))
-    );
-    assert_eq!(
-        with_field(r#"{"original":1e400,"target":2}"#, "target", "9"),
-        Ok(HostValue::JsonValue(
-            r#"{"original":1e400,"target":9}"#.to_owned()
-        ))
-    );
-    assert_eq!(
-        with_element("[1]", "2"),
-        Ok(HostValue::JsonValue("[1,2]".to_owned()))
-    );
-    assert_eq!(
-        with_element("[1e400]", "0"),
-        Ok(HostValue::JsonValue("[1e400,0]".to_owned()))
-    );
-}
-
-#[test]
-fn rejects_container_updates_for_the_wrong_json_kind() {
-    assert_eq!(
-        with_element("{}", "null"),
-        Err(MemoryError::JsonKindMismatch)
-    );
-    assert_eq!(
-        with_field("[]", "x", "null"),
-        Err(MemoryError::JsonKindMismatch)
-    );
 }
 
 fn deep_array(depth: usize) -> String {

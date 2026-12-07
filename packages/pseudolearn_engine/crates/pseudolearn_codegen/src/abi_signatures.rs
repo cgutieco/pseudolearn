@@ -46,6 +46,7 @@ pub(crate) enum Entry {
     CellStore,
     Collection,
     EffectCall,
+    LibraryCall,
     EffectAwait,
     SnapshotCopy,
     TaskScopeOpen,
@@ -138,6 +139,7 @@ const TABLE: &[(Entry, &str, &[Slot])] = &[
         &[Slot::Word32, Slot::Word64],
     ),
     (Entry::EffectCall, "rt_aot_effect_call", WORD32_ADDRESS),
+    (Entry::LibraryCall, "rt_aot_library_call", WORD32_ADDRESS),
     (Entry::EffectAwait, "rt_aot_effect_await", WORD32_ADDRESS),
     (Entry::SnapshotCopy, "rt_aot_snapshot_copy", WORD32_ADDRESS),
     (Entry::TaskScopeOpen, "rt_aot_task_scope_open", NO_OPERANDS),
@@ -206,9 +208,17 @@ impl RuntimeRefs {
 }
 
 impl RuntimeImports {
-    pub(crate) fn declare(module: &mut ObjectModule, pointer: Type) -> Result<Self, CodegenError> {
+    pub(crate) fn declare(
+        module: &mut ObjectModule,
+        ir_module: &pseudolearn_ir::Module,
+        pointer: Type,
+    ) -> Result<Self, CodegenError> {
+        let host_effects = uses_host_effects(ir_module);
         let mut identifiers = Vec::new();
         for (entry, symbol, operands) in TABLE {
+            if *entry == Entry::EffectCall && !host_effects {
+                continue;
+            }
             let mut parameters = vec![pointer, types::I32];
             parameters.extend(operands.iter().map(|slot| slot_type(*slot, pointer)));
             identifiers.push((*entry, declare_import(module, symbol, &parameters)?));
@@ -230,6 +240,34 @@ impl RuntimeImports {
                 })
                 .collect(),
         }
+    }
+}
+
+fn uses_host_effects(module: &pseudolearn_ir::Module) -> bool {
+    module.functions.iter().any(function_uses_host_effects)
+}
+
+fn function_uses_host_effects(function: &pseudolearn_ir::Function) -> bool {
+    function.blocks.iter().any(|block| {
+        block
+            .instructions
+            .iter()
+            .any(|identifier| instruction_uses_host_effect(function, *identifier))
+    })
+}
+
+fn instruction_uses_host_effect(
+    function: &pseudolearn_ir::Function,
+    identifier: pseudolearn_ir::InstructionId,
+) -> bool {
+    if function.columns.operation(identifier) != Some(pseudolearn_ir::Operation::EffectCall) {
+        return false;
+    }
+    match function.columns.operands(identifier).get(1) {
+        Some(pseudolearn_ir::Operand::Identifier(identity)) => {
+            pseudolearn_aot_rt::effect_operation_is_pure(identity) != Some(true)
+        }
+        _ => true,
     }
 }
 
