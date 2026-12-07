@@ -21,7 +21,8 @@ mod physical_request;
 
 pub use physical_download::{DownloadError, DownloadRequest, download_to_file};
 pub use physical_error::HostError;
-pub use physical_host::{PhysicalHost, entropy_seed};
+pub use physical_host::{PhysicalHost, entropy_seed, wall_clock_nanos};
+pub use physical_local_zone::local_offset_seconds;
 pub use physical_network::NetworkPolicy;
 pub use physical_network_tls::TlsConfiguration;
 mod physical_paths;

@@ -42,7 +42,7 @@ archivos se agrupan por dominio.
 | Memoria y datos | `memory`, `access`, `cells`, `cell_frames`, `collections`, `text`, `snapshot`, `inline_allocation` | Asignación, acceso a campos y elementos, celdas, texto y colecciones                                    |
 | Numérico        | `math`, `random`, `format`, `quoted_text`, `input`, `output`                                       | Matemática, aleatoriedad sembrada, formato y E/S                                                        |
 | Tareas          | `task_*`                                                                                           | Planificador, canales, bloqueo, interbloqueo y aterrizaje                                               |
-| Efectos         | `effect*`, `physical_provider`                                                                     | `EffectChannel`, `AotHostProvider` y el proveedor físico sobre `host`                                   |
+| Efectos         | `effect*`, `physical_provider`, `physical_clock_reply`                                             | `EffectChannel`, `AotHostProvider` y el proveedor físico sobre `host`                                   |
 | Fallos          | `fault`, `trap`                                                                                    | `FaultRecord`, `render_fault` y `rt_aot_fault`                                                          |
 
 ### Invariantes de `unsafe`
@@ -142,6 +142,13 @@ El testigo (`task_baton.rs`) serializa el acceso al motor:
   da `executionResourcesExhausted` y solo `LibraryError::InvariantViolated` da `internalFault`.
 - El informe de un fallo por límite (`process_report.rs`) añade el valor configurado como argumento `limit` antes de
   presentar el mensaje, igual que la VM, así que `cellLimitExceeded` muestra la cifra y el argumento no se repite.
+- El documento de `--effects-out` (`EffectOutput`) presta la cinta de efectos sin clonarla, solo se construye cuando se
+  solicitó salida de efectos y se escribe en flujo mediante `BufWriter`.
+- Las operaciones `clock_now` y `clock_local_now` del proveedor físico van por una ruta tipada
+  (`physical_clock_reply.rs`) que llama directamente al reloj y a la zona local de `pseudolearn_host` sin construir
+  `serde_json::Value`, conservando la cancelación prioritaria y la traducción a fallo tipado.
+- `Escribir` formatea los operandos directamente sobre `console_line` sin cadenas intermedias y graba la salida en la
+  cinta sin copias adicionales; cuando la cinta está sellada reutiliza la capacidad de `console_line`.
 
 ## Comandos útiles
 

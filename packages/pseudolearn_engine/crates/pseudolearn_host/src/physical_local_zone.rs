@@ -4,8 +4,12 @@ use serde_json::{Value, json};
 
 const SECONDS_PER_MINUTE: i32 = 60;
 
+pub fn local_offset_seconds(nanos: i64) -> Result<i32, HostError> {
+    offset_seconds_at(&TimeZone::system(), nanos)
+}
+
 pub(crate) fn local_now(nanos: i64) -> Result<Value, HostError> {
-    let offset_seconds = offset_seconds_at(&TimeZone::system(), nanos)?;
+    let offset_seconds = local_offset_seconds(nanos)?;
     Ok(committed(
         "date_time",
         json!({"nanos": nanos, "offset_seconds": offset_seconds}),

@@ -96,7 +96,7 @@ impl EffectChannel {
 
     pub(crate) fn replay_console(
         &mut self,
-        operation: &str,
+        operation: &'static str,
         arguments: Vec<u8>,
     ) -> Result<Option<Vec<u8>>, Trap> {
         if !self.session.is_replaying() {
@@ -112,16 +112,34 @@ impl EffectChannel {
             .map_err(|error| self.reject(error))
     }
 
-    pub(crate) fn record_console(
+    pub(crate) fn record_console_output(
         &mut self,
-        operation: &str,
-        arguments: Vec<u8>,
-        payload: Vec<u8>,
+        operation: &'static str,
+        bytes: &mut Vec<u8>,
     ) -> Result<(), Trap> {
+        if !self.session.is_replaying() && !self.session.tape().accepts_entries() {
+            bytes.clear();
+            return self
+                .session
+                .record_output(operation, Vec::new())
+                .map_err(|error| self.reject(error));
+        }
+        let payload = std::mem::take(bytes);
+        self.session
+            .record_output(operation, payload)
+            .map_err(|error| self.reject(error))
+    }
+
+    pub(crate) fn record_console_input(&mut self, line: &str) -> Result<(), Trap> {
+        let payload = if self.session.is_replaying() || self.session.tape().accepts_entries() {
+            line.as_bytes().to_vec()
+        } else {
+            Vec::new()
+        };
         let expected = self
             .session
             .resolve(
-                console_record(operation, arguments),
+                console_record("read", Vec::new()),
                 payload.clone(),
                 "committed",
             )

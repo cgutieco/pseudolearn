@@ -33,6 +33,10 @@ mod metadata;
 mod metadata_codec;
 mod output;
 #[cfg(not(feature = "test-host"))]
+mod physical_clock_reply;
+#[cfg(all(test, not(feature = "test-host")))]
+mod physical_clock_reply_tests;
+#[cfg(not(feature = "test-host"))]
 mod physical_provider;
 mod process;
 mod process_options;

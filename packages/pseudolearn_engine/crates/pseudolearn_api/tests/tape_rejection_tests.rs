@@ -124,7 +124,9 @@ fn unexpected_effect_arguments_or_order_reject_with_divergence() -> Result<(), S
     let tape = recorded_tape()?;
     let other_digest = rebuilt(&tape, |entries| {
         if let Some(entry) = entries.last_mut() {
-            entry.request_digest.push_str("-altered");
+            let mut altered = entry.request_digest.to_hex_string();
+            altered.push_str("-altered");
+            entry.request_digest = altered.into();
         }
     })?;
     let swapped = rebuilt(&tape, |entries| {

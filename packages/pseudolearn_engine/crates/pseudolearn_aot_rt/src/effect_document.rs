@@ -5,6 +5,9 @@ use pseudolearn_runtime::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::borrow::Cow;
+use std::io::{BufWriter, Write};
+use std::path::Path;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -101,8 +104,8 @@ fn network_limits(session: &EffectSession) -> NetworkLimits {
 }
 
 #[derive(Serialize)]
-pub struct EffectOutput {
-    tape: EffectTape,
+pub struct EffectOutput<'tape> {
+    tape: Cow<'tape, EffectTape>,
     host_calls: u64,
     open_resources: usize,
     replay_error: Option<String>,
@@ -116,10 +119,10 @@ fn is_success(code: &u8) -> bool {
     *code == 0
 }
 
-impl EffectOutput {
+impl EffectOutput<'static> {
     pub fn rejected(code: String) -> Self {
         Self {
-            tape: EffectChannel::standalone().session().tape().clone(),
+            tape: Cow::Owned(EffectChannel::standalone().session().tape().clone()),
             host_calls: 0,
             open_resources: 0,
             replay_error: Some(code),
@@ -127,11 +130,13 @@ impl EffectOutput {
             exit_code: 0,
         }
     }
+}
 
-    pub fn from_channel(channel: &EffectChannel) -> Self {
+impl<'tape> EffectOutput<'tape> {
+    pub fn from_channel(channel: &'tape EffectChannel) -> Self {
         let (host_calls, open_resources) = channel.host_observation();
         Self {
-            tape: channel.session().tape().clone(),
+            tape: Cow::Borrowed(channel.session().tape()),
             host_calls,
             open_resources,
             replay_error: channel.failure().map(|error| error.code().to_owned()),
@@ -140,7 +145,21 @@ impl EffectOutput {
         }
     }
 
+    pub fn write_to<Target: Write>(&self, writer: Target) -> Result<(), serde_json::Error> {
+        serde_json::to_writer(writer, self)
+    }
+
+    pub fn write_to_path(&self, path: impl AsRef<Path>) -> bool {
+        let Ok(file) = std::fs::File::create(path.as_ref()) else {
+            return false;
+        };
+        let mut writer = BufWriter::new(file);
+        self.write_to(&mut writer).is_ok() && writer.flush().is_ok()
+    }
+
     pub fn render(&self) -> Option<Vec<u8>> {
-        serde_json::to_vec(self).ok()
+        let mut bytes = Vec::new();
+        self.write_to(&mut bytes).ok()?;
+        Some(bytes)
     }
 }

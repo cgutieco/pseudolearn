@@ -96,7 +96,7 @@ fn receiver_of(
 
 pub(crate) fn reject_for_limit(
     channel: &mut crate::effect_channel::EffectChannel,
-    operation: &EffectOperation,
+    operation: &'static EffectOperation,
     (receiver, arguments, source): (
         Option<pseudolearn_runtime::HostCapability>,
         Vec<pseudolearn_runtime::HostValue>,

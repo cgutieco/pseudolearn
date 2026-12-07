@@ -49,6 +49,11 @@ fn interrupted() -> HostReply {
 impl HostEffectProvider for PhysicalProvider {
     fn perform(&mut self, request: &HostEffectRequest) -> HostReply {
         self.calls = self.calls.saturating_add(1);
+        if let Some(reply) =
+            crate::physical_clock_reply::typed_reply(&self.host, request.operation.as_str())
+        {
+            return reply;
+        }
         let Ok(raw) = serde_json::to_value(request) else {
             return interrupted();
         };

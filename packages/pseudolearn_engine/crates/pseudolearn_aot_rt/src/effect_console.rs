@@ -47,7 +47,7 @@ pub(crate) fn echo_console(
         return Err(internal());
     };
     let handle = Handle(u32::try_from(*word).map_err(|_| internal())?);
-    let text = pseudolearn_runtime::text_content(&entry.engine.heap, handle)?.to_owned();
+    let text = pseudolearn_runtime::text_content(&entry.engine.heap, handle)?;
     if error_stream && !entry.engine.effects.merged_errors {
         return std::io::stderr()
             .write_all(text.as_bytes())

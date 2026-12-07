@@ -7,11 +7,20 @@ pub use pseudolearn_abi::{
 mod effect_reservation;
 mod effect_session;
 pub mod effect_tape;
+mod hex_digits;
+#[cfg(test)]
+mod hex_digits_tests;
 mod tape_abandoned;
 mod tape_codec;
 mod tape_delivery;
+pub mod tape_fields;
+#[cfg(test)]
+mod tape_fields_tests;
 pub mod tape_privacy;
 pub mod tape_replay;
+mod tape_writers;
+#[cfg(test)]
+mod tape_writers_tests;
 pub use effect_session::{EffectRecord, EffectSession, console_record};
 mod arithmetic;
 mod array;
@@ -94,11 +103,14 @@ pub use statistics::HeapStatistics;
 mod collection_tests;
 #[cfg(test)]
 mod effect_tape_tests;
+#[cfg(test)]
+mod tape_oracle_tests;
 
 pub use effect_tape::{EffectTape, ExecutionIdentity, TAPE_SCHEMA_V1, TapeEntry};
 pub use tape_abandoned::AbandonedEffect;
 pub use tape_codec::{decode_effect_tape, encode_effect_tape, tape_entry_hash};
 pub use tape_delivery::{delivery_order, operation_may_write};
+pub use tape_fields::{TapeDigest, TapeLabel};
 pub use tape_replay::{ExecutionMode, ReplayError, TapeReplayProvider};
 
 pub use tape_privacy::{DEFAULT_MAX_TAPE_BYTES, SecretHandle, TapeBudget};
@@ -117,6 +129,9 @@ mod environment_name_tests;
 mod environment_secret_policy;
 mod host_effect;
 mod host_session;
+mod host_session_record;
+#[cfg(test)]
+mod host_session_record_tests;
 mod host_validation;
 pub use environment_name::{environment_name_is_sensitive, environment_name_is_valid};
 mod http_values;

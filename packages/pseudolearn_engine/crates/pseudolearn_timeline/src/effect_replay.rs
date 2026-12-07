@@ -213,11 +213,6 @@ impl HostEffectProvider for DisconnectedHost {
     fn close_all(&mut self) {}
 }
 
-fn console(operation: &str, arguments: Vec<u8>) -> EffectRecord {
-    EffectRecord {
-        capability_kind: "console".to_owned(),
-        operation: operation.to_owned(),
-        arguments,
-        source_node_id: 0,
-    }
+fn console(operation: &'static str, arguments: Vec<u8>) -> EffectRecord {
+    pseudolearn_runtime::console_record(operation, arguments)
 }

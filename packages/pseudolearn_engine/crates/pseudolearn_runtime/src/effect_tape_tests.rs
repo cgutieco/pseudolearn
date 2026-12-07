@@ -20,13 +20,13 @@ fn abandoned_network_send_marks_external_state_uncertain() {
         task_id: 1,
         delivery_seq: None,
         source_node_id: 1,
-        capability_kind: "network".to_owned(),
-        operation: "network_send".to_owned(),
-        request_digest: "request".to_owned(),
+        capability_kind: "network".into(),
+        operation: "network_send".into(),
+        request_digest: "request".into(),
         secret_reference: None,
-        outcome: "abandoned".to_owned(),
+        outcome: "abandoned".into(),
         payload_bytes: Vec::new(),
-        entry_hash: String::new(),
+        entry_hash: "".into(),
     });
     assert_eq!(tape.status, ReproducibilityStatus::UncertainExternalState);
 }

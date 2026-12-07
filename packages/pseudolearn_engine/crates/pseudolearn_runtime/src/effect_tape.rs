@@ -1,4 +1,5 @@
 use crate::ReproducibilityStatus;
+use crate::tape_fields::{TapeDigest, TapeLabel};
 
 pub const TAPE_SCHEMA_V1: &str = "pseudolearn.tape/v1";
 
@@ -32,13 +33,13 @@ pub struct TapeEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivery_seq: Option<u64>,
     pub source_node_id: u32,
-    pub capability_kind: String,
-    pub operation: String,
-    pub request_digest: String,
-    pub secret_reference: Option<String>,
-    pub outcome: String,
+    pub capability_kind: TapeLabel,
+    pub operation: TapeLabel,
+    pub request_digest: TapeDigest,
+    pub secret_reference: Option<Box<str>>,
+    pub outcome: TapeLabel,
     pub payload_bytes: Vec<u8>,
-    pub entry_hash: String,
+    pub entry_hash: TapeDigest,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -70,8 +71,12 @@ impl EffectTape {
         tape
     }
 
+    pub fn accepts_entries(&self) -> bool {
+        self.status != ReproducibilityStatus::NonReproducibleTruncated
+    }
+
     pub fn append(&mut self, mut entry: TapeEntry) {
-        if self.status == ReproducibilityStatus::NonReproducibleTruncated {
+        if !self.accepts_entries() {
             return;
         }
         let position = u64::try_from(self.entries.len())
@@ -81,12 +86,16 @@ impl EffectTape {
         if entry.secret_reference.is_some() {
             entry.payload_bytes.clear();
         }
-        let previous = self
-            .entries
-            .last()
-            .map(|entry| entry.entry_hash.clone())
-            .unwrap_or_else(|| crate::tape_codec::identity_hash(&self.identity));
-        entry.entry_hash = crate::tape_codec::tape_entry_hash(&previous, &entry);
+        let hash_bytes = match self.entries.last() {
+            Some(previous) => previous
+                .entry_hash
+                .with_str(|text| crate::tape_codec::tape_entry_hash_bytes(text, &entry)),
+            None => {
+                let initial = crate::tape_codec::identity_hash(&self.identity);
+                crate::tape_codec::tape_entry_hash_bytes(&initial, &entry)
+            }
+        };
+        entry.entry_hash = TapeDigest::from_sha256(hash_bytes);
         let status = self.status_after(&entry);
         let added = crate::tape_accounting::entry_bytes(&entry)
             .saturating_add(usize::from(!self.entries.is_empty()));
@@ -105,10 +114,10 @@ impl EffectTape {
         self.entries.push(entry);
     }
 
-    fn status_after(&self, entry: &TapeEntry) -> ReproducibilityStatus {
+    pub(crate) fn status_after(&self, entry: &TapeEntry) -> ReproducibilityStatus {
         match entry.outcome.as_str() {
             "uncertain" => ReproducibilityStatus::UncertainExternalState,
-            "abandoned" if crate::tape_delivery::operation_may_write(&entry.operation) => {
+            "abandoned" if crate::tape_delivery::operation_may_write(entry.operation.as_str()) => {
                 ReproducibilityStatus::UncertainExternalState
             }
             _ if entry.secret_reference.is_some()

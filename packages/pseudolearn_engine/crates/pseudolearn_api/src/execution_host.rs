@@ -34,7 +34,7 @@ impl ExecutionResource {
 
     fn resolve_cancelled_pending(
         &mut self,
-        operation: &pseudolearn_abi::EffectOperation,
+        operation: &'static pseudolearn_abi::EffectOperation,
         pending: &PendingEffectRequest,
         source: u32,
     ) -> Result<bool, ApiError> {
@@ -53,7 +53,7 @@ impl ExecutionResource {
 
     fn resolve_detached_pending(
         &mut self,
-        operation: &pseudolearn_abi::EffectOperation,
+        operation: &'static pseudolearn_abi::EffectOperation,
         mut pending: PendingEffectRequest,
         source: u32,
     ) -> Result<bool, ApiError> {
@@ -84,7 +84,7 @@ impl ExecutionResource {
 
     fn resolve_attached_pending(
         &mut self,
-        operation: &pseudolearn_abi::EffectOperation,
+        operation: &'static pseudolearn_abi::EffectOperation,
         pending: PendingEffectRequest,
         source: u32,
     ) -> Result<bool, ApiError> {
@@ -157,7 +157,7 @@ impl ExecutionResource {
 
     fn reject_excess_network_request(
         &mut self,
-        operation: &pseudolearn_abi::EffectOperation,
+        operation: &'static pseudolearn_abi::EffectOperation,
         pending: &PendingEffectRequest,
         source: u32,
     ) -> Result<bool, ApiError> {
@@ -196,7 +196,7 @@ impl ExecutionResource {
 
     pub(super) fn begin_pending(
         &mut self,
-        operation: &pseudolearn_abi::EffectOperation,
+        operation: &'static pseudolearn_abi::EffectOperation,
         pending: &PendingEffectRequest,
         source: u32,
     ) -> Result<pseudolearn_runtime::HostEffectRequest, ApiError> {

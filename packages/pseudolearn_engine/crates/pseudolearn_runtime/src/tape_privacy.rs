@@ -18,12 +18,7 @@ impl SecretHandle {
         let mut authenticator = hmac::Hmac::<sha2::Sha256>::new_from_slice(key)
             .map_err(|_| crate::ReplayError::CorruptedTape)?;
         authenticator.update(value);
-        let value_hmac = authenticator
-            .finalize()
-            .into_bytes()
-            .iter()
-            .map(|octet| format!("{octet:02x}"))
-            .collect();
+        let value_hmac = crate::hex_digits::lowercase_hex(authenticator.finalize().into_bytes());
         Ok(Self { key_id, value_hmac })
     }
 

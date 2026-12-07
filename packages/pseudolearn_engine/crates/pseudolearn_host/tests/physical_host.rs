@@ -90,3 +90,9 @@ fn real_loopback_response_needs_no_origin_configuration() -> Result<(), String> 
         .map_err(|error| error.to_string())?;
     Ok(())
 }
+
+#[test]
+fn wall_clock_nanos_returns_positive_timestamp() {
+    let nanos = pseudolearn_host::wall_clock_nanos();
+    assert!(nanos.is_ok_and(|value| value > 0));
+}

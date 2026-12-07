@@ -121,13 +121,13 @@ fn tape_value_round_trip_preserves_content() -> Result<(), String> {
         task_id: 0,
         delivery_seq: None,
         source_node_id: 1,
-        capability_kind: "consola".to_owned(),
-        operation: "escribir".to_owned(),
-        request_digest: "req".to_owned(),
+        capability_kind: "consola".into(),
+        operation: "escribir".into(),
+        request_digest: "req".into(),
         secret_reference: None,
-        outcome: "committed".to_owned(),
+        outcome: "committed".into(),
         payload_bytes: vec![10, 20],
-        entry_hash: "hash_entry".to_owned(),
+        entry_hash: "hash_entry".into(),
     });
     let value = tape_to_value(&tape);
     let restored = tape_from_value(&value).map_err(|failure| format!("{failure:?}"))?;
@@ -151,12 +151,13 @@ fn recorded_entry_hashes_chain_the_previous_hash() -> Result<(), String> {
             [previous, entry] => (previous, entry),
             _ => return Err("window of two expected".to_owned()),
         };
-        let expected = pseudolearn_runtime::tape_entry_hash(&previous.entry_hash, entry);
-        assert_eq!(entry.entry_hash, expected);
+        let previous_hash = previous.entry_hash.to_hex_string();
+        let expected = pseudolearn_runtime::tape_entry_hash(&previous_hash, entry);
+        assert_eq!(entry.entry_hash, expected.as_str());
         let mut altered = entry.clone();
-        altered.operation.push('x');
+        altered.operation = format!("{}x", entry.operation.as_str()).into();
         assert_ne!(
-            pseudolearn_runtime::tape_entry_hash(&previous.entry_hash, &altered),
+            pseudolearn_runtime::tape_entry_hash(&previous_hash, &altered),
             expected
         );
         assert_ne!(

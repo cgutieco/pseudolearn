@@ -17,13 +17,13 @@ fn sample_entry(sequence: u64, outcome: &str) -> TapeEntry {
         task_id: 1,
         delivery_seq: None,
         source_node_id: 10,
-        capability_kind: "consola".to_owned(),
-        operation: "escribir".to_owned(),
-        request_digest: "req123".to_owned(),
+        capability_kind: "consola".into(),
+        operation: "escribir".into(),
+        request_digest: "req123".into(),
         secret_reference: None,
-        outcome: outcome.to_owned(),
+        outcome: outcome.to_owned().into(),
         payload_bytes: vec![1, 2, 3],
-        entry_hash: "hash123".to_owned(),
+        entry_hash: "hash123".into(),
     }
 }
 
@@ -108,7 +108,8 @@ fn secret_reference_removes_payload_before_serialization() -> Result<(), String>
             &entry.payload_bytes,
         )
         .map_err(|error| format!("{error:?}"))?
-        .to_reference_string(),
+        .to_reference_string()
+        .into_boxed_str(),
     );
     tape.append(entry);
     assert!(!tape.is_reproducible());

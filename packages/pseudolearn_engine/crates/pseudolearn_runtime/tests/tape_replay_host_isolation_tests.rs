@@ -108,7 +108,11 @@ fn divergent_operation_is_rejected_without_the_host() -> Result<(), String> {
 #[test]
 fn divergent_request_digest_is_rejected_without_the_host() -> Result<(), String> {
     let tape = recorded_tape()?;
-    let altered = rebuilt(&tape, |entry| entry.request_digest.push_str("-altered"));
+    let altered = rebuilt(&tape, |entry| {
+        let mut altered = entry.request_digest.to_hex_string();
+        altered.push_str("-altered");
+        entry.request_digest = altered.into();
+    });
     let mut session = replay_session(altered).map_err(|error| format!("{error:?}"))?;
     let mut host = CountingHost { calls: 0 };
     let reply = request_clock(&mut session, &mut host, "request_clock");
@@ -146,7 +150,11 @@ fn altered_hash_payload_or_sequence_is_rejected_as_corrupted() -> Result<(), Str
     for (copy, change) in [(&mut hash, 0), (&mut payload, 1), (&mut sequence, 2)] {
         let entry = copy.entries.first_mut().ok_or("missing entry")?;
         match change {
-            0 => entry.entry_hash.push('0'),
+            0 => {
+                let mut altered = entry.entry_hash.to_hex_string();
+                altered.push('0');
+                entry.entry_hash = altered.into();
+            }
             1 => entry.payload_bytes.push(1),
             _ => entry.effect_seq = 9,
         }

@@ -127,3 +127,129 @@ fn flush_reaches_the_underlying_stream() {
     let mut session = session_writing_to(Box::new(SharedSink::default()));
     assert!(session.engine_mut().flush_output().is_ok());
 }
+
+fn sample_metadata() -> ExecutableMetadata {
+    ExecutableMetadata {
+        settings: ExecutableSettings {
+            source_name: "test.pseudo".to_owned(),
+            locale: "es".to_owned(),
+            forced_collection: false,
+            limits: AotLimits::default(),
+            boolean_words: BooleanWords {
+                truth: "verdadero".to_owned(),
+                falsity: "falso".to_owned(),
+            },
+            site_boolean_words: Vec::new(),
+            error_template: String::new(),
+            warning_template: String::new(),
+            information_template: String::new(),
+            exhausted_template: String::new(),
+            source_names: Vec::new(),
+        },
+        sites: vec![site(DiagnosticCode::InternalFault)],
+        classes: Vec::new(),
+    }
+}
+
+extern "C" fn write_concatenated(context: *mut AotRuntimeContext) {
+    let text = b"a";
+    if rt_aot_text_literal(context, 0, text.as_ptr(), text.len()) != STATUS_CONTINUE {
+        return;
+    }
+    let handle = rt_aot_write(context, 0, 1, KIND_INTEGER);
+    if handle != STATUS_CONTINUE {
+        return;
+    }
+    let _ = rt_aot_write(context, 0, 1, KIND_BOOLEAN | STATEMENT_END_FLAG);
+}
+
+extern "C" fn write_empty_text(context: *mut AotRuntimeContext) {
+    let _ = rt_aot_text_literal(context, 0, std::ptr::null(), 0);
+    let _ = rt_aot_write(context, 0, 0, KIND_INTEGER | STATEMENT_END_FLAG);
+}
+
+extern "C" fn write_single_one(context: *mut AotRuntimeContext) {
+    let _ = rt_aot_write(context, 0, 1, KIND_INTEGER | STATEMENT_END_FLAG);
+}
+
+extern "C" fn write_single_two(context: *mut AotRuntimeContext) {
+    let _ = rt_aot_write(context, 0, 2, KIND_INTEGER | STATEMENT_END_FLAG);
+}
+
+#[test]
+fn statement_end_records_single_concatenated_console_entry() -> Result<(), String> {
+    let sink = SharedSink::default();
+    let (code, channel) = run_executable_with_effects(
+        sample_metadata(),
+        write_concatenated,
+        ProcessStreams {
+            input: Box::new(Cursor::new(Vec::new())),
+            output: Box::new(sink.clone()),
+            errors: Box::new(Vec::new()),
+        },
+        EffectChannel::standalone(),
+    );
+    assert_eq!(code, EXIT_COMPLETED);
+    assert_eq!(written(&sink), "1verdadero");
+    let entries = channel.session().tape().entries();
+    assert_eq!(entries.len(), 1);
+    let recorded = entries.first().ok_or("missing console entry")?;
+    assert_eq!(recorded.capability_kind, "console");
+    assert_eq!(recorded.operation, "write");
+    assert_eq!(recorded.payload_bytes, b"1verdadero");
+    Ok(())
+}
+
+#[test]
+fn writing_zero_records_single_console_entry() -> Result<(), String> {
+    let sink = SharedSink::default();
+    let (code, channel) = run_executable_with_effects(
+        sample_metadata(),
+        write_empty_text,
+        ProcessStreams {
+            input: Box::new(Cursor::new(Vec::new())),
+            output: Box::new(sink.clone()),
+            errors: Box::new(Vec::new()),
+        },
+        EffectChannel::standalone(),
+    );
+    assert_eq!(code, EXIT_COMPLETED);
+    assert_eq!(written(&sink), "0");
+    assert_eq!(channel.session().tape().entries().len(), 1);
+    Ok(())
+}
+
+#[test]
+fn replay_detects_mismatched_console_output_as_divergence() -> Result<(), String> {
+    let (code, recorded) = run_executable_with_effects(
+        sample_metadata(),
+        write_single_one,
+        ProcessStreams {
+            input: Box::new(Cursor::new(Vec::new())),
+            output: Box::new(SharedSink::default()),
+            errors: Box::new(Vec::new()),
+        },
+        EffectChannel::standalone(),
+    );
+    assert_eq!(code, EXIT_COMPLETED);
+    let tape = recorded.session().tape().clone();
+    let identity = tape.identity.clone();
+    let replay_session = pseudolearn_runtime::EffectSession::from_tape(tape, &identity)
+        .map_err(|error| format!("{error:?}"))?;
+    let (replay_code, replayer) = run_executable_with_effects(
+        sample_metadata(),
+        write_single_two,
+        ProcessStreams {
+            input: Box::new(Cursor::new(Vec::new())),
+            output: Box::new(SharedSink::default()),
+            errors: Box::new(Vec::new()),
+        },
+        EffectChannel::new(replay_session, AotHostProvider::new()),
+    );
+    assert_eq!(replay_code, EXIT_REPLAY);
+    assert_eq!(
+        replayer.failure(),
+        Some(&pseudolearn_runtime::ReplayError::Divergence)
+    );
+    Ok(())
+}
