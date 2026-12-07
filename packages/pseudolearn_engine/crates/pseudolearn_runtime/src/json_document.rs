@@ -3,7 +3,7 @@
 mod flat;
 mod flat_store;
 mod heap;
-mod number_tokens;
+mod reader;
 mod render;
 
 use crate::{Handle, Heap, MemoryError};

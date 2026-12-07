@@ -49,3 +49,13 @@ fn invalid_domains_and_rounding_limits_are_rejected() {
     assert_eq!(ceiling_real(-0.5), Ok(0));
     assert_eq!(floor_real(9.3e18), Err(ArithmeticError::IntegerOverflow));
 }
+
+#[test]
+fn underflowing_quotients_keep_the_sign_of_zero() -> Result<(), LibraryError> {
+    let tiny = f64::from_bits(1);
+    let huge = 2_f64.powi(1023);
+    assert_eq!(arc_tangent2(tiny, huge)?.to_bits(), 0.0_f64.to_bits());
+    assert_eq!(arc_tangent2(-tiny, huge)?.to_bits(), (-0.0_f64).to_bits());
+    assert_eq!(arc_tangent2(tiny, -huge)?, std::f64::consts::PI);
+    Ok(())
+}

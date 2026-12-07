@@ -1,7 +1,7 @@
 use crate::{BytecodeFunction, BytecodeOperand, Constant, Instruction, Opcode, ValueType};
 
 fn fixture() -> Result<(BytecodeFunction, Instruction), String> {
-    let source = "module P en\nfunc @main() -> unit {\nb0() mass 0:\n %0 = const.str \"text\" @1:1-1:2\n %1 = cell.local str\n snapshot.copy 1, %0, %1 @1:1-1:2\n return\n}\n";
+    let source = "module P en\nfunc @main() -> unit {\nb0() mass 0:\n %0 = const.str \"text\" @1:1-1:2\n %1 = cell.local str @1:1-1:2\n snapshot.copy 1, %0, %1 @1:1-1:2\n return\n}\n";
     let compiled = crate::compile_text(source).map_err(|error| format!("{error:?}"))?;
     let function = compiled
         .module()

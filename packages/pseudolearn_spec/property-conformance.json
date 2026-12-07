@@ -38,7 +38,7 @@
       "samples": 100
     },
     {
-      "reference": "API.STATE.QUERY@1.0.0#P1",
+      "reference": "API.STATE.QUERY@1.1.0#P1",
       "executor": "state_query",
       "seed": 42,
       "samples": 100
@@ -80,25 +80,25 @@
       "samples": 100
     },
     {
-      "reference": "ENG.STATE.INCREMENTAL@1.0.0#P1",
+      "reference": "ENG.STATE.INCREMENTAL@1.1.0#P1",
       "executor": "delta_minimality",
       "seed": 42,
       "samples": 100
     },
     {
-      "reference": "ENG.STATE.INCREMENTAL@1.0.0#P2",
+      "reference": "ENG.STATE.INCREMENTAL@1.1.0#P2",
       "executor": "delta_reconstruction",
       "seed": 42,
       "samples": 100
     },
     {
-      "reference": "ENG.STATE.INCREMENTAL@1.0.0#P3",
+      "reference": "ENG.STATE.INCREMENTAL@1.1.0#P3",
       "executor": "past_state_isolation",
       "seed": 42,
       "samples": 100
     },
     {
-      "reference": "ENG.STATE.SNAPSHOT@1.0.0#P1",
+      "reference": "ENG.STATE.SNAPSHOT@1.1.0#P1",
       "executor": "snapshot_isolation",
       "seed": 42,
       "samples": 100
@@ -116,7 +116,7 @@
       "samples": 100
     },
     {
-      "reference": "IR.INSTRUCTIONS@1.0.0#P1",
+      "reference": "IR.INSTRUCTIONS@1.1.0#P1",
       "executor": "fused_first_trap",
       "seed": 42,
       "samples": 100
@@ -278,7 +278,7 @@
       "samples": 100
     },
     {
-      "reference": "LIB.JSON@1.0.0#P1",
+      "reference": "LIB.JSON@1.1.0#P1",
       "executor": "json_text_roundtrip",
       "seed": 42,
       "samples": 100

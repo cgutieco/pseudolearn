@@ -27,6 +27,10 @@ impl TaskAgenda {
             .any(|task| self.state(*task) == Some(TaskState::Ready))
     }
 
+    pub fn may_yield(&self, task: TaskId) -> bool {
+        self.state(task) == Some(TaskState::Running) && self.has_ready()
+    }
+
     pub fn wake_completed_dependents(
         &mut self,
         completed: TaskId,

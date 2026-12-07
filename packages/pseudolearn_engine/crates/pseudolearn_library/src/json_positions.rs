@@ -19,3 +19,17 @@ pub(crate) fn code_point_position(text: &str, line: usize, byte_column: usize) -
         .count();
     (line, preceding.saturating_add(1))
 }
+
+pub(crate) fn consumed_position(text: &str, consumed: usize) -> (usize, usize) {
+    let prefix = text.as_bytes().get(..consumed).unwrap_or(text.as_bytes());
+    let line = prefix
+        .iter()
+        .filter(|byte| **byte == b'\n')
+        .count()
+        .saturating_add(1);
+    let line_start = prefix
+        .iter()
+        .rposition(|byte| *byte == b'\n')
+        .map_or(0, |index| index.saturating_add(1));
+    code_point_position(text, line, prefix.len().saturating_sub(line_start))
+}

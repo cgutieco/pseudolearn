@@ -2,6 +2,7 @@ use crate::{HttpRequestValue, HttpResponseValue, IoError};
 use pseudolearn_abi::IoErrorKind;
 
 pub const DEFAULT_JSON_DEPTH: usize = 64;
+pub const MAXIMUM_JSON_DEPTH: usize = 4096;
 pub const DEFAULT_HTTP_BODY_BYTES: u64 = 1_048_576;
 pub const DEFAULT_HTTP_WIRE_BYTES: u64 = 1_048_576;
 pub const DEFAULT_HTTP_HEADER_BYTES: u64 = 16_384;

@@ -21,7 +21,7 @@ pub fn execute_lock(options: &CliOptions) -> Result<i32, CliError> {
         Ok(packages) => packages,
         Err(failures) => {
             let report = json!({"manifest_errors": failures});
-            render(options, &snapshot, (&report, Stream::Error));
+            render(options, &snapshot, (&report, Stream::Error))?;
             return Ok(1);
         }
     };
@@ -37,10 +37,10 @@ pub fn execute_lock(options: &CliOptions) -> Result<i32, CliError> {
             &[("path", &target)],
         ))
     })?;
-    print!(
-        "{}",
-        messages::render("lockWritten", locale, &[("path", &target)])
-    );
+    crate::standard_streams::write_report(
+        locale,
+        &messages::render("lockWritten", locale, &[("path", &target)]),
+    )?;
     Ok(0)
 }
 

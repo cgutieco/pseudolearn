@@ -32,7 +32,8 @@ pub(crate) fn build_frame_view(
 ) -> FrameView {
     let mut variables = Vec::new();
     for (register, variable_name) in &inspection.names {
-        let variable_view = read_variable(machine, inspection, *register, variable_name);
+        let variable_view =
+            read_variable(machine, inspection, *register, (variable_name, position));
         variables.push(variable_view);
     }
     let receiver_handle = inspection.receiver_handle.map(|handle| handle.0);
@@ -48,12 +49,12 @@ fn read_variable(
     machine: &Machine,
     inspection: &ActiveFrameInspection<'_>,
     register: pseudolearn_bytecode::Register,
-    variable_name: &str,
+    (variable_name, position): (&str, usize),
 ) -> VariableView {
     match register.class {
         RegisterClass::Scalar => read_scalar_variable(machine, inspection, register, variable_name),
         RegisterClass::Reference => {
-            read_reference_variable(machine, inspection, register, variable_name)
+            read_reference_variable(machine, inspection, register, (variable_name, position))
         }
     }
 }
@@ -115,7 +116,7 @@ fn read_reference_variable(
     machine: &Machine,
     inspection: &ActiveFrameInspection<'_>,
     register: pseudolearn_bytecode::Register,
-    variable_name: &str,
+    (variable_name, position): (&str, usize),
 ) -> VariableView {
     let register_index = usize::from(register.index);
     let slot = inspection.reference_base.saturating_add(register_index);
@@ -126,7 +127,8 @@ fn read_reference_variable(
         .cloned()
         .unwrap_or(ValueType::Str);
     if matches!(expected_type, ValueType::Cell(_))
-        && let Some(view) = crate::cell_view::inspect_cell(machine, handle_word, variable_name)
+        && let Some(view) =
+            crate::cell_view::inspect_cell(machine, handle_word, (variable_name, position))
     {
         return view;
     }

@@ -2,6 +2,7 @@ mod allocate;
 mod collect;
 mod collection_need;
 mod definition;
+mod discard;
 mod free_lists;
 mod inline_window;
 mod layouts;
@@ -13,6 +14,8 @@ mod sweep;
 mod allocate_tests;
 #[cfg(test)]
 mod collect_tests;
+#[cfg(test)]
+mod discard_tests;
 #[cfg(test)]
 mod free_lists_tests;
 #[cfg(test)]

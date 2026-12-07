@@ -20,13 +20,13 @@
   "fases_cerradas": [],
   "vinculos": [
     {
-      "regla": "DIAG.CATALOG@1.0.0#R1",
+      "regla": "DIAG.CATALOG@1.1.0#R1",
       "verificacion": "ejecutor",
       "estado": "exento",
       "justificacion": "El sujeto cli no expone las operaciones execute ni analyze del adaptador; R1 la verifica el sujeto engine."
     },
     {
-      "regla": "DIAG.CATALOG@1.0.0#R2",
+      "regla": "DIAG.CATALOG@1.1.0#R2",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
@@ -58,37 +58,37 @@
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.CONVENTIONS@1.0.0#R1",
+      "regla": "TOOL.CLI.CONVENTIONS@1.1.0#R1",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.CONVENTIONS@1.0.0#R2",
+      "regla": "TOOL.CLI.CONVENTIONS@1.1.0#R2",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.CONVENTIONS@1.0.0#R3",
+      "regla": "TOOL.CLI.CONVENTIONS@1.1.0#R3",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.CONVENTIONS@1.0.0#R4",
+      "regla": "TOOL.CLI.CONVENTIONS@1.1.0#R4",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.CONVENTIONS@1.0.0#R5",
+      "regla": "TOOL.CLI.CONVENTIONS@1.1.0#R5",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.CONVENTIONS@1.0.0#R6",
+      "regla": "TOOL.CLI.CONVENTIONS@1.1.0#R6",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.CONVENTIONS@1.0.0#R7",
+      "regla": "TOOL.CLI.CONVENTIONS@1.1.0#R7",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
@@ -98,17 +98,17 @@
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.MESSAGES@1.0.0#R1",
+      "regla": "TOOL.CLI.MESSAGES@1.1.0#R1",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.MESSAGES@1.0.0#R2",
+      "regla": "TOOL.CLI.MESSAGES@1.1.0#R2",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.MESSAGES@1.0.0#R3",
+      "regla": "TOOL.CLI.MESSAGES@1.1.0#R3",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
@@ -226,18 +226,23 @@
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.CONVENTIONS@1.0.0#R8",
+      "regla": "TOOL.CLI.CONVENTIONS@1.1.0#R8",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.CONVENTIONS@1.0.0#R9",
+      "regla": "TOOL.CLI.CONVENTIONS@1.1.0#R9",
       "verificacion": "ejecutor",
       "estado": "cumple"
     },
     {
-      "regla": "TOOL.CLI.CONVENTIONS@1.0.0#R10",
+      "regla": "TOOL.CLI.CONVENTIONS@1.1.0#R10",
       "verificacion": "ejecutor",
+      "estado": "cumple"
+    },
+    {
+      "regla": "TOOL.CLI.CONVENTIONS@1.1.0#R11",
+      "verificacion": "estructural",
       "estado": "cumple"
     },
     {

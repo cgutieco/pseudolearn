@@ -18,6 +18,7 @@ pub extern "C" fn pseudolearn_aot_main(
     count: usize,
     dispatcher: Option<TaskDispatcher>,
 ) -> i32 {
+    crate::signal_disposition::ignore_broken_pipe_before_threads_start();
     let Some(bytes) = borrow_slice(metadata, count) else {
         return EXIT_INTERNAL;
     };

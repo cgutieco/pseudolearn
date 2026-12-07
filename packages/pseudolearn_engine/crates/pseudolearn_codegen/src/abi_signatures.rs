@@ -57,6 +57,7 @@ pub(crate) enum Entry {
     TaskScopeResult,
     TaskValueLoad,
     TaskCancelPoint,
+    TaskCleanupCheck,
     TaskScopeBoundary,
     TaskLand,
     TaskReturn,
@@ -73,24 +74,17 @@ enum Slot {
 const NO_OPERANDS: &[Slot] = &[];
 const ONE_WORD32: &[Slot] = &[Slot::Word32];
 const TWO_WORD64: &[Slot] = &[Slot::Word64, Slot::Word64];
+const WORD32_ADDRESS: &[Slot] = &[Slot::Word32, Slot::Address];
 
 const TABLE: &[(Entry, &str, &[Slot])] = &[
-    (
-        Entry::Collection,
-        "rt_aot_collection",
-        &[Slot::Word32, Slot::Address],
-    ),
+    (Entry::Collection, "rt_aot_collection", WORD32_ADDRESS),
     (Entry::Fault, FAULT_SYMBOL, NO_OPERANDS),
     (
         Entry::MathUnary,
         MATH_UNARY_SYMBOL,
         &[Slot::Word32, Slot::Word64],
     ),
-    (
-        Entry::MathBinary,
-        "rt_aot_math_binary",
-        &[Slot::Word32, Slot::Address],
-    ),
+    (Entry::MathBinary, "rt_aot_math_binary", WORD32_ADDRESS),
     (Entry::RealPower, REAL_POWER_SYMBOL, TWO_WORD64),
     (Entry::IntegerPower, INTEGER_POWER_SYMBOL, TWO_WORD64),
     (
@@ -117,41 +111,21 @@ const TABLE: &[(Entry, &str, &[Slot])] = &[
     (Entry::RandomBetween, "rt_aot_random_between", TWO_WORD64),
     (Entry::Write, "rt_aot_write", &[Slot::Word64, Slot::Word32]),
     (Entry::Read, "rt_aot_read", ONE_WORD32),
-    (
-        Entry::ArrayNew,
-        "rt_aot_array_new",
-        &[Slot::Word32, Slot::Address],
-    ),
+    (Entry::ArrayNew, "rt_aot_array_new", WORD32_ADDRESS),
     (Entry::ObjectNew, "rt_aot_object_new", ONE_WORD32),
     (Entry::ObjectCopy, "rt_aot_object_copy", ONE_WORD32),
-    (
-        Entry::ArrayLoad,
-        "rt_aot_array_load",
-        &[Slot::Word32, Slot::Address],
-    ),
-    (
-        Entry::ArrayStore,
-        "rt_aot_array_store",
-        &[Slot::Word32, Slot::Address],
-    ),
+    (Entry::ArrayLoad, "rt_aot_array_load", WORD32_ADDRESS),
+    (Entry::ArrayStore, "rt_aot_array_store", WORD32_ADDRESS),
     (
         Entry::ObjectLoad,
         "rt_aot_object_load",
         &[Slot::Word32, Slot::Word32],
     ),
-    (
-        Entry::ObjectStore,
-        "rt_aot_object_store",
-        &[Slot::Word32, Slot::Address],
-    ),
+    (Entry::ObjectStore, "rt_aot_object_store", WORD32_ADDRESS),
     (Entry::CellMark, "rt_aot_cell_mark", NO_OPERANDS),
     (Entry::CellRelease, "rt_aot_cell_release", ONE_WORD32),
     (Entry::CellLocal, "rt_aot_cell_local", ONE_WORD32),
-    (
-        Entry::CellElement,
-        "rt_aot_cell_element",
-        &[Slot::Word32, Slot::Address],
-    ),
+    (Entry::CellElement, "rt_aot_cell_element", WORD32_ADDRESS),
     (
         Entry::CellField,
         "rt_aot_cell_field",
@@ -163,21 +137,9 @@ const TABLE: &[(Entry, &str, &[Slot])] = &[
         "rt_aot_cell_store",
         &[Slot::Word32, Slot::Word64],
     ),
-    (
-        Entry::EffectCall,
-        "rt_aot_effect_call",
-        &[Slot::Word32, Slot::Address],
-    ),
-    (
-        Entry::EffectAwait,
-        "rt_aot_effect_await",
-        &[Slot::Word32, Slot::Address],
-    ),
-    (
-        Entry::SnapshotCopy,
-        "rt_aot_snapshot_copy",
-        &[Slot::Word32, Slot::Address],
-    ),
+    (Entry::EffectCall, "rt_aot_effect_call", WORD32_ADDRESS),
+    (Entry::EffectAwait, "rt_aot_effect_await", WORD32_ADDRESS),
+    (Entry::SnapshotCopy, "rt_aot_snapshot_copy", WORD32_ADDRESS),
     (Entry::TaskScopeOpen, "rt_aot_task_scope_open", NO_OPERANDS),
     (
         Entry::TaskSpawn,
@@ -195,11 +157,7 @@ const TABLE: &[(Entry, &str, &[Slot])] = &[
         &[Slot::Word64],
     ),
     (Entry::TaskYield, "rt_aot_task_yield", NO_OPERANDS),
-    (
-        Entry::TaskOutcome,
-        "rt_aot_task_outcome",
-        &[Slot::Word32, Slot::Address],
-    ),
+    (Entry::TaskOutcome, "rt_aot_task_outcome", WORD32_ADDRESS),
     (
         Entry::TaskScopeResult,
         "rt_aot_task_scope_result",
@@ -220,13 +178,14 @@ const TABLE: &[(Entry, &str, &[Slot])] = &[
         "rt_aot_task_scope_boundary",
         &[Slot::Word64, Slot::Word32],
     ),
+    (
+        Entry::TaskCleanupCheck,
+        "rt_aot_task_cleanup_check",
+        NO_OPERANDS,
+    ),
     (Entry::TaskLand, "rt_aot_task_land", NO_OPERANDS),
     (Entry::TaskReturn, "rt_aot_task_return", ONE_WORD32),
-    (
-        Entry::TaskChannel,
-        "rt_aot_task_channel",
-        &[Slot::Word32, Slot::Address],
-    ),
+    (Entry::TaskChannel, "rt_aot_task_channel", WORD32_ADDRESS),
 ];
 
 pub(crate) struct RuntimeImports {

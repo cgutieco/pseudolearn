@@ -26,14 +26,14 @@ fn inverse_power_sum(
 ) -> Result<Interval, LibraryError> {
     let square = denominator
         .checked_mul(denominator)
-        .ok_or(LibraryError::PrecisionExhausted)?;
+        .ok_or(LibraryError::InvariantViolated)?;
     let mut power = divided(&Interval::one(precision), denominator)?;
     let mut sum = power.clone();
     let mut odd = 1_u64;
     let mut negative = false;
     while !power.is_within_units(1) {
         power = divided(&power, square)?;
-        odd = odd.checked_add(2).ok_or(LibraryError::PrecisionExhausted)?;
+        odd = odd.checked_add(2).ok_or(LibraryError::InvariantViolated)?;
         negative = alternating && !negative;
         let term = divided(&power, odd)?;
         sum = if negative {
@@ -48,5 +48,5 @@ fn inverse_power_sum(
 fn divided(value: &Interval, divisor: u64) -> Result<Interval, LibraryError> {
     value
         .divide_small(divisor)
-        .ok_or(LibraryError::PrecisionExhausted)
+        .ok_or(LibraryError::InvariantViolated)
 }

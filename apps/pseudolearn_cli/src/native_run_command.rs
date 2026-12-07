@@ -1,7 +1,7 @@
 use crate::{error::CliError, messages, native_cache::ExecutableCache, options::CliOptions};
 use pseudolearn_api::ExecuteRequest;
 use serde_json::{Value, json};
-use std::io::{Read, Write};
+use std::io::Read;
 
 #[cfg(test)]
 #[path = "native_run_command_tests.rs"]
@@ -33,7 +33,9 @@ pub(crate) fn execute_native(
     let (response, requested_exit) =
         crate::aot_adapter::execute_natively_with_exit(&request, &mut cache, &launch);
     let document = serde_json::to_value(&response).map_err(operational)?;
-    present(options, path, &response.output, &document)?;
+    if let Some(code) = present(options, path, &response.output, &document)? {
+        return Ok(code);
+    }
     if let Some(target) = &options.execution.record_tape {
         crate::tape_files::persist(target, &document)?;
     }
@@ -57,18 +59,20 @@ fn present(
     path: &str,
     output: &str,
     document: &Value,
-) -> Result<(), CliError> {
+) -> Result<Option<i32>, CliError> {
+    let locale = &options.interface_language;
     if options.json_output {
-        println!("{document}");
-        return Ok(());
+        crate::standard_streams::write_report(locale, &format!("{document}\n"))?;
+        return Ok(None);
     }
-    print!("{output}");
-    std::io::stdout().flush().map_err(operational)?;
+    if let Some(code) = crate::program_output::present_output(locale, path, output) {
+        return Ok(Some(code));
+    }
     let diagnostics: Vec<pseudolearn_api::ApiDiagnostic> =
         serde_json::from_value(document.get("diagnostics").cloned().unwrap_or(json!([])))
             .map_err(operational)?;
     crate::run_command::render_diagnostics(options, path, &diagnostics);
-    Ok(())
+    Ok(None)
 }
 
 fn read_input_lines() -> Result<Vec<String>, CliError> {

@@ -31,17 +31,58 @@ fn preserves_number_lexemes_and_canonical_string_escaping() -> Result<(), Memory
 }
 
 #[test]
-fn rejects_json_documents_beyond_the_flat_table_depth_limit() {
+fn deep_json_documents_round_trip_without_host_recursion() -> Result<(), MemoryError> {
     let mut heap = Heap::new(MemoryOptions::default());
-    let accepted = format!("{}0{}", "[".repeat(64), "]".repeat(64));
-    let rejected = format!("{}0{}", "[".repeat(65), "]".repeat(65));
-    assert!(
-        pseudolearn_runtime::json_document::new_json_document(&mut heap, &accepted, &[]).is_ok()
-    );
+    let depth = 100_000;
+    let source = format!("{}0{}", "[".repeat(depth), "]".repeat(depth));
+    let document = pseudolearn_runtime::json_document::new_json_document(&mut heap, &source, &[])?;
     assert_eq!(
-        pseudolearn_runtime::json_document::new_json_document(&mut heap, &rejected, &[]),
-        Err(MemoryError::Resource)
+        pseudolearn_runtime::json_document::json_document_text(&heap, document)?,
+        source
     );
+    Ok(())
+}
+
+#[test]
+fn nested_objects_keep_names_order_and_empty_containers() -> Result<(), MemoryError> {
+    let mut heap = Heap::new(MemoryOptions::default());
+    let source = r#"{"b":{"a":[],"z":{}},"a":[true,false,null,"x\"y",-1.5e3]}"#;
+    let document = pseudolearn_runtime::json_document::new_json_document(&mut heap, source, &[])?;
+    assert_eq!(
+        pseudolearn_runtime::json_document::json_document_text(&heap, document)?,
+        source
+    );
+    Ok(())
+}
+
+#[test]
+fn spaced_and_scalar_documents_are_flattened_compactly() -> Result<(), MemoryError> {
+    let mut heap = Heap::new(MemoryOptions::default());
+    for (source, compact) in [
+        (" [ 1 , { \"k\" : 2 } ] ", r#"[1,{"k":2}]"#),
+        ("7", "7"),
+        ("{}", "{}"),
+    ] {
+        let document =
+            pseudolearn_runtime::json_document::new_json_document(&mut heap, source, &[])?;
+        assert_eq!(
+            pseudolearn_runtime::json_document::json_document_text(&heap, document)?,
+            compact
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn malformed_documents_are_rejected_as_internal_inconsistencies() {
+    let mut heap = Heap::new(MemoryOptions::default());
+    for source in ["", "[", "[1,]", "[1]]", "1 2", "{\"k\"}", "tru", "\"open"] {
+        assert_eq!(
+            pseudolearn_runtime::json_document::new_json_document(&mut heap, source, &[]),
+            Err(MemoryError::Internal),
+            "{source}"
+        );
+    }
 }
 
 #[test]

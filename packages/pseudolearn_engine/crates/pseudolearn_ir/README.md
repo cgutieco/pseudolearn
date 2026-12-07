@@ -51,6 +51,11 @@ Importa `abi` y `source`; la externa es `serde_json`. `build.rs` emite `generate
 - `bytecode` verifica la RI con `verify_module` antes de compilarla y `api` la verifica al cargar IR textual; el
   verificador devuelve un mensaje (`Result<(), &'static str>`), no lanza excepciones.
 - Sin `unsafe`; la salida es determinista (`deterministic_output_crates`).
+- **Un destino solo es operando en la línea de su instrucción.** La gramática de IR.TEXT-FORMAT termina cada
+  instrucción con un salto de línea, pero el analizador léxico descarta los espacios. Sin esta regla, un `return` sin
+  valor al final de un bloque se tragaría la etiqueta `b<n>(…)` del bloque siguiente como operando y fallaría con
+  `Unknown operation: mass`. La reducción produce ese texto cuando un aterrizaje de limpieza diferida queda antes de
+  otros bloques, así que la reimpresión canónica no volvería a cargarse.
 
 ## Comandos útiles
 

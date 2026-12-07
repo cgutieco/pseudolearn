@@ -1,3 +1,4 @@
+mod capacity;
 mod index;
 mod window;
 pub use window::dictionary_window;
@@ -232,6 +233,10 @@ fn unlink(heap: &mut Heap, handle: Handle, position: u32, slot: u32) -> Result<(
     Ok(())
 }
 
+#[cfg(test)]
+mod capacity_tests;
+#[cfg(test)]
+mod rebuild_tests;
 #[cfg(test)]
 #[path = "../dictionary_tests.rs"]
 mod tests;

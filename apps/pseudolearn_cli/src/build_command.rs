@@ -36,10 +36,10 @@ pub fn execute_build(options: &CliOptions) -> Result<i32, CliError> {
     render_diagnostics(options, path, &object.warnings);
     crate::native_linker::link_for_target(target, &object.bytes, Path::new(&output))
         .map_err(|failure| crate::native_build_target::link_failure(locale, &failure))?;
-    print!(
-        "{}",
-        messages::render("buildSucceeded", locale, &[("path", &output)])
-    );
+    crate::standard_streams::write_report(
+        locale,
+        &messages::render("buildSucceeded", locale, &[("path", &output)]),
+    )?;
     Ok(0)
 }
 

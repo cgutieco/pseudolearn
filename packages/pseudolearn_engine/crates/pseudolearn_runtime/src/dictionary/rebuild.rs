@@ -1,6 +1,8 @@
+use super::capacity;
 use crate::collection::storage::{allocate_buffer, read_word, write_buffers, write_word};
 use crate::collection::{self, buffer, collection_length, number, read_value};
 use crate::{Handle, Heap, MemoryError};
+use pseudolearn_abi::DictionaryLayout;
 use pseudolearn_abi::dictionary_layout::{
     DICTIONARY_EMPTY_INDEX, DICTIONARY_HASHES_OFFSET, DICTIONARY_INDEX_CAPACITY_OFFSET,
     DICTIONARY_INDEX_OFFSET, DICTIONARY_KEYS_OFFSET, DICTIONARY_OCCUPIED_OFFSET,
@@ -21,42 +23,41 @@ struct Buffers {
 
 pub(super) fn grow(heap: &mut Heap, handle: Handle, needed: u32) -> Result<(), MemoryError> {
     let layout = super::layout(heap, handle)?;
+    let minimum = capacity::minimum_index_capacity(needed)?;
+    collection::limit(heap, needed, storage(layout, needed, minimum)?)?;
     let used = number(heap, handle, DICTIONARY_USED_OFFSET)?;
     let current = collection::capacity(heap, handle)?;
-    let index_capacity = planned_index_capacity(heap, handle, used)?;
-    let capacity = if used < current {
-        current
-    } else {
-        current
-            .max(1)
-            .checked_mul(if current == 0 { 1 } else { 2 })
-            .ok_or(MemoryError::CollectionLimit)?
-    };
-    if collection::limit(
-        heap,
-        needed,
-        layout
-            .storage_words(capacity, index_capacity)
-            .ok_or(MemoryError::CollectionLimit)?,
-    )
-    .is_err()
-    {
-        let compacted = needed;
-        collection::limit(
-            heap,
-            needed,
-            layout
-                .storage_words(compacted, index_capacity)
-                .ok_or(MemoryError::CollectionLimit)?,
-        )?;
-        return rebuild(heap, handle, (compacted, index_capacity), None);
-    }
-    if current == capacity
-        && number(heap, handle, DICTIONARY_INDEX_CAPACITY_OFFSET)? == index_capacity
+    let planned = capacity::planned_index_capacity(heap, handle, used)?;
+    if used < current
+        && u64::from(number(heap, handle, DICTIONARY_INDEX_CAPACITY_OFFSET)?) == planned
     {
         return Ok(());
     }
-    rebuild(heap, handle, (capacity, index_capacity), None)
+    let index_capacity = fitting_index(heap, (layout, needed), planned).unwrap_or(minimum);
+    let wanted = if used < current {
+        u64::from(current)
+    } else {
+        capacity::doubled(current)
+    };
+    let ceiling = capacity::entry_ceiling(heap, layout, index_capacity)?;
+    let chosen =
+        u32::try_from(wanted.min(u64::from(ceiling))).map_err(|_| MemoryError::Internal)?;
+    rebuild(heap, handle, (chosen, index_capacity), None)
+}
+
+fn fitting_index(heap: &Heap, target: (DictionaryLayout, u32), planned: u64) -> Option<u32> {
+    let (layout, needed) = target;
+    let planned = u32::try_from(planned).ok()?;
+    let words = layout.storage_words(needed, planned)?;
+    collection::limit(heap, needed, words)
+        .ok()
+        .map(|()| planned)
+}
+
+fn storage(layout: DictionaryLayout, entries: u32, index: u32) -> Result<u64, MemoryError> {
+    layout
+        .storage_words(entries, index)
+        .ok_or(MemoryError::CollectionLimit)
 }
 
 pub(super) fn without(heap: &mut Heap, handle: Handle, position: u32) -> Result<(), MemoryError> {
@@ -158,7 +159,7 @@ fn commit(
     target: ((u32, u32), u32),
     buffers: Buffers,
 ) -> Result<(), MemoryError> {
-    for (offset, buffer) in [
+    for (offset, fresh) in [
         (COLLECTION_SCALARS_OFFSET, buffers.scalars),
         (COLLECTION_REFERENCES_OFFSET, buffers.references),
         (DICTIONARY_KEYS_OFFSET, buffers.keys),
@@ -166,7 +167,9 @@ fn commit(
         (DICTIONARY_OCCUPIED_OFFSET, buffers.occupied),
         (DICTIONARY_INDEX_OFFSET, buffers.index),
     ] {
-        heap.store(handle, offset, u64::from(buffer.0))?;
+        let replaced = buffer(heap, handle, offset)?;
+        heap.store(handle, offset, u64::from(fresh.0))?;
+        heap.discard_auxiliary(replaced)?;
     }
     heap.store(handle, COLLECTION_CAPACITY_OFFSET, u64::from(target.0.0))?;
     heap.store(
@@ -175,21 +178,4 @@ fn commit(
         u64::from(target.0.1),
     )?;
     heap.store(handle, DICTIONARY_USED_OFFSET, u64::from(target.1))
-}
-
-fn planned_index_capacity(heap: &Heap, handle: Handle, used: u32) -> Result<u32, MemoryError> {
-    let mut index_capacity = number(heap, handle, DICTIONARY_INDEX_CAPACITY_OFFSET)?.max(8);
-    while u64::from(used)
-        .checked_add(1)
-        .and_then(|value| value.checked_mul(4))
-        .ok_or(MemoryError::CollectionLimit)?
-        > u64::from(index_capacity)
-            .checked_mul(3)
-            .ok_or(MemoryError::CollectionLimit)?
-    {
-        index_capacity = index_capacity
-            .checked_mul(2)
-            .ok_or(MemoryError::CollectionLimit)?;
-    }
-    Ok(index_capacity)
 }

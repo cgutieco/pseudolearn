@@ -1,7 +1,17 @@
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct AliasDestination {
-    pub frame_position: usize,
-    pub target_name: String,
+pub enum AliasDestination {
+    Variable {
+        frame_position: usize,
+        target_name: String,
+    },
+    Element {
+        identity_ordinal: u64,
+        index: usize,
+    },
+    Field {
+        identity_ordinal: u64,
+        field_name: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -132,7 +132,7 @@ fn lower_load(
     let word = load_cell_word(lowering, instruction, cell)?;
     let value = from_word(lowering, word, &content)?;
     bind_result(lowering, instruction, value);
-    Ok(())
+    crate::snapshot_cells::release_after(lowering, instruction)
 }
 
 fn cell_slot_address(

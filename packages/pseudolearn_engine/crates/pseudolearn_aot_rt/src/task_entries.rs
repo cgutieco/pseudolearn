@@ -186,8 +186,8 @@ pub(crate) fn quantum_spent(mass: i64) -> bool {
     u64::try_from(mass).is_ok_and(|spent| spent >= pseudolearn_runtime::TASK_QUANTUM)
 }
 
-pub(crate) fn cedes_turn(mass: i64, others_ready: bool) -> bool {
-    quantum_spent(mass) && others_ready
+pub(crate) fn cedes_turn(mass: i64, may_yield: bool) -> bool {
+    quantum_spent(mass) && may_yield
 }
 
 fn yield_step(entry: &mut Entry<'_>) -> Result<Step, Trap> {
@@ -198,7 +198,7 @@ fn yield_step(entry: &mut Entry<'_>) -> Result<Step, Trap> {
     entry.context.quantum_mass = 0;
     let tasks = entry.engine.tasks_mut()?;
     let current = tasks.current;
-    if !cedes_turn(mass, tasks.agenda.has_ready()) {
+    if !cedes_turn(mass, tasks.agenda.may_yield(current)) {
         return Ok(Step::Done(0));
     }
     tasks

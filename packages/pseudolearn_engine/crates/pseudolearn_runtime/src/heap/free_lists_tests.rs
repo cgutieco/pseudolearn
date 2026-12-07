@@ -272,3 +272,39 @@ fn duplicate_against_existing_list_is_internal_error() -> Result<(), MemoryError
     }
     Ok(())
 }
+
+#[test]
+fn release_one_keeps_descending_order_and_mask() -> Result<(), MemoryError> {
+    let mut lists = FreeLists::default();
+    assert_eq!(lists.release_one(8, 20), Ok(true));
+    assert_eq!(lists.release_one(8, 10), Ok(true));
+    assert_eq!(lists.release_one(8, 30), Ok(true));
+    assert_eq!(lists.release_one(70, 5), Ok(true));
+    assert_eq!(listed(&lists, 8), Some(vec![30, 20, 10]));
+    assert_eq!(lists.mask(), walked_mask(lists.classes()));
+    assert_eq!(lists.take_lowest(8), Some(10));
+    Ok(())
+}
+
+#[test]
+fn release_one_rejects_an_address_already_listed() -> Result<(), MemoryError> {
+    let mut lists = FreeLists::default();
+    lists.merge_released(released(&[(8, &[10, 20])]))?;
+    assert_eq!(lists.release_one(8, 20), Err(MemoryError::Internal));
+    assert_eq!(listed(&lists, 8), Some(vec![20, 10]));
+    Ok(())
+}
+
+#[test]
+fn release_one_declines_a_middle_insertion_into_a_crowded_class() -> Result<(), MemoryError> {
+    let mut lists = FreeLists::default();
+    let crowded: Vec<usize> = (1..=64_usize).map(|step| step.saturating_mul(10)).collect();
+    lists.merge_released(BTreeMap::from([(8, crowded)]))?;
+    let before = lists.clone();
+    assert_eq!(lists.release_one(8, 1_000), Ok(false));
+    assert_eq!(lists.release_one(8, 15), Ok(false));
+    assert_eq!(lists, before);
+    assert_eq!(lists.release_one(8, 5), Ok(true));
+    assert_eq!(lists.take_lowest(8), Some(5));
+    Ok(())
+}

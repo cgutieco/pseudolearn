@@ -87,6 +87,9 @@ pub(crate) fn perform_effect(
     if !operation.effect && crate::effect_local::answer_locally(entry, operation, frame)? {
         return Ok(0);
     }
+    if crate::effect_console::reaches_beyond_output(operation) {
+        crate::output::publish_output(entry)?;
+    }
     let arguments = decode_arguments(entry, operation, frame.arguments)?;
     let reply = request_reply(entry, operation, frame, arguments)?;
     store_reply(entry, operation, frame, &reply)?;

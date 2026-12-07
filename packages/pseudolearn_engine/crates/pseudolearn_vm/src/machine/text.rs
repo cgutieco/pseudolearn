@@ -179,7 +179,7 @@ impl Machine<'_> {
         for source in sources {
             let fragment = self.formatted(*source)?;
             text.try_reserve(fragment.len())
-                .map_err(|_| "resourceLimit")?;
+                .map_err(|_| crate::evaluate::RESOURCES_EXHAUSTED)?;
             text.push_str(&fragment);
         }
         if newline {
@@ -189,7 +189,7 @@ impl Machine<'_> {
             self.emit_output(&text);
             self.output
                 .try_reserve(text.len())
-                .map_err(|_| "resourceLimit")?;
+                .map_err(|_| crate::evaluate::RESOURCES_EXHAUSTED)?;
             self.output.push_str(&text);
         }
         Ok(Flow::Continue)

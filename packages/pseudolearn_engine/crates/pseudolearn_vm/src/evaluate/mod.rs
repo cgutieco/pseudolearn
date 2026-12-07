@@ -5,6 +5,8 @@ mod extended_math;
 mod integer;
 mod logical;
 mod mathematics;
+#[cfg(test)]
+mod mathematics_tests;
 pub(crate) use extended_math::*;
 mod real;
 
@@ -19,6 +21,7 @@ pub(crate) use mathematics::*;
 pub(crate) use real::*;
 
 pub(crate) const INVALID_BYTECODE: Fault = "invalidBytecode";
+pub(crate) const RESOURCES_EXHAUSTED: Fault = "executionResourcesExhausted";
 
 #[inline(always)]
 pub(crate) fn integer_of(word: u64) -> i64 {

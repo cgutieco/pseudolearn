@@ -72,15 +72,58 @@ Importa `abi` y `diagnostics`; las externas son `serde`, `serde_json`, `sha2` y 
 - `may_collect_within(celdas)` es una cota conservadora de «alguna asignación de esta operación podría recolectar»
   para operaciones que suman como mucho esas celdas; la usan quienes construyen raíces solo si hacen falta
   (`text_cells`, `concat_cells` y `reply_cells_bound` dan las cotas).
+- **Instantánea en dos pasos** (`snapshot_copy.rs`): `plan_snapshot` recorre el grafo una vez y suma las celdas de
+  cada bloque que copiará, contando una sola vez los alias; `snapshot_copy_planned` copia ese mismo grafo. La suma es
+  exactamente lo que asigna la copia, así que sirve de cota para `may_collect_within` y el runtime nativo construye
+  raíces solo si la copia podría recolectar. `snapshot_copy_many` encadena ambos pasos para la VM.
 - Los contadores de `telemetry` no forman parte de la igualdad de `Heap`.
-- Pendiente: cuando la capacidad duplicada de un diccionario no cabe en el presupuesto, `dictionary/rebuild.rs`
-  reconstruye con la capacidad justa y vuelve a reconstruir en la inserción siguiente. Cada reconstrucción reserva
-  búferes auxiliares nuevos que no adelantan el disparador de recolección y que, por crecer de una en una entrada,
-  nunca encuentran una clase libre de su tamaño. Con el presupuesto por omisión esto ocurre a partir de unas 393 000
-  entradas: cada inserción cuesta unos 0,1 s y 30 MB, hasta que el montículo agota el espacio de direcciones y
-  `MemoryError::Resource` termina en `internalFault`. Lo esperable es completar, o `collectionLimitExceeded` pasadas
-  unas 449 000 entradas. La corrección elige una sola vez la mayor capacidad que cabe y devuelve los búferes
-  reemplazados; además, el corpus debe decidir qué diagnóstico corresponde al agotamiento físico del anfitrión.
+- **Clasificación de `MemoryError`**: `CellLimit` cubre todo exceso del presupuesto de celdas, incluida una cuenta
+  que no cabe en `u64` (ENG.LIMITS R4). `Resource` queda para lo que la implementación no puede obtener aunque la
+  operación quepa en los límites: memoria del anfitrión (`try_reserve`), el techo de 2³² palabras de las asas `u32` y
+  otras capacidades de la representación, como las 255 dimensiones que caben en la cabecera de un arreglo. VM y nativo lo informan como `executionResourcesExhausted` (ENG.LIMITS
+  R15), nunca como `internalFault`. `Internal` es solo una invariante rota, como un arreglo sin dimensiones.
+- **Presupuesto antes que tamaño físico** (`array.rs`, `heap/allocate.rs`): `new_array` cuenta las celdas en `u64`
+  exacto (desbordar es `CellLimit`), llama a `prepare` y solo después calcula elementos en `usize`, máscaras y
+  cabecera, que pasa a `allocate_admitted` sin volver a admitir. Así un tamaño que desborda un cálculo físico o
+  `usize` en wasm32 da el mismo `cellLimitExceeded` que en 64 bits. Los contadores que solo deciden si recolectar
+  (`asignadas`, la suma de vivas) saturan: desbordarlos obliga a recolectar, y la comparación final de `vivas +
+  celdas` contra el presupuesto se hace con suma comprobada.
+- **JSON sin recursión del anfitrión** (`json_document/reader.rs`, `flat.rs`, `render.rs`): el documento compacto se
+  aplana con una pila explícita de contenedores y se vuelve a escribir con otra, sin tope de profundidad propio. La
+  profundidad la acota `max_json_depth` al analizar, con un máximo efectivo de 4096 (`MAXIMUM_JSON_DEPTH`) que la
+  biblioteca aplica recortando; un tope fijo aquí convertía documentos aceptados con un límite configurado mayor en un
+  fallo.
+- **Límite del diccionario según su longitud** (`dictionary/rebuild.rs`, `dictionary/capacity.rs`): la inserción que
+  deja n entradas falla con `CollectionLimit` solo si n o el almacenamiento exacto `n·(ancho + 3) + I(n)` superan el
+  presupuesto, donde `I(n)` es la menor potencia de dos, no menor que 8, con `4·n ≤ 3·I(n)`. Los huecos de borrado y
+  un índice heredado mayor no cuentan: si con ellos el almacenamiento no cabe, la reconstrucción compacta y vuelve a
+  `I(n)`. Así VM y nativo fallan en el mismo n sin importar el historial, como fija LANG.TYPES.DICTIONARY R3.
+- **Techo de capacidad calculado una vez** (`capacity::entry_ceiling`): al crecer, la capacidad duplicada se recorta
+  al mayor número de entradas cuyo almacenamiento exacto cabe en el presupuesto. La alternativa anterior, reconstruir
+  con la capacidad justa, reconstruía en cada inserción junto al límite (coste y memoria cuadráticos); con el techo
+  hay O(log n) reconstrucciones hasta el límite real y la capacidad reservada nunca excede el presupuesto. Vector no
+  necesita techo: `vector::next_capacity` ya acota la duplicación al máximo que cabe.
+- **Búferes reemplazados se sueltan al confirmar** (`heap/discard.rs`): los búferes auxiliares de un vector o
+  diccionario tienen un único dueño (la instantánea copia los bancos y solo comparte texto, canal y JSON), así que al
+  publicar los nuevos `discard_auxiliary` devuelve los anteriores a su clase libre con `FreeLists::release_one` y deja
+  una lápida. Sin esto, la rotación de borrado e inserción en el techo y las compactaciones por borrado, que no pasan
+  por `prepare`, acumulan copias completas que el disparador por celdas lógicas no ve. Para no pagar O(k) por
+  inserción, una clase con 64 direcciones o más solo acepta la dirección más baja (O(1)); las demás quedan para la
+  recolección. Se descartó sumar palabras físicas al disparador: los borrados no tienen raíces y no pueden recolectar.
+  Invariante: ningún código, del runtime ni nativo, guarda asas de búfer entre llamadas ni las comparte entre
+  colecciones; si una instantánea llegara a compartir búferes, soltarlos sería un uso tras liberación.
+- **Índices de posiciones de texto acotados** (`text/indexed.rs`): consultar un carácter de un texto no ASCII ubica su
+  bloque de 64 puntos de código con un índice de migas, que es un bloque auxiliar de cero celdas más una entrada del
+  mapa del arena. No lleva celdas porque ENG.LIMITS solo cobra al crear valores y consultar no crea ninguno (R2, casos
+  C51 a C54). Las posiciones del primer bloque empiezan en el byte 0 y no publican índice. El índice crece por
+  duplicación: para p puntos ocupa entre dos recolecciones menos de 4·⌈p/64⌉ palabras más un término logarítmico, del
+  orden de la mitad de las ⌈p/8⌉ + 1 celdas que el texto cobró al crearse. El bloque reemplazado al crecer queda
+  inalcanzable y lo reclama la recolección siguiente. Cada recolección suelta los índices de los textos vivos y vacía
+  el mapa, y los literales se internan una vez (la VM al cargar, el nativo por contenido). Así, un bucle que crea,
+  indexa y descarta textos mantiene constantes las palabras y el registro: el disparador por celdas recolecta los
+  textos y con ellos sus índices, y las clases libres de tamaño exacto reutilizan las direcciones. A diferencia de los
+  búferes de vector y diccionario, el bloque reemplazado no se suelta al crecer: los textos que comparten inicio por
+  concatenación en el sitio comparten índice, y otro dueño puede seguir apuntando al anterior.
 
 ## Comandos útiles
 

@@ -39,9 +39,8 @@ fn execute(
     .ok_or_else(|| Trap::named("internalFault"))?;
     let request = request(header, words, command)?;
     let cells = u64::from(request.layout.scalar_words)
-        .checked_add(u64::from(request.layout.reference_words))
-        .and_then(|count| count.checked_add(2))
-        .ok_or_else(|| Trap::named("resourceLimit"))?;
+        .saturating_add(u64::from(request.layout.reference_words))
+        .saturating_add(2);
     let allocating = matches!(
         request.command,
         CollectionCommand::New

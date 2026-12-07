@@ -87,7 +87,7 @@ fn reduce(argument: &Decomposed, precision: u64) -> Result<(Interval, u64), Libr
     let two_over_pi = Interval::one(extended)
         .shift_left(1)
         .divide(&half_turn, extended)
-        .ok_or(LibraryError::PrecisionExhausted)?;
+        .ok_or(LibraryError::InvariantViolated)?;
     let scaled = exact_interval(argument, extended).multiply(&two_over_pi, extended);
     let half = Integer::new(false, Natural::power_of_two(extended.saturating_sub(1)));
     let quotient = scaled.lower.add(&half).floor_shift_right(extended);
@@ -97,7 +97,7 @@ fn reduce(argument: &Decomposed, precision: u64) -> Result<(Interval, u64), Libr
         .multiply(&quarter_turn, extended)
         .shift_right(extended.saturating_sub(precision));
     if !reduced.is_within_units_of_power(precision) {
-        return Err(LibraryError::PrecisionExhausted);
+        return Err(LibraryError::InvariantViolated);
     }
     Ok((reduced, quadrant_of(&quotient)))
 }

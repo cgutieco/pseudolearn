@@ -4,6 +4,7 @@ use pseudolearn_ir::{
     Block, BlockId, InstructionColumns, InstructionDefinition, InstructionId, IrSpan, IrType,
     Operand, Operation, ValueId,
 };
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct FunctionBuilder {
@@ -20,6 +21,8 @@ pub struct FunctionBuilder {
     pub scope_exits: Vec<(ValueId, BlockId, usize)>,
     pub cleanup: crate::cleanup_edges::CleanupScopes,
     pub loop_exits: Vec<crate::loop_exits::LoopExit>,
+    pub cancellable: bool,
+    pub yield_landings: BTreeMap<BlockId, crate::yield_landing_kind::YieldLanding>,
     next_value_index: u32,
     next_block_index: u32,
 }
@@ -40,6 +43,8 @@ impl FunctionBuilder {
             scope_exits: Vec::new(),
             cleanup: crate::cleanup_edges::CleanupScopes::default(),
             loop_exits: Vec::new(),
+            cancellable: false,
+            yield_landings: BTreeMap::new(),
             next_value_index: 0,
             next_block_index: 0,
         }

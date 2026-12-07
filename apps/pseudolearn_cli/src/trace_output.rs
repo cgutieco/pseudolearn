@@ -43,22 +43,19 @@ fn render_event(location: (&str, &str, &str), event: &Value, line: u64, key: &st
     let index = event
         .pointer("/data/indice")
         .map_or(String::new(), Value::to_string);
-    eprint!(
-        "{}",
-        crate::messages::render(
-            key,
-            locale,
-            &[
-                ("path", path),
-                ("line", &line.to_string()),
-                ("source", source),
-                ("text", &text),
-                ("name", name),
-                ("code", code),
-                ("index", &index)
-            ]
-        )
-    );
+    crate::standard_streams::write_error(&crate::messages::render(
+        key,
+        locale,
+        &[
+            ("path", path),
+            ("line", &line.to_string()),
+            ("source", source),
+            ("text", &text),
+            ("name", name),
+            ("code", code),
+            ("index", &index),
+        ],
+    ));
 }
 
 fn decision_key(event: &Value) -> &'static str {

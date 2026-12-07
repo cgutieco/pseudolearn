@@ -220,7 +220,8 @@ fn execute(
             .iter()
             .filter_map(|local| body_context.environment.get_value(*local)),
     );
-    jump(body_context.builder, header.0, arguments);
+    let back = (header.0, arguments, iteration.span);
+    crate::yield_landings::jump_back_within(&mut body_context, back);
 }
 
 fn bind(
@@ -270,15 +271,4 @@ fn sequence_length(
             state,
         ))
     }
-}
-
-fn jump(builder: &mut crate::FunctionBuilder, target_block: BlockId, arguments: Vec<ValueId>) {
-    builder.emit_void(
-        Operation::Jump,
-        vec![Operand::BlockTarget {
-            target_block,
-            arguments,
-        }],
-        None,
-    );
 }

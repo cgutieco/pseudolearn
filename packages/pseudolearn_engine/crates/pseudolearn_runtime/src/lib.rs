@@ -134,7 +134,7 @@ pub use host_session::{
 pub use network_limits::{
     DEFAULT_HTTP_BODY_BYTES, DEFAULT_HTTP_HEADER_BYTES, DEFAULT_HTTP_HEADERS,
     DEFAULT_HTTP_TIMEOUT_NANOS, DEFAULT_HTTP_WIRE_BYTES, DEFAULT_JSON_DEPTH,
-    DEFAULT_PENDING_NETWORK, NetworkLimits, pending_limit_exceeded,
+    DEFAULT_PENDING_NETWORK, MAXIMUM_JSON_DEPTH, NetworkLimits, pending_limit_exceeded,
 };
 
 mod exit_code;
@@ -235,7 +235,9 @@ mod task_quantum_tests;
 
 mod snapshot_copy;
 mod snapshot_graph;
-pub use snapshot_copy::{snapshot_copy, snapshot_copy_many};
+pub use snapshot_copy::{
+    SnapshotPlan, plan_snapshot, snapshot_copy, snapshot_copy_many, snapshot_copy_planned,
+};
 #[cfg(test)]
 mod snapshot_copy_tests;
 

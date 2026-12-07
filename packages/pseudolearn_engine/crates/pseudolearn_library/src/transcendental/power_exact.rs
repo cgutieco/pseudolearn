@@ -36,9 +36,9 @@ pub(crate) fn exact_power(base: Dyadic, exponent: Dyadic) -> Result<Option<f64>,
     if numerator <= 0 || numerator > i128::from(EXACT_EXPONENT_LIMIT) {
         return Ok(None);
     }
-    let count = u32::try_from(numerator).map_err(|_| LibraryError::PrecisionExhausted)?;
+    let count = u32::try_from(numerator).map_err(|_| LibraryError::InvariantViolated)?;
     let scale = i64::try_from(i128::from(root.exponent).saturating_mul(numerator))
-        .map_err(|_| LibraryError::PrecisionExhausted)?;
+        .map_err(|_| LibraryError::InvariantViolated)?;
     let magnitude = Natural::from_u64(root.odd).power(count);
     Ok(Some(round_scaled(&Integer::new(false, magnitude), scale)))
 }
@@ -95,6 +95,6 @@ fn power_of_two(exponent: i128) -> Result<f64, LibraryError> {
     if exponent <= UNDERFLOW_EXPONENT {
         return Ok(0.0);
     }
-    let scale = i64::try_from(exponent).map_err(|_| LibraryError::PrecisionExhausted)?;
+    let scale = i64::try_from(exponent).map_err(|_| LibraryError::InvariantViolated)?;
     Ok(round_scaled(&Integer::from_i64(1), scale))
 }

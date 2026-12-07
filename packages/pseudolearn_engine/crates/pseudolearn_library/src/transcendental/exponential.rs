@@ -44,7 +44,7 @@ pub(crate) fn scaled_exponential(
     let logarithm = natural_logarithm_of_two(precision)?;
     let reduced = argument.subtract(&logarithm.multiply_integer(&Integer::from_i64(exponent)));
     if !reduced.is_within_units_of_power(precision) {
-        return Err(LibraryError::PrecisionExhausted);
+        return Err(LibraryError::InvariantViolated);
     }
     let series = FactorialSeries {
         argument: &reduced,

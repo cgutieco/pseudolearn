@@ -243,12 +243,7 @@ fn emit_for_body_step(
             .unwrap_or_else(|| context.builder.next_value());
         loop_back_arguments.push(next_value);
     }
-    context.builder.emit_void(
-        Operation::Jump,
-        vec![Operand::BlockTarget {
-            target_block: state.header_block,
-            arguments: loop_back_arguments,
-        }],
-        None,
-    );
+    let back = (state.header_block, loop_back_arguments, span);
+    let builder = &mut *context.builder;
+    crate::yield_landings::jump_back(context.expression_context, body_environment, builder, back);
 }

@@ -1,9 +1,10 @@
 use crate::context::{AotRuntimeContext, STATUS_CONTINUE, STATUS_FAILED};
 use crate::guard::{Entry, run_entry, with_entry};
+use crate::task_cleanup_check::{cancellation_deferred_here, next_point, retire_point};
 use crate::task_state::Landing;
 use crate::task_switch::{Resumed, request_landing, unwind_to};
 use crate::trap::Trap;
-use pseudolearn_runtime::{TaskScopeId, TaskState};
+use pseudolearn_runtime::TaskScopeId;
 
 fn landing_here(entry: &Entry<'_>, index: u32) -> Landing {
     Landing {
@@ -83,17 +84,16 @@ pub extern "C" fn rt_aot_task_return(
 fn cleanup_return(entry: &mut Entry<'_>, depth: u32) -> Result<Resumed, Trap> {
     let tasks = entry.engine.tasks_mut()?;
     let current = tasks.current;
-    if tasks.agenda.state(current) != Some(TaskState::Cleaning)
-        || tasks.cleanup_depths.get(&current).copied() != Some(depth)
-    {
+    let deferred = cancellation_deferred_here(
+        tasks.agenda.state(current),
+        tasks.cleanup_depths.get(&current).copied(),
+        depth,
+    );
+    if !deferred {
+        retire_point(&mut tasks.cancel_points, current, depth);
         return Ok(Resumed::Continue);
     }
-    let point = tasks
-        .cancel_points
-        .get_mut(&current)
-        .and_then(|points| points.pop_last())
-        .map(|(_, point)| point);
-    match point {
+    match next_point(&mut tasks.cancel_points, current, depth) {
         Some(point) => {
             tasks.cleanup_depths.insert(current, point.depth);
             Ok(request_landing(entry, point))

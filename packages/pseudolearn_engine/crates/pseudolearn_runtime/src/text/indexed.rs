@@ -24,17 +24,28 @@ pub fn text_character(heap: &mut Heap, handle: Handle, position: i64) -> Result<
             .ok_or(MemoryError::Internal);
     }
     let block = position.checked_div(64).ok_or(MemoryError::Internal)?;
+    let byte = block_start(heap, handle, start, block)?;
+    text_content(heap, handle)?
+        .get(byte..)
+        .and_then(|text| text.chars().nth(position.checked_rem(64)?))
+        .ok_or(MemoryError::Internal)
+}
+
+fn block_start(
+    heap: &mut Heap,
+    handle: Handle,
+    start: usize,
+    block: usize,
+) -> Result<usize, MemoryError> {
+    if block == 0 {
+        return Ok(0);
+    }
     prepare(heap, handle, block)?;
-    let byte = heap
-        .arena
+    heap.arena
         .breadcrumbs
         .get(&start)
         .and_then(|crumbs| crumbs.positions.get(block))
         .copied()
-        .ok_or(MemoryError::Internal)?;
-    text_content(heap, handle)?
-        .get(byte..)
-        .and_then(|text| text.chars().nth(position.checked_rem(64)?))
         .ok_or(MemoryError::Internal)
 }
 

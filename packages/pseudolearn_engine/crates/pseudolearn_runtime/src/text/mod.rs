@@ -4,6 +4,8 @@ mod parts;
 
 #[cfg(test)]
 mod compact_tests;
+#[cfg(test)]
+mod indexed_tests;
 
 use crate::{Heap, MemoryError};
 use pseudolearn_abi::{

@@ -106,7 +106,7 @@ fn cursor_reused_with_another_task_is_rejected() -> Result<(), String> {
     let analysis = session
         .call(
             "create_analysis",
-            &json!({"program":"SubProceso Suspendible Work()\nEscribir 1;\nFinSubProceso\nAlgoritmo P\nDimension values[5] Como Entero;\nTareas\nLanzar Work();\nFinTareas\nFinAlgoritmo\n"}),
+            &json!({"program":"SubProceso Suspendible Work()\nDimension values[5] Como Entero;\nEscribir 1;\nFinSubProceso\nAlgoritmo P\nTareas\nLanzar Work();\nFinTareas\nFinAlgoritmo\n"}),
         )
         .pointer("/value/resource")
         .cloned()
@@ -134,11 +134,20 @@ fn cursor_reused_with_another_task_is_rejected() -> Result<(), String> {
         .position(|event| {
             event.get("class").and_then(Value::as_str) == Some("statement_entered")
                 && event.get("task_id").and_then(Value::as_u64) == Some(1)
+                && event.get("line").and_then(Value::as_u64) == Some(3)
         })
         .ok_or_else(|| format!("missing child statement: {advanced}"))?;
+    let variables = session.call(
+        "query_variables",
+        &json!({"resource":started,"event":event,"frame":1,"task_id":1}),
+    );
+    let target = variables
+        .pointer("/value/values/ref")
+        .cloned()
+        .ok_or_else(|| format!("missing child array: {variables}"))?;
     let first = session.call(
         "query_page",
-        &json!({"resource":started,"query":"array_cells","target":1,"event":event,
+        &json!({"resource":started,"query":"array_cells","target":target,"event":event,
             "page_size":1,"task_id":1}),
     );
     assert_eq!(
@@ -152,7 +161,7 @@ fn cursor_reused_with_another_task_is_rejected() -> Result<(), String> {
         .ok_or("cursor")?;
     let rejected = session.call(
         "query_page",
-        &json!({"resource":started,"query":"array_cells","target":1,"event":event,
+        &json!({"resource":started,"query":"array_cells","target":target,"event":event,
             "page_size":1,"task_id":0,"cursor":cursor}),
     );
     assert_eq!(rejected.pointer("/failure/family"), Some(&json!("usage")));
@@ -201,9 +210,9 @@ fn empty_array_has_no_cells() -> Result<(), String> {
     let mut session = ApiSession::default();
     let started = execution(
         &mut session,
-        "Algoritmo P\nDimension a[0] Como Entero;\nFinAlgoritmo\n",
+        "Algoritmo P\nDimension a[0] Como Entero;\nEscribir 1;\nFinAlgoritmo\n",
     )?;
-    let result = session.call("query_page", &page(&started, 1, 4, None));
+    let result = session.call("query_page", &page(&started, 2, 4, None));
     assert_eq!(result.pointer("/value/total"), Some(&json!(0)));
     assert_eq!(result.pointer("/value/truncated"), Some(&json!(false)));
     Ok(())
@@ -214,9 +223,9 @@ fn array_pages_report_dimensions_for_multidimensional_arrays() -> Result<(), Str
     let mut session = ApiSession::default();
     let started = execution(
         &mut session,
-        "Algoritmo P\nDimension m[2,3] Como Entero;\nFinAlgoritmo\n",
+        "Algoritmo P\nDimension m[2,3] Como Entero;\nEscribir 1;\nFinAlgoritmo\n",
     )?;
-    let result = session.call("query_page", &page(&started, 1, 4, None));
+    let result = session.call("query_page", &page(&started, 2, 4, None));
     assert_eq!(result.pointer("/value/dimensions"), Some(&json!([2, 3])));
     assert_eq!(result.pointer("/value/total"), Some(&json!(6)));
     assert_eq!(result.pointer("/value/truncated"), Some(&json!(true)));

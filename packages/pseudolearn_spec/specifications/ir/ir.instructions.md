@@ -5,10 +5,17 @@
   "titulo": "Catálogo de instrucciones",
   "dominio": "ri",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "duenos": [
     "responsable-motor"
   ],
+  "cambio": {
+    "clase": "ampliacion",
+    "impacto_usuarios": "Ninguno visible en programas que no agotan los recursos de la ejecución; los que los agotan terminan con executionResourcesExhausted en lugar de un fallo interno.",
+    "impacto_implementaciones": "Las instrucciones que asignan memoria, incluidos los índices auxiliares de una cadena, crean marcos, celdas, hilos o canales, ceden el turno a una tarea cuyo hilo puede no existir aún, o usan los flujos estándar y los efectos declaran además la trampa executionResourcesExhausted, y las funciones matemáticas trascendentes y la potencia real, que deciden el redondeo correcto con una precisión interna acotada, también la declaran; la instrucción task.cleanup_check desvía a la continuación de limpieza del marco la cancelación que se solicitó mientras la tarea ejecutaba un cuerpo de Diferir, y cubre LANG.TASK.SCOPE#R6 junto con task.cancel_point.",
+    "justificacion": "ENG.LIMITS#R15 define el agotamiento de recursos de la ejecución y R1 exige que cada instrucción declare sus trampas; LANG.TASK.SCOPE#R6 exige que la cancelación surta efecto al terminar el cuerpo de Diferir en curso, antes de otra sentencia fuera de Diferir.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "sujetos": [
     "engine",
     "aot"
@@ -542,7 +549,8 @@
   ],
   "semantica": "Potencia real; exponente cero da uno; un resultado no finito o indefinido atrapa.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -640,7 +648,8 @@
   ],
   "semantica": "Logaritmo natural; un argumento no positivo atrapa.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -657,7 +666,8 @@
   ],
   "semantica": "Exponencial de base e; el desbordamiento atrapa.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -674,7 +684,8 @@
   ],
   "semantica": "Seno en radianes.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -691,7 +702,8 @@
   ],
   "semantica": "Coseno en radianes.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -708,7 +720,8 @@
   ],
   "semantica": "Arcotangente en radianes.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -802,7 +815,8 @@
   ],
   "semantica": "Concatena los puntos de código de ambos operandos en una cadena nueva.",
   "trampas": [
-    "cellLimitExceeded"
+    "cellLimitExceeded",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "asigna"
@@ -836,7 +850,8 @@
   ],
   "semantica": "Devuelve el punto de código de la posición cero basada; fuera de rango atrapa.",
   "trampas": [
-    "stringPositionOutOfRange"
+    "stringPositionOutOfRange",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -868,7 +883,8 @@
   ],
   "semantica": "Crea la representación de un primitivo según LANG.IO.VALUE-FORMAT con el vocabulario de la fuente del sitio o, si esta no tiene perfil, el del módulo.",
   "trampas": [
-    "cellLimitExceeded"
+    "cellLimitExceeded",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "asigna"
@@ -922,7 +938,8 @@
   "semantica": "Crea un arreglo con las dimensiones dadas y todas sus celdas sin valor; un tamaño negativo o el límite de celdas atrapan.",
   "trampas": [
     "negativeArraySize",
-    "cellLimitExceeded"
+    "cellLimitExceeded",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "asigna"
@@ -982,7 +999,8 @@
   ],
   "semantica": "Crea un objeto de la clase con todos sus campos sin valor, sin ejecutar constructor.",
   "trampas": [
-    "cellLimitExceeded"
+    "cellLimitExceeded",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "asigna"
@@ -1039,7 +1057,8 @@
   ],
   "semantica": "Crea un objeto de la misma clase real con los mismos valores de campo, sin ejecutar constructor.",
   "trampas": [
-    "cellLimitExceeded"
+    "cellLimitExceeded",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "asigna",
@@ -1073,7 +1092,9 @@
     "referencia"
   ],
   "semantica": "Crea la celda de una variable local que se pasa por referencia; no ocupa celdas de memoria.",
-  "trampas": [],
+  "trampas": [
+    "executionResourcesExhausted"
+  ],
   "efectos": [],
   "observacion": []
 }
@@ -1089,7 +1110,8 @@
   ],
   "semantica": "Fija una vez la celda de un elemento; un índice fuera de rango atrapa.",
   "trampas": [
-    "arrayIndexOutOfRange"
+    "arrayIndexOutOfRange",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -1105,7 +1127,9 @@
     "referencia"
   ],
   "semantica": "Fija la celda de un campo.",
-  "trampas": [],
+  "trampas": [
+    "executionResourcesExhausted"
+  ],
   "efectos": [],
   "observacion": []
 }
@@ -1160,7 +1184,8 @@
   ],
   "semantica": "Crea el marco de la función y la ejecuta; superar la profundidad atrapa.",
   "trampas": [
-    "recursionDepthExceeded"
+    "recursionDepthExceeded",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "llamada"
@@ -1184,7 +1209,8 @@
   "semantica": "Selecciona la implementación por la clase real del receptor y la llama.",
   "trampas": [
     "recursionDepthExceeded",
-    "uninitializedVariableRead"
+    "uninitializedVariableRead",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "llamada"
@@ -1206,7 +1232,9 @@
     "referencia"
   ],
   "semantica": "Escribe la concatenación de las representaciones de los valores, con el vocabulario de la fuente del sitio como text.format, y, si se indica, un salto de línea, como un único efecto; no crea valores del programa.",
-  "trampas": [],
+  "trampas": [
+    "executionResourcesExhausted"
+  ],
   "efectos": [
     "salida"
   ],
@@ -1226,7 +1254,9 @@
     "referencia"
   ],
   "semantica": "Pide un valor; si no hay, suspende con awaiting_input; si el texto no se convierte, emite readValueTypeMismatch y vuelve a pedir.",
-  "trampas": [],
+  "trampas": [
+    "executionResourcesExhausted"
+  ],
   "efectos": [
     "entrada"
   ],
@@ -2801,7 +2831,8 @@
   "semantica": "Selecciona una función de la tabla de código por identidad u32 y llama con el entorno como primer argumento. La firma debe coincidir con la del prototipo; un destino ausente o incompatible es invalidFunctionReference. La identidad de código no es una dirección.",
   "trampas": [
     "recursionDepthExceeded",
-    "invalidFunctionReference"
+    "invalidFunctionReference",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "llamada"
@@ -2914,7 +2945,8 @@
   "semantica": "Crea una colección vacía con disposición declarada y cabecera estable.",
   "trampas": [
     "cellLimitExceeded",
-    "collectionLimitExceeded"
+    "collectionLimitExceeded",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "asigna",
@@ -3042,7 +3074,8 @@
     "arrayIndexOutOfRange",
     "cellLimitExceeded",
     "collectionLimitExceeded",
-    "collectionVersionExhausted"
+    "collectionVersionExhausted",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "lee_memoria",
@@ -3068,7 +3101,8 @@
     "arrayIndexOutOfRange",
     "cellLimitExceeded",
     "collectionLimitExceeded",
-    "collectionVersionExhausted"
+    "collectionVersionExhausted",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "lee_memoria",
@@ -3092,7 +3126,8 @@
   "trampas": [
     "uninitializedVariableRead",
     "arrayIndexOutOfRange",
-    "collectionVersionExhausted"
+    "collectionVersionExhausted",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "lee_memoria",
@@ -3413,7 +3448,8 @@
   "semantica": "Delimita un texto con comillas dobles y escapa comillas, barra inversa y caracteres de control sin normalizar Unicode.",
   "trampas": [
     "uninitializedVariableRead",
-    "cellLimitExceeded"
+    "cellLimitExceeded",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "asigna"
@@ -3465,7 +3501,8 @@
   ],
   "semantica": "Despacha una operación sobre una capacidad o sobre Bytes identificando la operación, el tipo de carga útil y el nodo fuente, escribe el resultado o la variante Resultado<T, ErrorES> en las celdas de salida (una celda tipada si es infalible o tres celdas canónicas i64, i64, str si es falible), registra el efecto en la cinta cuando corresponde y suspende en awaiting_effect si el anfitrión opera en modo desacoplado.",
   "trampas": [
-    "uninitializedVariableRead"
+    "uninitializedVariableRead",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "llamada"
@@ -3507,7 +3544,8 @@
   "semantica": "Evalúa antes sus argumentos en el padre, crea una hija lista en el ámbito indicado sin ceder la ejecución y devuelve el asa local de la tarea.",
   "trampas": [
     "taskLimitExceeded",
-    "uninitializedVariableRead"
+    "uninitializedVariableRead",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "tarea"
@@ -3528,7 +3566,8 @@
   "semantica": "Devuelve el resultado exitoso de la tarea indicada. Si aún no terminó, suspende solo a la tarea actual; una segunda espera devuelve el resultado ya conservado. El tipo unit selecciona el transporte de un resultado compuesto: devuelve un estado i64 y prepara sus hojas para task.value_load.",
   "trampas": [
     "uninitializedVariableRead",
-    "taskDeadlock"
+    "taskDeadlock",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "suspension"
@@ -3545,7 +3584,8 @@
   "clases_de_valor": [],
   "semantica": "Une todas las hijas del ámbito. Si quedan hijas vivas, suspende solo a la tarea actual hasta que terminen o el primer fallo solicite cancelación.",
   "trampas": [
-    "taskDeadlock"
+    "taskDeadlock",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "suspension"
@@ -3566,7 +3606,8 @@
   "semantica": "Invoca una unidad suspendible dentro de la misma tarea y conserva su continuación si la unidad suspende.",
   "trampas": [
     "recursionDepthExceeded",
-    "uninitializedVariableRead"
+    "uninitializedVariableRead",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "llamada",
@@ -3590,7 +3631,8 @@
   ],
   "semantica": "Solicita un efecto concurrente para la tarea actual. La tarea queda suspendida mientras las demás tareas listas continúan; la máquina solo sale hacia el anfitrión cuando la agenda está ociosa.",
   "trampas": [
-    "uninitializedVariableRead"
+    "uninitializedVariableRead",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "suspension",
@@ -3609,7 +3651,9 @@
   "firma": "task.yield_check",
   "clases_de_valor": [],
   "semantica": "En una arista de retorno de bucle de una unidad suspendible, cede si la masa acumulada alcanzó el cuanto y hay otra tarea lista; de lo contrario continúa sin cambio de estado.",
-  "trampas": [],
+  "trampas": [
+    "executionResourcesExhausted"
+  ],
   "efectos": [
     "suspension"
   ],
@@ -3841,7 +3885,9 @@
   "instrucciones": [
     "task.scope_join",
     "effect.await",
-    "task.yield_check"
+    "task.yield_check",
+    "task.cancel_point",
+    "task.cleanup_check"
   ]
 }
 ```
@@ -4036,7 +4082,8 @@
     "channelCapacityInvalid",
     "channelCapacityExceeded",
     "taskDeadlock",
-    "cellLimitExceeded"
+    "cellLimitExceeded",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "tarea"
@@ -4092,7 +4139,8 @@
   ],
   "semantica": "Después de la unión, prepara el agregado de fallos del ámbito y devuelve presencia.",
   "trampas": [
-    "cellLimitExceeded"
+    "cellLimitExceeded",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "tarea"
@@ -4147,7 +4195,8 @@
   ],
   "semantica": "Copia el grafo conjunto de las fuentes referenciales preservando alias y ciclos. Guarda cada resultado en una celda del mismo tipo. La cantidad es positiva y el número de fuentes coincide con el de celdas. Comparte cadenas, canales y capacidades.",
   "trampas": [
-    "cellLimitExceeded"
+    "cellLimitExceeded",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "asigna", "lee_memoria", "escribe_memoria"
@@ -4546,7 +4595,8 @@
   ],
   "semantica": "Aplica la función numérica con dominio y redondeo normativos.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -4563,7 +4613,8 @@
   ],
   "semantica": "Aplica la función numérica con dominio y redondeo normativos.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -4580,7 +4631,8 @@
   ],
   "semantica": "Aplica la función numérica con dominio y redondeo normativos.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -4597,7 +4649,8 @@
   ],
   "semantica": "Aplica la función numérica con dominio y redondeo normativos.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -4614,7 +4667,8 @@
   ],
   "semantica": "Aplica la función numérica con dominio y redondeo normativos.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -4631,7 +4685,8 @@
   ],
   "semantica": "Aplica la función numérica con dominio y redondeo normativos.",
   "trampas": [
-    "nonFiniteRealResult"
+    "nonFiniteRealResult",
+    "executionResourcesExhausted"
   ],
   "efectos": [],
   "observacion": []
@@ -4745,7 +4800,8 @@
   "trampas": [
     "cellLimitExceeded",
     "collectionVersionExhausted",
-    "uninitializedVariableRead"
+    "uninitializedVariableRead",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "lee_memoria",
@@ -4769,7 +4825,8 @@
   "trampas": [
     "cellLimitExceeded",
     "collectionVersionExhausted",
-    "uninitializedVariableRead"
+    "uninitializedVariableRead",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "lee_memoria",
@@ -4792,7 +4849,8 @@
   "trampas": [
     "cellLimitExceeded",
     "collectionVersionExhausted",
-    "uninitializedVariableRead"
+    "uninitializedVariableRead",
+    "executionResourcesExhausted"
   ],
   "efectos": [
     "lee_memoria",
@@ -5020,6 +5078,24 @@
   "efectos": [
     "lee_memoria",
     "escribe_memoria"
+  ],
+  "observacion": []
+}
+```
+
+```instruccion
+{
+  "id": "O126",
+  "nombre": "task.cleanup_check",
+  "firma": "task.cleanup_check ^limpieza -> unit",
+  "clases_de_valor": [
+    "escalar",
+    "referencia"
+  ],
+  "semantica": "Si la cancelación cooperativa de la tarea actual quedó diferida en este marco por reanudarse dentro de un cuerpo de Diferir, retira la continuación de limpieza registrada del marco y continúa por ^limpieza; si no, continúa con la instrucción siguiente.",
+  "trampas": [],
+  "efectos": [
+    "tarea"
   ],
   "observacion": []
 }

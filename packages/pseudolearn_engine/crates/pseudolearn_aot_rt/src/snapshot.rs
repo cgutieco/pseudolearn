@@ -19,9 +19,10 @@ pub extern "C" fn rt_aot_snapshot_copy(
             .iter()
             .map(|word| u32::try_from(*word).map(Handle).map_err(|_| internal()))
             .collect::<Result<Vec<_>, _>>()?;
-        let roots = entry.roots()?;
+        let plan = pseudolearn_runtime::plan_snapshot(&entry.engine.heap, &handles)?;
+        let roots = entry.allocation_roots(plan.cells())?;
         let copied =
-            pseudolearn_runtime::snapshot_copy_many(&mut entry.engine.heap, &handles, &roots)?;
+            pseudolearn_runtime::snapshot_copy_planned(&mut entry.engine.heap, plan, &roots)?;
         for (cell, handle) in cells.iter().zip(copied) {
             let cell = u32::try_from(*cell).map_err(|_| internal())?;
             store_word(entry, cell, u64::from(handle.0))?;

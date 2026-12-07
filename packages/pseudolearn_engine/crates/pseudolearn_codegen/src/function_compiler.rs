@@ -183,6 +183,7 @@ fn initial_state<'func, 'program>(
         flag_variables: HashMap::new(),
         cell_frame_variable: None,
         transport_cells: HashMap::new(),
+        snapshot_cells: crate::snapshot_cells::release_points(function),
         unwinding: None,
     }
 }

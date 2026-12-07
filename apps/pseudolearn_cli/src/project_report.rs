@@ -1,3 +1,4 @@
+use crate::error::CliError;
 use crate::messages;
 use crate::options::CliOptions;
 use crate::project_files::{MANIFEST_NAME, ProjectSnapshot};
@@ -11,10 +12,13 @@ pub(crate) enum Stream {
     Error,
 }
 
-pub(crate) fn emit(stream: Stream, text: &str) {
+pub(crate) fn emit(locale: &str, stream: Stream, text: &str) -> Result<(), CliError> {
     match stream {
-        Stream::Standard => print!("{text}"),
-        Stream::Error => eprint!("{text}"),
+        Stream::Standard => crate::standard_streams::write_report(locale, text),
+        Stream::Error => {
+            crate::standard_streams::write_error(text);
+            Ok(())
+        }
     }
 }
 
@@ -43,13 +47,13 @@ pub(crate) fn render(
     options: &CliOptions,
     snapshot: &ProjectSnapshot,
     (value, stream): (&Value, Stream),
-) {
+) -> Result<(), CliError> {
     let locale = &options.interface_language;
     for failure in list(value, "manifest_errors") {
-        emit(stream, &manifest_line(locale, snapshot, failure));
+        emit(locale, stream, &manifest_line(locale, snapshot, failure))?;
     }
     for failure in list(value, "project_errors") {
-        emit(stream, &project_line(locale, snapshot, failure));
+        emit(locale, stream, &project_line(locale, snapshot, failure))?;
     }
     let names = names(snapshot);
     let texts = texts(snapshot);
@@ -65,10 +69,12 @@ pub(crate) fn render(
             .and_then(|source| texts.get(&source.source_id))
             .map(String::as_str);
         emit(
+            locale,
             stream,
             &messages::format_diagnostic_report(locale, path, text, &diagnostic),
-        );
+        )?;
     }
+    Ok(())
 }
 
 fn list<'value>(value: &'value Value, name: &str) -> &'value [Value] {

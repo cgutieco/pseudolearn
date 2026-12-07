@@ -11,12 +11,19 @@ impl Heap {
         request: AllocationRequest,
         roots: &[Handle],
     ) -> Result<Handle, MemoryError> {
-        #[cfg(feature = "telemetry")]
-        self.record(|statistics| statistics.allocations = statistics.allocations.saturating_add(1));
-        let (shape_tag, status_flags) = header_shape(&request)?;
         if !matches!(request.shape, Shape::Auxiliary) {
             self.prepare(request.cells, roots)?;
         }
+        self.allocate_admitted(request)
+    }
+
+    pub(crate) fn allocate_admitted(
+        &mut self,
+        request: AllocationRequest,
+    ) -> Result<Handle, MemoryError> {
+        #[cfg(feature = "telemetry")]
+        self.record(|statistics| statistics.allocations = statistics.allocations.saturating_add(1));
+        let (shape_tag, status_flags) = header_shape(&request)?;
         self.prepare_metadata(&request.shape)?;
         let physical = allocation_size(&request)?;
         self.blocks
@@ -112,30 +119,30 @@ impl Heap {
             physical: u32::try_from(physical).map_err(|_| MemoryError::Resource)?,
             cells,
         })?;
-        self.allocated_cells = self
-            .allocated_cells
-            .checked_add(cells)
-            .ok_or(MemoryError::Resource)?;
+        self.allocated_cells = self.allocated_cells.saturating_add(cells);
         Ok(())
     }
 
     pub(crate) fn prepare(&mut self, cells: u64, roots: &[Handle]) -> Result<(), MemoryError> {
-        let bound = self
+        let over_budget = self
             .live_cells
             .checked_add(self.allocated_cells)
             .and_then(|count| count.checked_add(cells))
-            .ok_or(MemoryError::Resource)?;
+            .is_none_or(|bound| bound > self.options.cells);
         let threshold = self.collection_threshold();
         let disabled_within_budget =
-            self.options.collection == CollectionPolicy::Disabled && bound <= self.options.cells;
+            self.options.collection == CollectionPolicy::Disabled && !over_budget;
         if !disabled_within_budget
             && (self.options.collection == CollectionPolicy::Forced
-                || bound > self.options.cells
+                || over_budget
                 || self.allocated_cells >= threshold)
         {
             let reachable = self.reachable(roots)?;
             let live = self.marked_cells(&reachable)?;
-            if live.checked_add(cells).ok_or(MemoryError::Resource)? > self.options.cells {
+            if live
+                .checked_add(cells)
+                .is_none_or(|needed| needed > self.options.cells)
+            {
                 return Err(MemoryError::CellLimit);
             }
             if self.options.collection != CollectionPolicy::Disabled {
@@ -246,10 +253,11 @@ fn array_header(
     dimensions: &[u64],
     literal: u32,
 ) -> Result<(u32, u32), MemoryError> {
-    let rank = u32::try_from(dimensions.len()).map_err(|_| MemoryError::Resource)?;
-    if rank == 0 || rank > u32::from(u8::MAX) {
-        return Err(MemoryError::Resource);
+    let rank = u8::try_from(dimensions.len()).map_err(|_| MemoryError::Internal)?;
+    if rank == 0 {
+        return Err(MemoryError::Internal);
     }
+    let rank = u32::from(rank);
     Ok((
         1,
         encode_value_kind(element)? | rank.wrapping_shl(ARRAY_RANK_STATUS_SHIFT) | literal,

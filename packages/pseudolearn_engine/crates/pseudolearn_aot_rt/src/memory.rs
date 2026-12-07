@@ -41,13 +41,10 @@ fn array_new(entry: &mut Entry<'_>, descriptor: u32, extents: Option<&[i64]>) ->
     }
     let cells = extents
         .iter()
-        .try_fold(1_u64, |total, extent| {
-            u64::try_from(*extent)
-                .ok()
-                .and_then(|extent| total.checked_mul(extent))
+        .fold(1_u64, |total, extent| {
+            total.saturating_mul(u64::try_from(*extent).unwrap_or(u64::MAX))
         })
-        .and_then(|total| total.checked_add(1))
-        .ok_or_else(|| Trap::named("resourceLimit"))?;
+        .saturating_add(1);
     let roots = entry.allocation_roots(cells)?;
     let handle = new_array(&mut entry.engine.heap, kind, extents, &roots)?;
     Ok(u64::from(handle.0))
@@ -59,7 +56,7 @@ fn object_new(entry: &mut Entry<'_>, class: u32) -> Result<u64, Trap> {
         .and_then(|index| entry.engine.layouts.get(index))
         .and_then(Option::clone)
         .ok_or_else(|| Trap::named("internalFault"))?;
-    let roots = entry.allocation_roots(object_layout_cells(&layout)?)?;
+    let roots = entry.allocation_roots(object_layout_cells(&layout))?;
     let handle = new_object_shared(&mut entry.engine.heap, layout, &roots)?;
     Ok(u64::from(handle.0))
 }

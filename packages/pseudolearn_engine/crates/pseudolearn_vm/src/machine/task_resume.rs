@@ -70,6 +70,33 @@ impl Machine<'_> {
         Ok(Flow::Continue)
     }
 
+    pub(crate) fn guarded_cancel_point(&mut self, site: u32) -> Result<Flow, Fault> {
+        let current = self.tasks.current;
+        let may_yield = self.tasks.agenda.may_yield(current);
+        if self.tasks.quantum.would_yield(current, may_yield) {
+            return self.task_cancel_point(site);
+        }
+        Ok(Flow::Continue)
+    }
+
+    pub(crate) fn task_cleanup_check(&mut self, site: u32) -> Result<Flow, Fault> {
+        let TaskSite::CleanupCheck { edge } = self.task_site(site)? else {
+            return Err(INVALID_BYTECODE);
+        };
+        let current = self.tasks.current;
+        let cleaning =
+            self.tasks.agenda.state(current) == Some(pseudolearn_runtime::TaskState::Cleaning);
+        let depth = self.frames.len();
+        if !cleaning || self.tasks.cleanup_depths.get(&current).copied() != Some(depth) {
+            return Ok(Flow::Continue);
+        }
+        if let Some(points) = self.tasks.cancel_points.get_mut(&current) {
+            points.remove(&depth);
+        }
+        TaskResume::capture(self, edge)?.apply(self);
+        Ok(Flow::Continue)
+    }
+
     pub(crate) fn task_scope_boundary(&mut self, site: u32) -> Result<Flow, Fault> {
         let TaskSite::ScopeBoundary { scope, edge } = self.task_site(site)? else {
             return Err(INVALID_BYTECODE);

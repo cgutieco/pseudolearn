@@ -1,3 +1,5 @@
+#![cfg(feature = "native")]
+
 use pseudolearn_api::{ExecuteRequest, native_effect_input};
 
 fn request() -> ExecuteRequest {

@@ -188,6 +188,33 @@ fn a_limit_fault_reports_its_numeric_limit_and_end_position() -> Result<(), Stri
 }
 
 #[test]
+fn a_cell_limit_fault_renders_its_configured_limit_once() -> Result<(), String> {
+    let mut custom = metadata(named("cellLimitExceeded")?);
+    custom.settings.limits.cells = 9;
+    custom.settings.error_template = "{message}|{arguments}\n".to_owned();
+    let outcome = run(custom, write_then_fault, "");
+    assert_eq!(outcome.code, EXIT_FAILED);
+    assert_eq!(
+        outcome.errors,
+        "Memory limit reached: 9 cells|{\"limit\":9}\n"
+    );
+    Ok(())
+}
+
+#[test]
+fn exhausted_execution_resources_are_a_program_failure() -> Result<(), String> {
+    let outcome = run(
+        metadata(named("executionResourcesExhausted")?),
+        write_then_fault,
+        "",
+    );
+    assert_eq!(outcome.code, EXIT_FAILED);
+    assert_eq!(outcome.output, "1\n");
+    assert!(outcome.errors.ends_with(" [executionResourcesExhausted]\n"));
+    Ok(())
+}
+
+#[test]
 fn argument_values_are_escaped_as_json_text() -> Result<(), String> {
     let mut custom = metadata(DiagnosticCode::InternalFault);
     custom.settings.warning_template = "{arguments}\n".to_owned();

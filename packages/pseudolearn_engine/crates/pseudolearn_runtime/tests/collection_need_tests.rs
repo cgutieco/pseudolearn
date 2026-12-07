@@ -37,7 +37,7 @@ fn allocation_cells(allocation: Allocation) -> Result<u64, MemoryError> {
         Allocation::Text(text) => {
             text_cells(u64::try_from(text.chars().count()).map_err(|_| MemoryError::Internal)?)
         }
-        Allocation::Object => object_layout_cells(&object_layout()),
+        Allocation::Object => Ok(object_layout_cells(&object_layout())),
     }
 }
 

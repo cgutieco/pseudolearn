@@ -1,4 +1,5 @@
 use crate::heap::{AllocationRequest, Shape};
+use crate::snapshot_graph::Graph;
 use crate::{Handle, Heap, MemoryError};
 use std::collections::{BTreeMap, VecDeque};
 
@@ -11,14 +12,48 @@ pub fn snapshot_copy(
     copied.first().copied().ok_or(MemoryError::Internal)
 }
 
+pub struct SnapshotPlan {
+    sources: Vec<Handle>,
+    graph: Graph,
+    cells: u64,
+}
+
+impl SnapshotPlan {
+    pub fn cells(&self) -> u64 {
+        self.cells
+    }
+}
+
+pub fn plan_snapshot(heap: &Heap, sources: &[Handle]) -> Result<SnapshotPlan, MemoryError> {
+    let graph = crate::snapshot_graph::discover(heap, sources)?;
+    let mut cells = 0_u64;
+    for source in graph.keys() {
+        cells = cells.saturating_add(heap.block(*source)?.cells);
+    }
+    Ok(SnapshotPlan {
+        sources: sources.to_vec(),
+        graph,
+        cells,
+    })
+}
+
 pub fn snapshot_copy_many(
     heap: &mut Heap,
     sources: &[Handle],
     roots: &[Handle],
 ) -> Result<Vec<Handle>, MemoryError> {
-    let graph = crate::snapshot_graph::discover(heap, sources)?;
+    let plan = plan_snapshot(heap, sources)?;
+    snapshot_copy_planned(heap, plan, roots)
+}
+
+pub fn snapshot_copy_planned(
+    heap: &mut Heap,
+    plan: SnapshotPlan,
+    roots: &[Handle],
+) -> Result<Vec<Handle>, MemoryError> {
+    let SnapshotPlan { sources, graph, .. } = plan;
     let mut retained = roots.to_vec();
-    retained.extend_from_slice(sources);
+    retained.extend_from_slice(&sources);
     let mut copies = BTreeMap::new();
     for source in graph.keys() {
         let copied = copy_block(heap, *source, &retained)?;

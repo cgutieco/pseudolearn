@@ -56,6 +56,7 @@ fn commands() -> Vec<Vec<&'static str>> {
             "warnings",
         ],
         vec!["test", "--workspace"],
+        vec!["test", "-p", "pseudolearn_aot_rt"],
         vec![
             "run",
             "--manifest-path",

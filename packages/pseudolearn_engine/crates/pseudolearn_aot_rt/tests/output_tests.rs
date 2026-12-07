@@ -112,14 +112,14 @@ fn an_unknown_kind_is_an_internal_fault() {
 }
 
 #[test]
-fn a_closed_output_stream_is_reported_as_an_internal_fault() {
+fn a_closed_output_stream_exhausts_the_execution_resources() {
     let mut session = session_writing_to(Box::new(BrokenSink));
     assert_eq!(
         rt_aot_write(session.context_pointer(), 0, 1, KIND_INTEGER),
         STATUS_FAILED
     );
     let code = session.engine().fault().and_then(|record| record.code);
-    assert_eq!(code, Some(DiagnosticCode::InternalFault));
+    assert_eq!(code, Some(DiagnosticCode::ExecutionResourcesExhausted));
 }
 
 #[test]

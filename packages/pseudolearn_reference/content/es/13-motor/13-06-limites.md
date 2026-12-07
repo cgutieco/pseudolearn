@@ -3,8 +3,8 @@ id: motor.limites
 numero: "13.6"
 tipo: motor
 titulo: Límites del motor
-anclas: [ENG.LIMITS#R1, ENG.LIMITS#R2, ENG.LIMITS#R3, ENG.LIMITS#R4, ENG.LIMITS#R5, ENG.LIMITS#R6, ENG.LIMITS#R7, ENG.LIMITS#R8, ENG.LIMITS#R9, ENG.LIMITS#R10, ENG.LIMITS#R11, ENG.LIMITS#R12, ENG.LIMITS#R13]
-diagnosticos: [recursionDepthExceeded, cellLimitExceeded, statementBudgetExhausted, taskLimitExceeded, channelCapacityExceeded]
+anclas: [ENG.LIMITS#R1, ENG.LIMITS#R2, ENG.LIMITS#R3, ENG.LIMITS#R4, ENG.LIMITS#R5, ENG.LIMITS#R6, ENG.LIMITS#R7, ENG.LIMITS#R8, ENG.LIMITS#R9, ENG.LIMITS#R10, ENG.LIMITS#R11, ENG.LIMITS#R12, ENG.LIMITS#R13, ENG.LIMITS#R15]
+diagnosticos: [recursionDepthExceeded, cellLimitExceeded, statementBudgetExhausted, taskLimitExceeded, channelCapacityExceeded, executionResourcesExhausted]
 terminos: [límite, presupuesto, celda]
 ---
 
@@ -46,6 +46,7 @@ recursionDepthExceeded
 - Todo anfitrión admite al menos 1000 marcos y 4194304 celdas.
 - La app usa 1000 marcos; la terminal, 100000 y sin presupuesto de sentencias.
 - Ningún límite agota la pila del anfitrión ni produce un fallo interno.
+- Si la máquina se queda sin memoria u otro recurso que la ejecución necesita antes de alcanzar ningún límite, el programa falla con `executionResourcesExhausted`; solo este fallo y el límite de tiempo pueden depender de la máquina.
 - Los límites de red y de JSON no terminan el programa: llegan como valores de error.
 :::
 

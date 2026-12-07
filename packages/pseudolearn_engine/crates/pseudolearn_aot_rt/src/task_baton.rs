@@ -34,6 +34,10 @@ impl Baton {
         self.signal.notify_all();
     }
 
+    pub(crate) fn holds(&self, task: u64) -> bool {
+        self.state.lock().is_ok_and(|state| state.holder == task)
+    }
+
     pub(crate) fn wait_for(&self, task: u64) -> Turn {
         let Ok(mut state) = self.state.lock() else {
             return Turn::Exit;
@@ -52,3 +56,7 @@ impl Baton {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "task_baton_tests.rs"]
+mod task_baton_tests;

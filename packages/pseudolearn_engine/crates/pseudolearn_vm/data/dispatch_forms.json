@@ -88,6 +88,7 @@
         "task.outcome",
         "task.scope_result",
         "task.cancel_point",
+        "task.cleanup_check",
         "task.scope_boundary",
         "task.channel",
         "task.value_load",
@@ -772,6 +773,26 @@
         }
       ],
       "handler": "task_cancel_point"
+    },
+    {
+      "form": "TaskGuardedCancelPoint",
+      "fields": [
+        {
+          "name": "site",
+          "type": "u32"
+        }
+      ],
+      "handler": "guarded_cancel_point"
+    },
+    {
+      "form": "TaskCleanupCheck",
+      "fields": [
+        {
+          "name": "site",
+          "type": "u32"
+        }
+      ],
+      "handler": "task_cleanup_check"
     },
     {
       "form": "TaskScopeBoundary",

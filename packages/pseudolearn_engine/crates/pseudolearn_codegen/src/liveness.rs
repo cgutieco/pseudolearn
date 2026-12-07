@@ -16,6 +16,7 @@ pub(crate) const SAFE_POINTS: &[Operation] = &[
     Operation::ArrayNew,
     Operation::ObjectNew,
     Operation::ObjectCopy,
+    Operation::SnapshotCopy,
     Operation::TextConcat,
     Operation::TextFormat,
     Operation::TextQuote,

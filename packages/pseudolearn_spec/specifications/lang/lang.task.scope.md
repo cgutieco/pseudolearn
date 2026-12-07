@@ -5,10 +5,17 @@
   "titulo": "Ámbitos obligatorios de tareas",
   "dominio": "lenguaje",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "duenos": [
     "responsable-lenguaje"
   ],
+  "cambio": {
+    "clase": "verificacion_anadida",
+    "impacto_usuarios": "Ninguno; precisa que una tarea suspendida por el cuanto en un bucle y cancelada por el fallo de una hermana ejecuta sus limpiezas pendientes y no altera la ejecución de las demás tareas.",
+    "impacto_implementaciones": "Un sujeto que, al cancelar una tarea suspendida en una arista de retorno de bucle, omita sus limpiezas falla C37; uno cuya tarea cancelada siga actuando sobre el estado compartido mientras otra ejecuta falla C36; uno que, tras volver de una unidad que cedió por el cuanto, siga usando la continuación de limpieza de esa unidad falla C38; uno que reutilice la continuación de limpieza de un ámbito ya cerrado falla C39, C40 y C43; uno que abandone o repita un cuerpo de Diferir en curso al cancelar falla C41 y C42; uno en el que una tarea en limpieza intente ceder el turno a otra lista falla C44; uno que, al cancelar una tarea que cedió mientras daba formato a una colección, omita o repita limpiezas falla C45 y C46.",
+    "justificacion": "Los casos previos de R6 solo suspendían la tarea cancelada en un Aguardar; ninguno cubría la cancelación de una tarea cedida por el cuanto de ENG.TASK.AGENDA, ni con limpiezas pendientes, ni dentro de una unidad aguardada, ni con trabajo del padre posterior al ámbito; ningún caso cubría la cancelación tras cerrar un ámbito con limpiezas ni la cancelación dentro de un cuerpo de Diferir, con o sin otra tarea lista, ni la cancelación de una tarea cedida mientras escribe una colección.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "revisado_por": [
     "César Antonio Gutiérrez Contreras"
   ],
@@ -156,7 +163,18 @@
   "verificacion": [
     "C15",
     "C16",
-    "C33"
+    "C33",
+    "C36",
+    "C37",
+    "C38",
+    "C39",
+    "C40",
+    "C41",
+    "C42",
+    "C43",
+    "C44",
+    "C45",
+    "C46"
   ]
 }
 ```
@@ -1141,6 +1159,237 @@
   "espera": {
     "salida": "",
     "terminacion": "failed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C36",
+  "regla": "R6",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "programas": {
+    "es": "SubProceso Suspendible Spin() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 5000 Hacer\ntotal <- total + 1;\nFinPara\nRetornar Exito(total);\nFinSubProceso\nSubProceso Suspendible Fail() Como Resultado<Entero, Cadena>\nRetornar Error(\"failed\");\nFinSubProceso\nAlgoritmo P\nTareas failureReport\nLanzar Spin();\nLanzar Fail();\nFinTareas\nDefinir buffer Como Cadena <- \"\";\nPara k <- 1 Hasta 20000 Hacer\nbuffer <- buffer + \"a\";\nFinPara\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas, \" \", Longitud(buffer);\nFinSegun\nFinAlgoritmo\n",
+    "en": "subroutine suspendable Spin() as result<integer, string>\ndefine total as integer <- 0;\nfor i <- 1 to 5000 do\ntotal <- total + 1;\nendFor\nreturn success(total);\nendSubroutine\nsubroutine suspendable Fail() as result<integer, string>\nreturn failure(\"failed\");\nendSubroutine\nalgorithm P\ntasks failureReport\nspawn Spin();\nspawn Fail();\nendTasks\ndefine buffer as string <- \"\";\nfor k <- 1 to 20000 do\nbuffer <- buffer + \"a\";\nendFor\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled, \" \", length(buffer);\nendSwitch\nendAlgorithm\n"
+  },
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "failed1 20000\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C37",
+  "regla": "R6",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "programas": {
+    "es": "SubProceso Suspendible Spin() Como Entero\nDiferir\nEscribir \"cleanup\";\nFinDiferir\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 5000 Hacer\ntotal <- total + 1;\nFinPara\nRetornar total;\nFinSubProceso\nSubProceso Suspendible Fail() Como Resultado<Entero, Cadena>\nRetornar Error(\"failed\");\nFinSubProceso\nAlgoritmo P\nTareas failureReport\nLanzar Spin();\nLanzar Fail();\nFinTareas\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas;\nFinSegun\nFinAlgoritmo\n",
+    "en": "subroutine suspendable Spin() as integer\ndefer\nwrite \"cleanup\";\nendDefer\ndefine total as integer <- 0;\nfor i <- 1 to 5000 do\ntotal <- total + 1;\nendFor\nreturn total;\nendSubroutine\nsubroutine suspendable Fail() as result<integer, string>\nreturn failure(\"failed\");\nendSubroutine\nalgorithm P\ntasks failureReport\nspawn Spin();\nspawn Fail();\nendTasks\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled;\nendSwitch\nendAlgorithm\n"
+  },
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "cleanup\nfailed1\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C38",
+  "regla": "R6",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "programas": {
+    "es": "SubProceso Suspendible Inner() Como Entero\nDiferir\nEscribir \"inner\";\nFinDiferir\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nRetornar total;\nFinSubProceso\nSubProceso Suspendible Outer() Como Resultado<Entero, Cadena>\nDiferir\nEscribir \"outer\";\nFinDiferir\nDefinir value Como Entero <- Aguardar Inner();\nPara k <- 1 Hasta 5000 Hacer\nvalue <- value + 1;\nFinPara\nRetornar Exito(value);\nFinSubProceso\nSubProceso Suspendible Slow() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nRetornar Error(\"failed\");\nFinSubProceso\nAlgoritmo P\nTareas failureReport\nLanzar Outer();\nLanzar Slow();\nFinTareas\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas;\nFinSegun\nFinAlgoritmo\n",
+    "en": "subroutine suspendable Inner() as integer\ndefer\nwrite \"inner\";\nendDefer\ndefine total as integer <- 0;\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nreturn total;\nendSubroutine\nsubroutine suspendable Outer() as result<integer, string>\ndefer\nwrite \"outer\";\nendDefer\ndefine value as integer <- await Inner();\nfor k <- 1 to 5000 do\nvalue <- value + 1;\nendFor\nreturn success(value);\nendSubroutine\nsubroutine suspendable Slow() as result<integer, string>\ndefine total as integer <- 0;\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nreturn failure(\"failed\");\nendSubroutine\nalgorithm P\ntasks failureReport\nspawn Outer();\nspawn Slow();\nendTasks\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled;\nendSwitch\nendAlgorithm\n"
+  },
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "inner\nouter\nfailed1\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C39",
+  "regla": "R6",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "programas": {
+    "es": "SubProceso Suspendible Spin() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nSi total = 0 Entonces\nDiferir\nEscribir \"cleanup\";\nFinDiferir\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nFinSi\nPara k <- 1 Hasta 5000 Hacer\ntotal <- total + 1;\nFinPara\nRetornar Exito(total);\nFinSubProceso\nSubProceso Suspendible Slow() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nRetornar Error(\"failed\");\nFinSubProceso\nAlgoritmo P\nTareas failureReport\nLanzar Spin();\nLanzar Slow();\nFinTareas\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas;\nFinSegun\nFinAlgoritmo\n",
+    "en": "subroutine suspendable Spin() as result<integer, string>\ndefine total as integer <- 0;\nif total = 0 then\ndefer\nwrite \"cleanup\";\nendDefer\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nendIf\nfor k <- 1 to 5000 do\ntotal <- total + 1;\nendFor\nreturn success(total);\nendSubroutine\nsubroutine suspendable Slow() as result<integer, string>\ndefine total as integer <- 0;\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nreturn failure(\"failed\");\nendSubroutine\nalgorithm P\ntasks failureReport\nspawn Spin();\nspawn Slow();\nendTasks\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled;\nendSwitch\nendAlgorithm\n"
+  },
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "cleanup\nfailed1\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C40",
+  "regla": "R6",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "programas": {
+    "es": "SubProceso Suspendible Inner() Como Entero\nRetornar 1;\nFinSubProceso\nSubProceso Suspendible Spin() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nSi total = 0 Entonces\nDiferir\nEscribir \"cleanup\";\nFinDiferir\ntotal <- Aguardar Inner();\nFinSi\nPara k <- 1 Hasta 5000 Hacer\ntotal <- total + 1;\nFinPara\nRetornar Exito(total);\nFinSubProceso\nSubProceso Suspendible Slow() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nRetornar Error(\"failed\");\nFinSubProceso\nAlgoritmo P\nTareas failureReport\nLanzar Spin();\nLanzar Slow();\nFinTareas\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas;\nFinSegun\nFinAlgoritmo\n",
+    "en": "subroutine suspendable Inner() as integer\nreturn 1;\nendSubroutine\nsubroutine suspendable Spin() as result<integer, string>\ndefine total as integer <- 0;\nif total = 0 then\ndefer\nwrite \"cleanup\";\nendDefer\ntotal <- await Inner();\nendIf\nfor k <- 1 to 5000 do\ntotal <- total + 1;\nendFor\nreturn success(total);\nendSubroutine\nsubroutine suspendable Slow() as result<integer, string>\ndefine total as integer <- 0;\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nreturn failure(\"failed\");\nendSubroutine\nalgorithm P\ntasks failureReport\nspawn Spin();\nspawn Slow();\nendTasks\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled;\nendSwitch\nendAlgorithm\n"
+  },
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "cleanup\nfailed1\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C41",
+  "regla": "R6",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "programas": {
+    "es": "SubProceso Suspendible Spin() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nSi total = 0 Entonces\nDiferir\nEscribir \"first\";\nFinDiferir\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nFinSi\nDiferir\nEscribir \"second-start\";\nDefinir spin Como Entero <- 0;\nPara j <- 1 Hasta 5000 Hacer\nspin <- spin + 1;\nFinPara\nEscribir \"second-end\";\nFinDiferir\nRetornar Exito(total);\nFinSubProceso\nSubProceso Suspendible Slow() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nRetornar Error(\"failed\");\nFinSubProceso\nAlgoritmo P\nTareas failureReport\nLanzar Spin();\nLanzar Slow();\nFinTareas\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas;\nFinSegun\nFinAlgoritmo\n",
+    "en": "subroutine suspendable Spin() as result<integer, string>\ndefine total as integer <- 0;\nif total = 0 then\ndefer\nwrite \"first\";\nendDefer\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nendIf\ndefer\nwrite \"second-start\";\ndefine spin as integer <- 0;\nfor j <- 1 to 5000 do\nspin <- spin + 1;\nendFor\nwrite \"second-end\";\nendDefer\nreturn success(total);\nendSubroutine\nsubroutine suspendable Slow() as result<integer, string>\ndefine total as integer <- 0;\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nreturn failure(\"failed\");\nendSubroutine\nalgorithm P\ntasks failureReport\nspawn Spin();\nspawn Slow();\nendTasks\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled;\nendSwitch\nendAlgorithm\n"
+  },
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "first\nsecond-start\nsecond-end\nfailed1\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C42",
+  "regla": "R6",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "programas": {
+    "es": "SubProceso Suspendible Spin() Como Resultado<Entero, Cadena>\nDiferir\nEscribir \"outer\";\nFinDiferir\nDefinir total Como Entero <- 0;\nSi total = 0 Entonces\nDiferir\nEscribir \"inner-start\";\nDefinir spin Como Entero <- 0;\nPara j <- 1 Hasta 5000 Hacer\nspin <- spin + 1;\nFinPara\nEscribir \"inner-end\";\nFinDiferir\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nFinSi\nEscribir \"after\";\nRetornar Exito(total);\nFinSubProceso\nSubProceso Suspendible Slow() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nRetornar Error(\"failed\");\nFinSubProceso\nAlgoritmo P\nTareas failureReport\nLanzar Spin();\nLanzar Slow();\nFinTareas\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas;\nFinSegun\nFinAlgoritmo\n",
+    "en": "subroutine suspendable Spin() as result<integer, string>\ndefer\nwrite \"outer\";\nendDefer\ndefine total as integer <- 0;\nif total = 0 then\ndefer\nwrite \"inner-start\";\ndefine spin as integer <- 0;\nfor j <- 1 to 5000 do\nspin <- spin + 1;\nendFor\nwrite \"inner-end\";\nendDefer\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nendIf\nwrite \"after\";\nreturn success(total);\nendSubroutine\nsubroutine suspendable Slow() as result<integer, string>\ndefine total as integer <- 0;\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nreturn failure(\"failed\");\nendSubroutine\nalgorithm P\ntasks failureReport\nspawn Spin();\nspawn Slow();\nendTasks\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled;\nendSwitch\nendAlgorithm\n"
+  },
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "inner-start\ninner-end\nouter\nfailed1\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C43",
+  "regla": "R6",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "programas": {
+    "es": "SubProceso Suspendible Spin() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nPara k <- 1 Hasta 1 Hacer\nDiferir\nEscribir \"cleanup\";\nFinDiferir\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nFinPara\nPara k <- 1 Hasta 5000 Hacer\ntotal <- total + 1;\nFinPara\nRetornar Exito(total);\nFinSubProceso\nSubProceso Suspendible Slow() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nRetornar Error(\"failed\");\nFinSubProceso\nAlgoritmo P\nTareas failureReport\nLanzar Spin();\nLanzar Slow();\nFinTareas\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas;\nFinSegun\nFinAlgoritmo\n",
+    "en": "subroutine suspendable Spin() as result<integer, string>\ndefine total as integer <- 0;\nfor k <- 1 to 1 do\ndefer\nwrite \"cleanup\";\nendDefer\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nendFor\nfor k <- 1 to 5000 do\ntotal <- total + 1;\nendFor\nreturn success(total);\nendSubroutine\nsubroutine suspendable Slow() as result<integer, string>\ndefine total as integer <- 0;\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nreturn failure(\"failed\");\nendSubroutine\nalgorithm P\ntasks failureReport\nspawn Spin();\nspawn Slow();\nendTasks\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled;\nendSwitch\nendAlgorithm\n"
+  },
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "cleanup\nfailed1\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C44",
+  "regla": "R6",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "programas": {
+    "es": "SubProceso Suspendible Spin() Como Resultado<Entero, Cadena>\nDiferir\nEscribir \"start\";\nDefinir spin Como Entero <- 0;\nPara j <- 1 Hasta 5000 Hacer\nspin <- spin + 1;\nFinPara\nEscribir \"end\";\nFinDiferir\nRetornar Exito(0);\nFinSubProceso\nSubProceso Suspendible Slow() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 1500 Hacer\ntotal <- total + 1;\nFinPara\nRetornar Error(\"failed\");\nFinSubProceso\nSubProceso Suspendible Group() Como Resultado<Entero, Cadena>\nTareas failureReport\nLanzar Spin();\nLanzar Slow();\nFinTareas\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas;\nFinSegun\nRetornar Exito(0);\nFinSubProceso\nSubProceso Suspendible Busy() Como Resultado<Entero, Cadena>\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 40000 Hacer\ntotal <- total + 1;\nFinPara\nEscribir \"busy\";\nRetornar Exito(0);\nFinSubProceso\nAlgoritmo P\nTareas failureReport\nLanzar Group();\nLanzar Busy();\nFinTareas\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas;\nFinSegun\nFinAlgoritmo\n",
+    "en": "subroutine suspendable Spin() as result<integer, string>\ndefer\nwrite \"start\";\ndefine spin as integer <- 0;\nfor j <- 1 to 5000 do\nspin <- spin + 1;\nendFor\nwrite \"end\";\nendDefer\nreturn success(0);\nendSubroutine\nsubroutine suspendable Slow() as result<integer, string>\ndefine total as integer <- 0;\nfor i <- 1 to 1500 do\ntotal <- total + 1;\nendFor\nreturn failure(\"failed\");\nendSubroutine\nsubroutine suspendable Group() as result<integer, string>\ntasks failureReport\nspawn Spin();\nspawn Slow();\nendTasks\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled;\nendSwitch\nreturn success(0);\nendSubroutine\nsubroutine suspendable Busy() as result<integer, string>\ndefine total as integer <- 0;\nfor i <- 1 to 40000 do\ntotal <- total + 1;\nendFor\nwrite \"busy\";\nreturn success(0);\nendSubroutine\nalgorithm P\ntasks failureReport\nspawn Group();\nspawn Busy();\nendTasks\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled;\nendSwitch\nendAlgorithm\n"
+  },
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "start\nend\nfailed1\nbusy\n0\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C45",
+  "regla": "R6",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "programas": {
+    "es": "SubProceso Burn()\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 3000 Hacer\ntotal <- total + 1;\nFinPara\nFinSubProceso\nSubProceso Suspendible Pause() Como Entero\nRetornar 1;\nFinSubProceso\nSubProceso Suspendible Prints() Como Resultado<Entero, Cadena>\nDefinir items Como Vector<Entero> <- Vector();\nitems.Agregar(1);\nDiferir\nEscribir \"cleanup\";\nFinDiferir\nBurn();\nEscribir items;\nRetornar Exito(0);\nFinSubProceso\nSubProceso Suspendible Fails() Como Resultado<Entero, Cadena>\nRetornar Error(\"failed\");\nFinSubProceso\nAlgoritmo P\nTareas failureReport\nLanzar Prints();\nLanzar Fails();\nFinTareas\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas;\nFinSegun\nFinAlgoritmo\n",
+    "en": "subroutine Burn()\ndefine total as integer <- 0;\nfor i <- 1 to 3000 do\ntotal <- total + 1;\nendFor\nendSubroutine\nsubroutine suspendable Pause() as integer\nreturn 1;\nendSubroutine\nsubroutine suspendable Prints() as result<integer, string>\ndefine items as vector<integer> <- vector();\nitems.append(1);\ndefer\nwrite \"cleanup\";\nendDefer\nBurn();\nwrite items;\nreturn success(0);\nendSubroutine\nsubroutine suspendable Fails() as result<integer, string>\nreturn failure(\"failed\");\nendSubroutine\nalgorithm P\ntasks failureReport\nspawn Prints();\nspawn Fails();\nendTasks\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled;\nendSwitch\nendAlgorithm\n"
+  },
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "cleanup\nfailed1\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C46",
+  "regla": "R6",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "programas": {
+    "es": "SubProceso Burn()\nDefinir total Como Entero <- 0;\nPara i <- 1 Hasta 3000 Hacer\ntotal <- total + 1;\nFinPara\nFinSubProceso\nSubProceso Suspendible Pause() Como Entero\nRetornar 1;\nFinSubProceso\nSubProceso Suspendible Prints() Como Resultado<Entero, Cadena>\nDefinir items Como Vector<Entero> <- Vector();\nitems.Agregar(1);\nDefinir total Como Entero <- 0;\nSi total = 0 Entonces\nDiferir\nEscribir \"cleanup\";\nFinDiferir\ntotal <- Aguardar Pause();\nFinSi\nBurn();\nEscribir items;\nRetornar Exito(0);\nFinSubProceso\nSubProceso Suspendible Fails() Como Resultado<Entero, Cadena>\nRetornar Error(\"failed\");\nFinSubProceso\nAlgoritmo P\nTareas failureReport\nLanzar Prints();\nLanzar Fails();\nFinTareas\nSegun failureReport Hacer\nNada: Escribir 0;\nAlgo(problem): Escribir problem.Primero, problem.Canceladas;\nFinSegun\nFinAlgoritmo\n",
+    "en": "subroutine Burn()\ndefine total as integer <- 0;\nfor i <- 1 to 3000 do\ntotal <- total + 1;\nendFor\nendSubroutine\nsubroutine suspendable Pause() as integer\nreturn 1;\nendSubroutine\nsubroutine suspendable Prints() as result<integer, string>\ndefine items as vector<integer> <- vector();\nitems.append(1);\ndefine total as integer <- 0;\nif total = 0 then\ndefer\nwrite \"cleanup\";\nendDefer\ntotal <- await Pause();\nendIf\nBurn();\nwrite items;\nreturn success(0);\nendSubroutine\nsubroutine suspendable Fails() as result<integer, string>\nreturn failure(\"failed\");\nendSubroutine\nalgorithm P\ntasks failureReport\nspawn Prints();\nspawn Fails();\nendTasks\nswitch failureReport do\nnone: write 0;\nsome(problem): write problem.first, problem.cancelled;\nendSwitch\nendAlgorithm\n"
+  },
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "cleanup\nfailed1\n",
+    "terminacion": "completed"
   }
 }
 ```

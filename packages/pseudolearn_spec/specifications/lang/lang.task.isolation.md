@@ -5,10 +5,17 @@
   "titulo": "Aislamiento transitivo entre tareas",
   "dominio": "lenguaje",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "duenos": [
     "responsable-lenguaje"
   ],
+  "cambio": {
+    "clase": "verificacion_anadida",
+    "impacto_usuarios": "Ninguno; precisa que una instantánea cobra sus celdas sin liberar referencias vivas del programa y que las copias que el programa ya no alcanza no siguen cobrándose.",
+    "impacto_implementaciones": "Un sujeto que no conserve como raíz un valor vivo durante Instantanea falla C36; uno que retenga cada copia hasta el retorno de la función falla C38 por cellLimitExceeded.",
+    "justificacion": "Los casos previos solo mantenían vivo el origen y hacían una única instantánea; no detectaban la pérdida de raíces ni la retención de copias inalcanzables en el sujeto aot.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "revisado_por": [
     "César Antonio Gutiérrez Contreras"
   ],
@@ -93,7 +100,10 @@
     "C20",
     "C22",
     "C23",
-    "C30"
+    "C30",
+    "C36",
+    "C37",
+    "C38"
   ]
 }
 ```
@@ -929,6 +939,81 @@
   },
   "exclusiones": {
     "es": "El argumento diagnóstico contiene los lexemas del tipo en el perfil; la comprobación del otro perfil vive en C33."
+  }
+}
+```
+
+```caso
+{
+  "id": "C36",
+  "regla": "R4",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo Main\nDefinir kept Como Vector<Entero> <- Vector();\nkept.Agregar(1);\nDefinir values Como Vector<Entero> <- Vector();\nvalues.Agregar(7);\nDefinir frozen Como Inmutable<Vector<Entero>> <- Instantanea(values);\nEscribir kept[0];\nEscribir frozen[0];\nFinAlgoritmo\n",
+    "en": "algorithm Main\ndefine kept as vector<integer> <- vector();\nkept.append(1);\ndefine values as vector<integer> <- vector();\nvalues.append(7);\ndefine frozen as immutable<vector<integer>> <- snapshot(values);\nwrite kept[0];\nwrite frozen[0];\nendAlgorithm\n"
+  },
+  "espera": {
+    "salida": "",
+    "terminacion": "failed",
+    "fallo": {
+      "codigo": "cellLimitExceeded"
+    }
+  },
+  "limites": {
+    "celdas": 5
+  }
+}
+```
+
+```caso
+{
+  "id": "C37",
+  "regla": "R4",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo Main\nDefinir kept Como Vector<Entero> <- Vector();\nkept.Agregar(1);\nDefinir values Como Vector<Entero> <- Vector();\nvalues.Agregar(7);\nDefinir frozen Como Inmutable<Vector<Entero>> <- Instantanea(values);\nEscribir kept[0];\nEscribir frozen[0];\nFinAlgoritmo\n",
+    "en": "algorithm Main\ndefine kept as vector<integer> <- vector();\nkept.append(1);\ndefine values as vector<integer> <- vector();\nvalues.append(7);\ndefine frozen as immutable<vector<integer>> <- snapshot(values);\nwrite kept[0];\nwrite frozen[0];\nendAlgorithm\n"
+  },
+  "espera": {
+    "salida": "1\n7\n",
+    "terminacion": "completed"
+  },
+  "limites": {
+    "celdas": 6
+  }
+}
+```
+
+```caso
+{
+  "id": "C38",
+  "regla": "R4",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo Main\nDefinir values Como Vector<Entero> <- Vector();\nvalues.Agregar(2);\nDefinir total Como Entero <- 0;\nDefinir i Como Entero;\nPara i <- 1 Hasta 100 Hacer\nDefinir frozen Como Inmutable<Vector<Entero>> <- Instantanea(values);\ntotal <- total + frozen[0];\nFinPara\nEscribir total;\nFinAlgoritmo\n",
+    "en": "algorithm Main\ndefine values as vector<integer> <- vector();\nvalues.append(2);\ndefine total as integer <- 0;\ndefine i as integer;\nfor i <- 1 to 100 do\ndefine frozen as immutable<vector<integer>> <- snapshot(values);\ntotal <- total + frozen[0];\nendFor\nwrite total;\nendAlgorithm\n"
+  },
+  "espera": {
+    "salida": "200\n",
+    "terminacion": "completed"
+  },
+  "limites": {
+    "celdas": 20
   }
 }
 ```

@@ -67,6 +67,22 @@ fn arguments_json(
     format!("{{{}}}", entries.join(","))
 }
 
+fn with_limit(
+    record: &FaultRecord,
+    code: DiagnosticCode,
+    settings: &ExecutableSettings,
+) -> FaultRecord {
+    let mut rendered = record.clone();
+    if let Some(limit) = limit_of(code, settings)
+        && !rendered.arguments.iter().any(|(name, _)| name == "limit")
+    {
+        rendered
+            .arguments
+            .push(("limit".to_owned(), limit.to_string()));
+    }
+    rendered
+}
+
 fn template_for(code: DiagnosticCode, settings: &ExecutableSettings) -> &str {
     match code.severity() {
         DiagnosticSeverity::Error => &settings.error_template,
@@ -82,7 +98,8 @@ pub(crate) fn diagnostic_report(record: &FaultRecord, settings: &ExecutableSetti
             &[("path", &settings.source_name)],
         );
     };
-    let message = render_fault(record, &settings.locale).unwrap_or_default();
+    let message =
+        render_fault(&with_limit(record, code, settings), &settings.locale).unwrap_or_default();
     let line = record.range.start_line.to_string();
     let column = record.range.start_column.to_string();
     let source_id = record.range.source_id.to_string();

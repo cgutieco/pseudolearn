@@ -223,6 +223,36 @@ fn disabled_policy_accepts_a_bound_equal_to_the_budget() -> Result<(), MemoryErr
     Ok(())
 }
 
+fn unbounded_heap() -> Heap {
+    Heap::new(MemoryOptions {
+        cells: u64::MAX,
+        ..MemoryOptions::default()
+    })
+}
+
+#[test]
+fn an_overflowing_allocation_counter_collects_instead_of_failing() -> Result<(), MemoryError> {
+    let mut heap = unbounded_heap();
+    heap.allocated_cells = u64::MAX.saturating_sub(1);
+    let kept = heap.allocate(array_request(ValueKind::Real, 1, 4), &[])?;
+    assert!(heap.block(kept).is_ok());
+    assert_eq!(heap.allocated_cells, 5);
+    Ok(())
+}
+
+#[test]
+fn live_cells_plus_a_request_beyond_u64_is_a_cell_limit() -> Result<(), MemoryError> {
+    let mut heap = unbounded_heap();
+    let first = heap.allocate(array_request(ValueKind::Real, 1, 4), &[])?;
+    let mut request = array_request(ValueKind::Real, 1, 0);
+    request.cells = u64::MAX;
+    assert_eq!(
+        heap.allocate(request, &[first]),
+        Err(MemoryError::CellLimit)
+    );
+    Ok(())
+}
+
 #[cfg(feature = "telemetry")]
 #[test]
 fn disabled_policy_within_budget_never_walks() -> Result<(), MemoryError> {

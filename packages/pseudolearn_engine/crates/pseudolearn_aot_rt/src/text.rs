@@ -143,7 +143,7 @@ fn text_concat(entry: &mut Entry<'_>, left: u64, right: u64) -> Result<u64, Trap
 fn text_format(entry: &mut Entry<'_>, word: u64, descriptor: u32) -> Result<u64, Trap> {
     let kind = kind_from_code(kind_code(descriptor))?;
     let text = format_word(entry.engine, word, (kind, profile_index(descriptor)))?;
-    let points = u64::try_from(text.chars().count()).map_err(|_| Trap::named("resourceLimit"))?;
+    let points = u64::try_from(text.chars().count()).unwrap_or(u64::MAX);
     let roots = entry.allocation_roots(text_cells(points)?)?;
     let handle = new_text(&mut entry.engine.heap, &text, false, &roots)?;
     Ok(u64::from(handle.0))

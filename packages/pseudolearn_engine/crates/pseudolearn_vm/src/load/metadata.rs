@@ -210,9 +210,9 @@ fn cleanup_slots(function: &super::LoadedFunction) -> (BTreeSet<u16>, BTreeSet<(
     let mut references = BTreeSet::new();
     for site in &function.task_sites {
         let edge = match site {
-            super::TaskSite::CancelPoint { edge } | super::TaskSite::ScopeBoundary { edge, .. } => {
-                *edge
-            }
+            super::TaskSite::CancelPoint { edge }
+            | super::TaskSite::CleanupCheck { edge }
+            | super::TaskSite::ScopeBoundary { edge, .. } => *edge,
             _ => continue,
         };
         let Some(target) = usize::try_from(edge)

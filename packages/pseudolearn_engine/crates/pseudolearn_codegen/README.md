@@ -32,8 +32,8 @@ Importa `ir`, `diagnostics` y `aot_rt`; las externas son `cranelift-codegen`, `c
 | Bajada a código   | `function_compiler`, `lowering`, `lower_*`, `instruction_dispatch`                                                  | Una pieza por familia de instrucciones de la RI                                                                         |
 | Análisis previo   | `liveness`, `dominators`, `dominated_facts`, `block_*`, `defined_producers`                                         | Vida de valores, dominancia y orden de bloques                                                                          |
 | Memoria y raíces  | `shadow_stack`, `borrowed_roots`, `lexical_roots`, `memory_regions`, `inline_memory`, `object_*`, `array_fast_path` | Asignación en línea, raíces y accesos                                                                                   |
-| Celdas            | `cell_frames`, `transport_cells`, `lower_cells`                                                                     | Marco de celdas por llamada y celdas de transporte reutilizadas                                                         |
-| Tareas            | `task_dispatch`, `task_unwinding`                                                                                   | Suspensión y desenrollado de tareas                                                                                     |
+| Celdas            | `cell_frames`, `transport_cells`, `snapshot_cells`, `lower_cells`                                                   | Marco de celdas por llamada, celdas de transporte reutilizadas y celdas de instantánea liberadas tras leerse            |
+| Tareas            | `task_dispatch`, `task_unwinding`, `lower_yield`, `lower_cleanup_check`                                             | Suspensión, cesión por cuanto, desenrollado de tareas y comprobación de cancelación diferida al cerrar limpiezas        |
 | ABI y destino     | `abi_signatures`, `context_layout`, `type_mapping`, `windows_startup`                                               | Símbolos, firmas, disposición del contexto y arranque por plataforma                                                    |
 
 ## Flujo principal
@@ -61,6 +61,32 @@ flowchart LR
   hasta el retorno, y cada operación que construye raíces (texto, JSON, efectos) recorría una lista que crecía con
   cada iteración. No se aplica a funciones suspendibles ni a celdas que pasan por parámetros de bloque, `call`,
   `cell.store` o `cell.load`.
+- **Celdas de `Instantanea`** (`snapshot_cells`): la RI de una instantánea crea una `cell.local` por hoja
+  referencial, las llena con `snapshot.copy` y las lee con `cell.load` justo después. Como esas celdas son raíces hasta
+  el retorno, un bucle de instantáneas retenía todas sus copias: fallaba con `cellLimitExceeded` mucho antes que la VM
+  y cada copia construía raíces sobre una lista de celdas que crecía. Si ese tramo es contiguo y cada celda solo la
+  usan su `snapshot.copy` y una `cell.load`, tras la última lectura se llama a `CellRelease` con la primera celda
+  menos uno: las celdas forman una pila por tarea, el asa de una celda es su posición más uno y en ese tramo no se
+  crea ninguna otra. Funciona también en funciones suspendibles, porque la copia no cede. La copia queda viva
+  en SSA y la protegen las raíces de los puntos seguros siguientes.
+- **Puntos seguros**: toda operación cuya entrada del runtime puede recolectar figura en `SAFE_POINTS`
+  (`liveness`) y su bajada envuelve la llamada con `push_roots`/`pop_roots`; `snapshot.copy` incluida. Una referencia
+  que solo vive en un registro y falta en esa pila se libera durante la llamada y su bloque se reutiliza.
+- **Aterrizaje de una cesión por cuanto** (`lower_yield`, `task_unwinding`): cuando un `task.cancel_point` precede
+  inmediatamente a un `task.yield_check`, la llamada que registra el aterrizaje se emite en la rama fría, justo antes
+  de `rt_aot_task_yield`, y no en cada vuelta del bucle. Es equivalente a registrarlo en cada paso: el aterrizaje solo
+  se consulta mientras la tarea está suspendida, y cualquier otra suspensión del mismo marco o de uno más profundo
+  pasa antes por su propio `task.cancel_point`, que lo sustituye (la bajada a la RI registra un punto en todos los
+  puentes de las funciones que tienen alguno).
+- **Comprobación de cancelación diferida** (`lower_cleanup_check`): `task.cleanup_check` se baja a una llamada a
+  `rt_aot_task_cleanup_check` seguida de un `brif` sobre `result_word` hacia el aterrizaje o la instrucción siguiente.
+  Es una rama ordinaria, no un desenrollado, así que no pasa por `emit_landing_check`.
+- **Desenrollado de tareas**: con `unwind_depth = 0` el código nativo se propaga hasta el punto de entrada de la tarea
+  sin llamar al runtime (`propagate_if_failed` y `emit_landing_check` solo llaman a `rt_aot_task_land` cuando la
+  profundidad coincide, y la de cualquier marco es al menos uno). `aot_rt` depende de ello: un hilo de tarea despedido
+  se desenrolla sin volver a tocar el motor.
+- **Retorno sin valor en una función con resultado**: lo emiten los aterrizajes de limpieza, cuyo resultado nadie lee;
+  devuelve el cero del tipo (`emit_return_zero`) para respetar la firma de la función.
 
 ## Comandos útiles
 

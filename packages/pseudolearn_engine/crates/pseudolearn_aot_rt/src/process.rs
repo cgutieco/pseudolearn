@@ -79,7 +79,7 @@ pub fn run_executable_with_tasks(
     if !crate::session::settle_session(&mut session) {
         return (EXIT_INTERNAL, take_effects(&mut session, EXIT_INTERNAL));
     }
-    let _flushed = session.engine_mut().flush_output();
+    flush_program_output(&mut session);
     let code = exit_code(&session);
     report_diagnostics(&session, &settings, &mut errors);
     let channel = take_effects(&mut session, code);
@@ -89,6 +89,16 @@ pub fn run_executable_with_tasks(
         code
     };
     (code, channel)
+}
+
+fn flush_program_output(session: &mut AotSession) {
+    let flushed = session.engine_mut().flush_output();
+    let attributable = session.context().fault_status == STATUS_CONTINUE;
+    if let (Err(_), true, Some(site)) = (flushed, attributable, session.engine().last_output_site) {
+        crate::guard::run_entry(session.context_pointer(), site, |_| {
+            Err(crate::trap::Trap::resources_exhausted())
+        });
+    }
 }
 
 fn open_session(
@@ -116,7 +126,8 @@ fn ends_reproducibly(session: &AotSession, code: i32) -> bool {
         && session
             .engine()
             .fault()
-            .is_some_and(|record| record.code.is_some());
+            .and_then(|record| record.code)
+            .is_some_and(|code| code != DiagnosticCode::ExecutionResourcesExhausted);
     code == EXIT_COMPLETED || program_trapped
 }
 

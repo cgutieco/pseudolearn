@@ -3,7 +3,7 @@ use pseudolearn_abi::dictionary_layout::*;
 use pseudolearn_abi::vector_layout::*;
 use std::collections::{BTreeMap, VecDeque};
 
-type Graph = BTreeMap<Handle, Vec<usize>>;
+pub(crate) type Graph = BTreeMap<Handle, Vec<usize>>;
 
 pub(crate) fn discover(heap: &Heap, roots: &[Handle]) -> Result<Graph, MemoryError> {
     let mut graph = Graph::new();

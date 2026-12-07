@@ -91,7 +91,7 @@ fn zero_extents_override_product_overflow_but_not_negative_dimensions() -> Resul
             &[i64::MAX, i64::MAX],
             &[empty]
         ),
-        Err(MemoryError::Resource)
+        Err(MemoryError::CellLimit)
     );
     Ok(())
 }
@@ -136,6 +136,9 @@ fn in_band_dimensions_cover_rank_one_empty_and_multiple_dimensions() -> Result<(
         new_array(&mut heap, ValueKind::Integer, &excessive_rank, &[]),
         Err(MemoryError::Resource)
     );
+    let largest_rank = vec![1; 255];
+    let deepest = new_array(&mut heap, ValueKind::Integer, &largest_rank, &[])?;
+    assert_eq!(array_dimensions(&heap, deepest).map(<[u64]>::len), Ok(255));
     Ok(())
 }
 
@@ -199,4 +202,84 @@ fn stable_element_cells_survive_growth_and_dense_transition() -> Result<(), Memo
     pseudolearn_runtime::write_memory_cell(&mut heap, cell, u64::MAX)?;
     assert_eq!(read_element(&heap, array, &[64]), Ok(u64::MAX));
     Ok(())
+}
+
+fn unbounded_heap() -> Heap {
+    Heap::new(MemoryOptions {
+        cells: u64::MAX,
+        ..MemoryOptions::default()
+    })
+}
+
+#[test]
+fn the_cell_budget_precedes_integer_mask_and_header_overflow() {
+    let mut heap = Heap::new(MemoryOptions::default());
+    assert_eq!(
+        new_array(&mut heap, ValueKind::Integer, &[2, i64::MAX], &[]),
+        Err(MemoryError::CellLimit)
+    );
+    let mut unbounded = unbounded_heap();
+    assert_eq!(
+        new_array(
+            &mut unbounded,
+            ValueKind::Integer,
+            &[3, 6_148_914_691_236_517_205],
+            &[]
+        ),
+        Err(MemoryError::CellLimit)
+    );
+    assert_eq!(
+        new_array(&mut unbounded, ValueKind::Integer, &[1 << 32, 1 << 32], &[]),
+        Err(MemoryError::CellLimit)
+    );
+}
+
+#[test]
+fn an_array_within_the_largest_budget_but_beyond_physical_space_is_a_resource_failure() {
+    let mut heap = unbounded_heap();
+    assert_eq!(
+        new_array(&mut heap, ValueKind::Integer, &[1 << 62], &[]),
+        Err(MemoryError::Resource)
+    );
+    assert_eq!(
+        new_array(&mut heap, ValueKind::Boolean, &[5_000_000_000], &[]),
+        Err(MemoryError::Resource)
+    );
+}
+
+#[test]
+fn an_array_using_exactly_the_budget_is_created() -> Result<(), MemoryError> {
+    let mut heap = Heap::new(MemoryOptions {
+        cells: 10,
+        ..MemoryOptions::default()
+    });
+    let matrix = new_array(&mut heap, ValueKind::Integer, &[3, 3], &[])?;
+    assert_eq!(heap.reachable_cells(&[matrix]), Ok(10));
+    assert_eq!(
+        new_array(&mut heap, ValueKind::Integer, &[0], &[matrix]),
+        Err(MemoryError::CellLimit)
+    );
+    Ok(())
+}
+
+#[test]
+fn a_rank_beyond_the_array_header_is_a_resource_failure_after_the_cell_budget() {
+    let mut heap = Heap::new(MemoryOptions::default());
+    assert!(new_array(&mut heap, ValueKind::Integer, &[1; 255], &[]).is_ok());
+    assert_eq!(
+        new_array(&mut heap, ValueKind::Integer, &[1; 256], &[]),
+        Err(MemoryError::Resource)
+    );
+    assert_eq!(
+        new_array(&mut heap, ValueKind::Integer, &[2; 256], &[]),
+        Err(MemoryError::CellLimit)
+    );
+    assert_eq!(
+        new_array(&mut heap, ValueKind::Integer, &[-1; 256], &[]),
+        Err(MemoryError::NegativeSize)
+    );
+    assert_eq!(
+        new_array(&mut heap, ValueKind::Integer, &[], &[]),
+        Err(MemoryError::Internal)
+    );
 }

@@ -35,7 +35,11 @@ pub(crate) fn successors(function: &Function, identifier: BlockId) -> Vec<BlockI
     let landings = block.instructions.iter().filter(|instruction| {
         matches!(
             function.columns.operation(**instruction),
-            Some(Operation::TaskCancelPoint | Operation::TaskScopeBoundary)
+            Some(
+                Operation::TaskCancelPoint
+                    | Operation::TaskCleanupCheck
+                    | Operation::TaskScopeBoundary
+            )
         )
     });
     let mut targets: Vec<BlockId> = std::iter::once(last)

@@ -5,10 +5,17 @@
   "titulo": "Límites de recursos del motor",
   "dominio": "motor",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "duenos": [
     "responsable-motor"
   ],
+  "cambio": {
+    "clase": "ampliacion",
+    "impacto_usuarios": "Una creación cuyas celdas no caben en un entero de 64 bits, o cuyo tamaño desborda un cálculo de la implementación, termina con cellLimitExceeded en lugar de un fallo interno. Un programa que agota la memoria o un recurso del anfitrión sin alcanzar ningún límite configurado termina con executionResourcesExhausted. Un documento JSON de más de 127 niveles dentro del max_json_depth configurado se acepta en lugar de devolver SintaxisInvalida, uno que lo supera devuelve ProfundidadExcedida, y un max_json_depth mayor que 4096 se aplica como 4096.",
+    "impacto_implementaciones": "Las celdas de una creación se cuentan en aritmética exacta y se comparan con el límite antes de cualquier cálculo físico. Un documento JSON aceptado con un max_json_depth configurado mayor que el predeterminado se materializa sin otro tope de profundidad. El agotamiento de memoria, de la representación interna, de hilos o de los flujos estándar se informa con executionResourcesExhausted y nunca con internalFault; R1, R2 y R6 lo exceptúan; ningún efecto externo se realiza con salida del programa pendiente de entregar, y la cinta de una ejecución así terminada queda incomplete. Consultar un carácter de una cadena no crea ningún valor y no consume celdas, aunque la implementación mantenga índices auxiliares de posiciones; esos índices no pueden adelantar cellLimitExceeded. AnalizarJson aplica el menor entre max_json_depth y 4096 sin depender de límites de recursión propios ni de la pila del anfitrión.",
+    "justificacion": "El agotamiento físico no estaba normado y terminaba como internalFault, que se reserva a defectos del motor, y algunos desbordamientos en el cálculo del tamaño de un arreglo se adelantaban a la comprobación de celdas que exige R4. Se añaden casos que fijan que indexar una cadena, también en un bucle que crea y descarta cadenas, no consume celdas. El análisis tenía un tope interno de 127 niveles que clasificaba mal los documentos admitidos por un límite mayor, y el límite configurable no tenía máximo; acotarlo recortando, en vez de rechazar, no invalida ninguna configuración aceptada.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "revisado_por": [
     "César Antonio Gutiérrez Contreras"
   ],
@@ -57,7 +64,7 @@
 {
   "id": "D1",
   "termino": "unidades de recurso",
-  "texto": "Profundidad: marcos activos, incluido el del algoritmo principal; cada llamada a un subprograma, método o constructor declarado añade un marco y las funciones incorporadas no lo hacen. Sentencias: entradas a sentencia ejecutadas, una por cada evento statement_entered; además, cada iteración de un bucle mientras, repetir, para o para cada cuyo cuerpo no contiene sentencias cuenta como una entrada a sentencia, con el tramo del bucle, de modo que un bucle de cuerpo vacío agota el presupuesto. Celdas: suma sobre los valores alcanzables desde los marcos activos; un objeto ocupa una celda más una por campo, un arreglo una más una por elemento y una cadena creada en ejecución una más una por cada ocho puntos de código, redondeando hacia arriba. Los literales del programa, los escalares y el texto que Escribir produce como salida no ocupan celdas. Las raíces del conteo son las variables en ámbito de cada marco activo, incluidos parámetros y receptor, y los valores intermedios ya evaluados de la sentencia en curso. Una misma cadena creada en ejecución cuenta una sola vez mientras sea alcanzable aunque tenga varios alias; dos cadenas creadas por separado cuentan por separado aunque compartan bytes. Los temporales muertos no son raíces. Cinta: bytes serializados acumulados en EffectTape bajo el límite max_tape_bytes."
+  "texto": "Profundidad: marcos activos, incluido el del algoritmo principal; cada llamada a un subprograma, método o constructor declarado añade un marco y las funciones incorporadas no lo hacen. Sentencias: entradas a sentencia ejecutadas, una por cada evento statement_entered; además, cada iteración de un bucle mientras, repetir, para o para cada cuyo cuerpo no contiene sentencias cuenta como una entrada a sentencia, con el tramo del bucle, de modo que un bucle de cuerpo vacío agota el presupuesto. Celdas: suma sobre los valores alcanzables desde los marcos activos; un objeto ocupa una celda más una por campo, un arreglo una más una por elemento y una cadena creada en ejecución una más una por cada ocho puntos de código, redondeando hacia arriba. Las celdas que necesita una creación se cuentan en aritmética exacta, sin acotarlas a ningún ancho de máquina. Los literales del programa, los escalares y el texto que Escribir produce como salida no ocupan celdas. Las raíces del conteo son las variables en ámbito de cada marco activo, incluidos parámetros y receptor, y los valores intermedios ya evaluados de la sentencia en curso. Una misma cadena creada en ejecución cuenta una sola vez mientras sea alcanzable aunque tenga varios alias; dos cadenas creadas por separado cuentan por separado aunque compartan bytes. Los temporales muertos no son raíces. Cinta: bytes serializados acumulados en EffectTape bajo el límite max_tape_bytes."
 }
 ```
 
@@ -66,7 +73,7 @@
   "id": "R1",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "Los límites son recursos del entorno que configura el anfitrión: profundidad, presupuesto de sentencias, celdas y guarda de tiempo. No forman parte del lenguaje ni requieren una edición nueva. Un programa que no alcanza ningún límite produce la misma salida, terminación y traza con cualquier configuración.",
+  "texto": "Los límites son recursos del entorno que configura el anfitrión: profundidad, presupuesto de sentencias, celdas y guarda de tiempo. No forman parte del lenguaje ni requieren una edición nueva. Un programa que no alcanza ningún límite produce la misma salida, terminación y traza con cualquier configuración, salvo que agote los recursos de la ejecución según R15.",
   "verificacion": [
     "C1",
     "C2"
@@ -154,7 +161,7 @@
   "id": "R2",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "Las unidades son deterministas e independientes de la plataforma y siguen la definición D1. La profundidad se comprueba al crear un marco; las sentencias, en cada entrada a sentencia; las celdas, en cada operación que crea un arreglo, un objeto o una cadena, contando también el valor nuevo.",
+  "texto": "Las unidades son deterministas e independientes de la plataforma y siguen la definición D1; el agotamiento de recursos de R15 no se mide en ellas y es la única excepción a esa independencia. La profundidad se comprueba al crear un marco; las sentencias, en cada entrada a sentencia; las celdas, en cada operación que crea un arreglo, un objeto o una cadena, contando también el valor nuevo.",
   "verificacion": [
     "C3",
     "C4",
@@ -164,7 +171,11 @@
     "C8",
     "C9",
     "C17",
-    "C18"
+    "C18",
+    "C51",
+    "C52",
+    "C53",
+    "C54"
   ]
 }
 ```
@@ -385,10 +396,15 @@
   "id": "R4",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "Agotar la profundidad o las celdas es un fallo del programa: la terminación es failed con recursionDepthExceeded o cellLimitExceeded. Agotar el presupuesto de sentencias o la guarda de tiempo es limit_reached, con el tipo de límite sentencias o tiempo; el presupuesto de sentencias emite además statementBudgetExhausted y la guarda de tiempo no emite diagnóstico. La guarda de tiempo se sondea en entradas a sentencia y evaluaciones de condición o prueba de bucle, incluidas las de bucles sin sentencias, sin efectos parciales del punto que la agota.",
+  "texto": "Agotar la profundidad o las celdas es un fallo del programa: la terminación es failed con recursionDepthExceeded o cellLimitExceeded. Agotar el presupuesto de sentencias o la guarda de tiempo es limit_reached, con el tipo de límite sentencias o tiempo; el presupuesto de sentencias emite además statementBudgetExhausted y la guarda de tiempo no emite diagnóstico. La guarda de tiempo se sondea en entradas a sentencia y evaluaciones de condición o prueba de bucle, incluidas las de bucles sin sentencias, sin efectos parciales del punto que la agota. Las celdas que necesita una creación se comparan con el límite antes que cualquier otro fallo de esa creación, salvo negativeArraySize: una cantidad que supera el límite es cellLimitExceeded aunque no quepa en un entero de 64 bits o desborde un cálculo de la implementación.",
   "verificacion": [
     "C12",
-    "C13"
+    "C13",
+    "C43",
+    "C44",
+    "C45",
+    "C46",
+    "C47"
   ]
 }
 ```
@@ -506,7 +522,7 @@
   "id": "R6",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "La guarda de tiempo es la única terminación no determinista del contrato. Ningún caso la observa con un valor distinto de la ausencia de guarda.",
+  "texto": "La guarda de tiempo y el agotamiento de recursos de R15 son las únicas terminaciones no deterministas del contrato. Ningún caso observa la guarda de tiempo con un valor distinto de la ausencia de guarda.",
   "verificacion": [
     "estructural"
   ],
@@ -946,8 +962,8 @@ Vector y Diccionario derivan sus límites del presupuesto cells existente: como 
   "id": "R12",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "max_json_depth es un límite positivo configurable por el anfitrión. El valor predeterminado del motor y AOT es 64. Cada arreglo u objeto cuenta un nivel y el valor raíz contenedor cuenta como nivel uno; el límite se acepta y superarlo devuelve ProfundidadExcedida como resultado de AnalizarJson.",
-  "verificacion": ["C35", "C36"]
+  "texto": "max_json_depth es un límite positivo configurable por el anfitrión. El valor predeterminado del motor y AOT es 64 y el máximo efectivo es 4096: un valor configurado mayor se aplica como 4096. Cada arreglo u objeto cuenta un nivel y el valor raíz contenedor cuenta como nivel uno; el límite se acepta y superarlo devuelve ProfundidadExcedida como resultado de AnalizarJson. Ningún tope interno de la implementación altera ese resultado: un documento dentro del límite efectivo se acepta y uno que lo supera devuelve ProfundidadExcedida, nunca SintaxisInvalida.",
+  "verificacion": ["C35", "C36", "C49", "C50", "C55", "C56", "C57", "C58", "C59", "C60", "C61", "C62", "C63", "C64", "C65", "C66", "C67", "C68"]
 }
 ```
 
@@ -1175,6 +1191,629 @@ Vector y Diccionario derivan sus límites del presupuesto cells existente: como 
   "perfil_base": "es",
   "limites": {
     "sentencias": 1
+  }
+}
+```
+
+```caso
+{
+  "id": "C43",
+  "regla": "R4",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "",
+    "fallo": {
+      "codigo": "cellLimitExceeded"
+    }
+  },
+  "programa": "Algoritmo P\nDimension a[4294967296, 4294967296] Como Entero;\nEscribir 1;\nFinAlgoritmo\n",
+  "perfil_base": "es"
+}
+```
+
+```caso
+{
+  "id": "C44",
+  "regla": "R4",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "",
+    "fallo": {
+      "codigo": "cellLimitExceeded"
+    }
+  },
+  "programa": "Algoritmo P\nDimension a[4294967296, 4294967296] Como Entero;\nEscribir 1;\nFinAlgoritmo\n",
+  "perfil_base": "es",
+  "limites": {
+    "celdas": 18446744073709551615
+  }
+}
+```
+
+```caso
+{
+  "id": "C45",
+  "regla": "R4",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "1\n",
+    "fallo": {
+      "codigo": "cellLimitExceeded"
+    }
+  },
+  "programa": "Algoritmo P\nEscribir 1;\nDimension a[2, 9223372036854775807] Como Entero;\nEscribir 2;\nFinAlgoritmo\n",
+  "perfil_base": "es"
+}
+```
+
+```caso
+{
+  "id": "C46",
+  "regla": "R4",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "",
+    "fallo": {
+      "codigo": "cellLimitExceeded"
+    }
+  },
+  "programa": "Algoritmo P\nDimension a[3, 6148914691236517205] Como Entero;\nEscribir 1;\nFinAlgoritmo\n",
+  "perfil_base": "es",
+  "limites": {
+    "celdas": 18446744073709551615
+  }
+}
+```
+
+```caso
+{
+  "id": "C47",
+  "regla": "R4",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "",
+    "fallo": {
+      "codigo": "cellLimitExceeded"
+    }
+  },
+  "programa": "Algoritmo P\nDimension a[5000000000] Como Logico;\nEscribir 1;\nFinAlgoritmo\n",
+  "perfil_base": "es"
+}
+```
+
+```regla
+{
+  "id": "R15",
+  "fuerza": "DEBE",
+  "clase": "semantica",
+  "texto": "Cuando una operación cabe en todos los límites de este contrato pero la implementación no puede obtener la memoria, la capacidad de su representación interna, los hilos o los flujos estándar que necesita para completarla, la ejecución termina failed con executionResourcesExhausted en el sitio de esa operación, con el tramo de R5 y sin efectos posteriores. Cuando quien descubre la pérdida de un flujo es un anfitrión que presenta la salida fuera del motor, la ejecución termina igual y el anfitrión informa el código sin tramo. La cinta de efectos se sella incomplete, porque repetir la ejecución no reproduce el agotamiento. Este agotamiento depende del anfitrión y de la implementación: no se mide en las unidades de D1, no es un límite configurable y nunca se informa con DIAG.ENGINE.INTERNAL-FAULT. No exime de R3: con la configuración por omisión y memoria suficiente en el anfitrión, un programa que respeta los mínimos garantizados no lo produce.",
+  "verificacion": [
+    "C48"
+  ]
+}
+```
+
+```caso
+{
+  "id": "C48",
+  "regla": "R15",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "1\n",
+    "fallo": {
+      "codigo": "executionResourcesExhausted"
+    }
+  },
+  "programa": "Algoritmo P\nEscribir 1;\nDimension a[4611686018427387904] Como Entero;\nEscribir 2;\nFinAlgoritmo\n",
+  "perfil_base": "es",
+  "limites": {
+    "celdas": 18446744073709551615
+  }
+}
+```
+
+```caso
+{
+  "id": "C49",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir parsed Como Resultado<ValorJson, ErrorJson> <- AnalizarJson(\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\");\nSegun parsed Hacer\nExito(document): Escribir Verdadero;\nError(problem): Escribir Falso;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine parsed as Result<JsonValue, JsonError> <- parseJson(\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\");\nswitch parsed do\nsuccess(document): write true;\nfailure(problem): write false;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 100
+  },
+  "espera": {
+    "salida": "{{lexema:booleanTrue}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C50",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir parsed Como Resultado<ValorJson, ErrorJson> <- AnalizarJson(\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\");\nSegun parsed Hacer\nExito(document): Escribir Verdadero;\nError(problem): Escribir Falso;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine parsed as Result<JsonValue, JsonError> <- parseJson(\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\");\nswitch parsed do\nsuccess(document): write true;\nfailure(problem): write false;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 100
+  },
+  "espera": {
+    "salida": "{{lexema:booleanFalse}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C51",
+  "regla": "R2",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "130:é\n",
+    "terminacion": "completed"
+  },
+  "programa": "Algoritmo P\nDefinir s Como Cadena <- \"\";\nDefinir i, n Como Entero;\ns <- \"ññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññ\" + \"é\";\nn <- 0;\nPara i <- 0 Hasta 129 Hacer\nSi CaracterEn(s, i) = 'ñ' Entonces\nn <- n + 1;\nFinSi\nFinPara\nEscribir n, \":\", CaracterEn(s, 130);\nFinAlgoritmo\n",
+  "perfil_base": "es",
+  "limites": {
+    "celdas": 18
+  }
+}
+```
+
+```caso
+{
+  "id": "C52",
+  "regla": "R2",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "",
+    "fallo": {
+      "codigo": "cellLimitExceeded"
+    }
+  },
+  "programa": "Algoritmo P\nDefinir s Como Cadena <- \"\";\nDefinir i, n Como Entero;\ns <- \"ññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññññ\" + \"é\";\nn <- 0;\nPara i <- 0 Hasta 129 Hacer\nSi CaracterEn(s, i) = 'ñ' Entonces\nn <- n + 1;\nFinSi\nFinPara\nEscribir n, \":\", CaracterEn(s, 130);\nFinAlgoritmo\n",
+  "perfil_base": "es",
+  "limites": {
+    "celdas": 17
+  }
+}
+```
+
+```caso
+{
+  "id": "C53",
+  "regla": "R2",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "2000\n",
+    "terminacion": "completed"
+  },
+  "programa": "Algoritmo P\nDefinir s Como Cadena <- \"\";\nDefinir i, n Como Entero;\nn <- 0;\nPara i <- 1 Hasta 2000 Hacer\ns <- \"ñandú\" + \"s\";\nSi CaracterEn(s, 5) = 's' Entonces\nn <- n + 1;\nFinSi\nFinPara\nEscribir n;\nFinAlgoritmo\n",
+  "perfil_base": "es",
+  "limites": {
+    "celdas": 4
+  }
+}
+```
+
+```caso
+{
+  "id": "C54",
+  "regla": "R2",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "espera": {
+    "salida": "",
+    "fallo": {
+      "codigo": "cellLimitExceeded"
+    }
+  },
+  "programa": "Algoritmo P\nDefinir s Como Cadena <- \"\";\nDefinir i, n Como Entero;\nn <- 0;\nPara i <- 1 Hasta 2000 Hacer\ns <- \"ñandú\" + \"s\";\nSi CaracterEn(s, 5) = 's' Entonces\nn <- n + 1;\nFinSi\nFinPara\nEscribir n;\nFinAlgoritmo\n",
+  "perfil_base": "es",
+  "limites": {
+    "celdas": 3
+  }
+}
+```
+
+```caso
+{
+  "id": "C55",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 126 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 126 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 126
+  },
+  "espera": {
+    "salida": "{{lexema:jsonKindArray}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C56",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 127 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 127 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 126
+  },
+  "espera": {
+    "salida": "{{lexema:jsonErrorCodeDepthExceeded}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C57",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 127 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 127 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 127
+  },
+  "espera": {
+    "salida": "{{lexema:jsonKindArray}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C58",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 128 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 128 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 127
+  },
+  "espera": {
+    "salida": "{{lexema:jsonErrorCodeDepthExceeded}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C59",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 128 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 128 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 128
+  },
+  "espera": {
+    "salida": "{{lexema:jsonKindArray}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C60",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 129 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 129 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 128
+  },
+  "espera": {
+    "salida": "{{lexema:jsonErrorCodeDepthExceeded}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C61",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 129 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 129 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 129
+  },
+  "espera": {
+    "salida": "{{lexema:jsonKindArray}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C62",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 130 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 130 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 129
+  },
+  "espera": {
+    "salida": "{{lexema:jsonErrorCodeDepthExceeded}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C63",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 4096 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 4096 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 4096
+  },
+  "espera": {
+    "salida": "{{lexema:jsonKindArray}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C64",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 4097 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 4097 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 4096
+  },
+  "espera": {
+    "salida": "{{lexema:jsonErrorCodeDepthExceeded}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C65",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 4096 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 4096 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 5000
+  },
+  "espera": {
+    "salida": "{{lexema:jsonKindArray}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C66",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 4097 Hacer\ntexto <- Concatenar(\"[\", Concatenar(texto, \"]\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"\";\ndefine level as integer;\nfor level <- 1 to 4097 do\ntext <- concat(\"[\", concat(text, \"]\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 5000
+  },
+  "espera": {
+    "salida": "{{lexema:jsonErrorCodeDepthExceeded}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C67",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"0\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 128 Hacer\ntexto <- Concatenar(\"{\\\"a\\\":\", Concatenar(texto, \"}\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"0\";\ndefine level as integer;\nfor level <- 1 to 128 do\ntext <- concat(\"{\\\"a\\\":\", concat(text, \"}\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 128
+  },
+  "espera": {
+    "salida": "{{lexema:jsonKindObject}}\n",
+    "terminacion": "completed"
+  }
+}
+```
+
+```caso
+{
+  "id": "C68",
+  "regla": "R12",
+  "perfiles": [
+    "es",
+    "en"
+  ],
+  "origen": "derivado",
+  "operacion": "execute",
+  "programas": {
+    "es": "Algoritmo P\nDefinir texto Como Cadena <- \"0\";\nDefinir nivel Como Entero;\nPara nivel <- 1 Hasta 129 Hacer\ntexto <- Concatenar(\"{\\\"a\\\":\", Concatenar(texto, \"}\"));\nFinPara\nSegun AnalizarJson(texto) Hacer\nExito(document): Escribir document.Tipo();\nError(problem): Escribir problem.Codigo;\nFinSegun\nFinAlgoritmo\n",
+    "en": "algorithm P\ndefine text as string <- \"0\";\ndefine level as integer;\nfor level <- 1 to 129 do\ntext <- concat(\"{\\\"a\\\":\", concat(text, \"}\"));\nendFor\nswitch parseJson(text) do\nsuccess(document): write document.kind();\nfailure(problem): write problem.code;\nendSwitch\nendAlgorithm\n"
+  },
+  "limites": {
+    "max_json_depth": 128
+  },
+  "espera": {
+    "salida": "{{lexema:jsonErrorCodeDepthExceeded}}\n",
+    "terminacion": "completed"
   }
 }
 ```

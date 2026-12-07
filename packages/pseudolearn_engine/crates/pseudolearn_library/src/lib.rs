@@ -19,12 +19,15 @@ mod http_operations;
 mod json_build;
 mod json_local_views;
 mod json_parse;
-mod json_parse_strings;
 mod json_positions;
 mod json_query;
 mod json_source;
 mod json_source_scan;
+mod json_syntax_error;
 mod json_text;
+mod json_validation;
+mod json_validation_scalars;
+mod json_validation_strings;
 mod local_operations;
 mod math;
 mod precision;
@@ -67,7 +70,11 @@ mod date_time_tests;
 #[cfg(test)]
 mod decimal_format_tests;
 #[cfg(test)]
+mod json_build_tests;
+#[cfg(test)]
 mod json_local_views_tests;
+#[cfg(test)]
+mod json_parse_regression_tests;
 #[cfg(test)]
 mod json_parse_tests;
 #[cfg(test)]
@@ -75,9 +82,17 @@ mod json_positions_tests;
 #[cfg(test)]
 mod json_query_tests;
 #[cfg(test)]
+mod json_source_scan_tests;
+#[cfg(test)]
 mod json_source_tests;
 #[cfg(test)]
 mod json_text_tests;
+#[cfg(test)]
+mod json_validation_scalars_tests;
+#[cfg(test)]
+mod json_validation_strings_tests;
+#[cfg(test)]
+mod json_validation_tests;
 #[cfg(test)]
 mod text_case_tests;
 #[cfg(test)]

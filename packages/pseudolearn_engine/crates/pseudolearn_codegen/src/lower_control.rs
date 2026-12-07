@@ -135,7 +135,7 @@ fn lower_return(
         .ins()
         .store(MemFlagsData::trusted(), released, context, offset);
     if instruction.operands.is_empty() {
-        lowering.builder.ins().return_(&[]);
+        crate::lowering::emit_return_zero(lowering);
     } else {
         let value = operand_value(lowering, instruction, 0)?;
         lowering.builder.ins().return_(&[value]);

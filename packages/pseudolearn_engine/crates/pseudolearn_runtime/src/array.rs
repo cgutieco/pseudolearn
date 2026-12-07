@@ -18,17 +18,16 @@ pub fn new_array(
     if dimensions.is_empty() {
         return Err(MemoryError::Internal);
     }
-    if dimensions.len() > usize::from(u8::MAX) {
-        return Err(MemoryError::Resource);
-    }
     let dimensions = dimensions
         .iter()
         .map(|dimension| u64::try_from(*dimension).map_err(|_| MemoryError::NegativeSize))
         .collect::<Result<Vec<_>, _>>()?;
     let total = element_count(&dimensions)?;
+    let cells = total.checked_add(1).ok_or(MemoryError::CellLimit)?;
+    heap.prepare(cells, roots)?;
+    let rank = u8::try_from(dimensions.len()).map_err(|_| MemoryError::Resource)?;
     let elements = usize::try_from(total).map_err(|_| MemoryError::Resource)?;
-    let rank = u32::try_from(dimensions.len()).map_err(|_| MemoryError::Resource)?;
-    let payload = array_elements_start_offset(rank);
+    let payload = array_elements_start_offset(u32::from(rank));
     let request = AllocationRequest {
         shape: Shape::Array {
             element,
@@ -36,23 +35,21 @@ pub fn new_array(
         },
         payload,
         elements,
-        auxiliary: integer_mask_words(element, elements)?,
-        cells: total.checked_add(1).ok_or(MemoryError::Resource)?,
+        auxiliary: integer_mask_words(element, elements),
+        cells,
         literal: false,
     };
-    let handle = heap.allocate(request, roots)?;
+    let handle = heap.allocate_admitted(request)?;
     initialize_array(heap, handle, (element, elements, payload), &dimensions)?;
     Ok(handle)
 }
 
-fn integer_mask_words(element: ValueKind, elements: usize) -> Result<usize, MemoryError> {
-    if element != ValueKind::Integer || elements == 0 {
-        return Ok(0);
+fn integer_mask_words(element: ValueKind, elements: usize) -> usize {
+    if element == ValueKind::Integer {
+        elements.div_ceil(64)
+    } else {
+        0
     }
-    elements
-        .checked_add(63)
-        .and_then(|count| count.checked_div(64))
-        .ok_or(MemoryError::Resource)
 }
 
 fn initialize_array(
@@ -197,7 +194,7 @@ fn element_count(dimensions: &[u64]) -> Result<u64, MemoryError> {
         0
     } else {
         dimensions.iter().try_fold(1_u64, |total, extent| {
-            total.checked_mul(*extent).ok_or(MemoryError::Resource)
+            total.checked_mul(*extent).ok_or(MemoryError::CellLimit)
         })?
     })
 }

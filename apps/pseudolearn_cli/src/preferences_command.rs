@@ -40,7 +40,7 @@ pub fn execute_preferences(options: &CliOptions, arguments: &[String]) -> Result
 
     save_preference_language(choice)?;
     let message = preference_saved(&options.interface_language, choice);
-    print!("{message}");
+    crate::standard_streams::write_report(&options.interface_language, &message)?;
     Ok(0)
 }
 

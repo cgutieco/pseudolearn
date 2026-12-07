@@ -243,3 +243,20 @@ fn zero_limit_rejects_the_first_spawn_and_default_limit_is_4096() {
     };
     assert_eq!(agenda.spawn(scope), Err(TaskAgendaError::LimitExceeded));
 }
+
+#[test]
+fn only_a_running_task_with_another_one_ready_may_yield() {
+    let (mut agenda, root) = TaskAgenda::with_running_root();
+    assert!(!agenda.may_yield(root));
+    let Ok(scope) = agenda.create_scope(root) else {
+        return;
+    };
+    assert_eq!(agenda.spawn(scope), Ok(TaskId(1)));
+    assert_eq!(agenda.spawn(scope), Ok(TaskId(2)));
+    assert!(agenda.may_yield(root));
+    assert!(!agenda.may_yield(TaskId(1)));
+    assert!(!agenda.may_yield(TaskId(9)));
+    assert_eq!(agenda.cancellation().request(TaskId(1)), Ok(true));
+    assert_eq!(agenda.cancellation().begin_cleanup(TaskId(1)), Ok(()));
+    assert!(!agenda.may_yield(TaskId(1)));
+}

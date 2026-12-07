@@ -73,6 +73,25 @@ flowchart LR
 - `negotiate` declara la edición 2027 y solo anuncia capacidades implementadas (`supported_capabilities`).
 - `ApiSession::call` responde `{"value": …}` o un fallo tipado (`ApiError`); un pánico interno se captura y se
   informa como `internalFault`.
+- La terminación `failed`, el evento `failure` y el diagnóstico de una ejecución usan el mismo `trap.code`, que la VM
+  ya normalizó al catálogo en `VmTrap::new`; la API solo lo resuelve a `DiagnosticCode` para presentar el mensaje.
+- `objetos` de la vista de estado es el cierre de lo publicado, no la lista de bloques del montón (`state_objects`).
+  Parte de las variables y receptores de los marcos de la tarea en ejecución, más el dueño de cada celda de arreglo o
+  campo a la que apunta un parámetro por referencia, y sigue solo las referencias que la vista
+  muestra como `{ref}`: campos, celdas, elementos y entradas de colección. Las claves van en orden creciente de
+  identidad. Así la vista no depende del límite de celdas ni de cuándo recolecta el montón, que puede reutilizar
+  direcciones de basura ya barrida. No se reutiliza el marcado del recolector por dos motivos: publicaría elementos
+  retenidos en canales, tareas y continuaciones, y sus raíces dependen de la vivacidad que calcula el compilador.
+- Un parámetro por referencia publica su destino: `{marco, variable}`, `{ref, indice}` (posición por filas) o
+  `{ref, campo}`. `query_frame`, `query_variables` y las páginas de variables añaden junto a `alias` el valor actual y su
+  `tipo`, para que un depurador lo muestre sin otra consulta; el estado completo lleva solo el destino.
+- Las consultas por identidad (`query_object`, `query_array_slice` y `query_page` sobre `array_cells` u
+  `object_fields`) solo resuelven identidades de ese conjunto en el evento y la tarea pedidos; cualquier otra es un
+  error de uso. Cada consulta busca la identidad a lo ancho desde las raíces y se detiene al encontrarla: no construye
+  las vistas de los marcos (`state_roots` lee solo los registros de referencia), y el objeto buscado nunca se recorre
+  por dentro, así que paginar una colección visible no depende de su tamaño. El peor caso es O(marcos + referencias
+  publicadas). Una colección solo se recorre si su clave o su valor puede ser un objeto, y un arreglo, si su elemento es
+  una referencia.
 - Sin `unsafe`; la salida es determinista.
 
 ## Comandos útiles

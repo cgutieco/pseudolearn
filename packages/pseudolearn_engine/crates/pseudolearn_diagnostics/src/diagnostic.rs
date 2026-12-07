@@ -8,7 +8,6 @@ pub enum DiagnosticClass {
     Lexical,
     Syntactic,
     Semantic,
-    Resource,
     Runtime,
     Internal,
 }
@@ -19,7 +18,6 @@ impl DiagnosticClass {
             Self::Lexical => "lexical",
             Self::Syntactic => "syntax",
             Self::Semantic => "semantic",
-            Self::Resource => "resource",
             Self::Runtime => "runtime",
             Self::Internal => "internal",
         }

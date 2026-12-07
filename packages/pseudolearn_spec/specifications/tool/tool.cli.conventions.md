@@ -5,10 +5,17 @@
   "titulo": "Convenciones de la CLI",
   "dominio": "herramienta",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "duenos": [
     "responsable-herramientas"
   ],
+  "cambio": {
+    "clase": "ampliacion",
+    "impacto_usuarios": "Si el lector cierra antes de tiempo la salida estándar o la de error, por ejemplo con pseudo ejecutar p.pseudo | head -1, la CLI ya no aborta. Si no puede escribir la salida del programa, la ejecución termina con executionResourcesExhausted y código 1; la salida propia de una orden se interrumpe en silencio con el código que ya le correspondía, y una sesión de protocolo termina en silencio con código 1.",
+    "impacto_implementaciones": "Toda escritura en los flujos estándar comprueba su resultado. Si falla la de la salida del programa, la ejecución se detiene sin más efectos y se informa executionResourcesExhausted sin posición. Si falla la de la salida propia de la orden, se interrumpe sin mensaje cuando el lector cerró el flujo y es un error operativo en cualquier otro caso. Un fallo al escribir en la salida de error se descarta.",
+    "justificacion": "La CLI abortaba con un pánico y con el código 101, que D1 no declara, cuando el lector de una tubería la cerraba.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "sujetos": [
     "cli"
   ],
@@ -1187,5 +1194,23 @@ Cada caso cli declara su entorno completo: el sujeto ejecuta pseudo con exactame
       "p.pseudo": "// header\nvariant Shape\ncase Dot\nendVariant\nalgorithm P\nwrite 1;\nendAlgorithm\n"
     }
   }
+}
+```
+
+## Flujos cerrados
+
+Una orden puede escribir en una tubería cuyo lector ya terminó. La CLI no aborta por ello: distingue la salida del
+programa, cuya pérdida termina la ejecución, de la salida propia de la orden, que se interrumpe sin cambiar el resultado.
+
+```regla
+{
+  "id": "R11",
+  "fuerza": "DEBE",
+  "clase": "semantica",
+  "texto": "Ninguna orden aborta ni termina por una señal porque la salida estándar o la de error dejen de aceptar escritura. Si pseudo ejecutar, sin --editor, no puede escribir la salida del programa en la salida estándar o en la de error, la ejecución termina sin más efectos por agotamiento de un recurso del anfitrión: intenta escribir executionResourcesExhausted en la salida de error con la plantilla diagnosticErrorWithoutPosition y el código de salida es 1. Si una orden no puede escribir su propia salida (ayuda, informes, listados, diagnósticos de comprobar o el JSON de --json) porque el lector cerró el flujo, deja de escribir en él y termina sin más mensajes con el código que le correspondía por R5; cualquier otro fallo al escribir esa salida es un error operativo (código 3). En las órdenes que hablan un protocolo por los flujos estándar (lsp, dap, mcp y ejecutar --editor), que el lector cierre la salida estándar es la desconexión del interlocutor: la sesión termina sin más efectos ni mensajes y con código 1. Un mensaje que no se puede escribir en la salida de error se descarta.",
+  "verificacion": [
+    "estructural"
+  ],
+  "justificacion": "El esquema de casos cli conecta la salida estándar y la de error a capturas que siempre se leen, así que ningún caso puede cerrarlas. Lo verifica una prueba de caja negra de la CLI con una tubería sin lector."
 }
 ```

@@ -8,13 +8,14 @@ use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
 use cranelift_frontend::Switch;
 use pseudolearn_aot_rt::STATUS_UNWIND;
-use pseudolearn_ir::{Block, BlockId, InstructionId, IrType, Operand, Operation};
+use pseudolearn_ir::{Block, BlockId, Function, InstructionId, IrType, Operand, Operation};
 use std::collections::HashMap;
 
 pub(crate) struct Unwinding {
     pub(crate) depth: Option<Value>,
     pub(crate) landings: Vec<BlockId>,
     pub(crate) indices: HashMap<InstructionId, u32>,
+    pub(crate) guarded_yields: HashMap<InstructionId, InstructionId>,
 }
 
 pub(crate) fn landing_index(
@@ -25,6 +26,39 @@ pub(crate) fn landing_index(
         .unwinding
         .as_ref()
         .and_then(|unwinding| unwinding.indices.get(&instruction).copied())
+}
+
+pub(crate) fn guarded_landing(lowering: &Lowering<'_, '_>, yielded: InstructionId) -> Option<u32> {
+    let unwinding = lowering.unwinding.as_ref()?;
+    let point = unwinding.guarded_yields.get(&yielded)?;
+    unwinding.indices.get(point).copied()
+}
+
+pub(crate) fn deferred_to_yield(lowering: &Lowering<'_, '_>, point: InstructionId) -> bool {
+    lowering.unwinding.as_ref().is_some_and(|unwinding| {
+        unwinding
+            .guarded_yields
+            .values()
+            .any(|guarded| *guarded == point)
+    })
+}
+
+fn guarded_yields(function: &Function) -> HashMap<InstructionId, InstructionId> {
+    let operation = |instruction: &InstructionId| function.columns.operation(*instruction);
+    function
+        .blocks
+        .iter()
+        .flat_map(|block| block.instructions.windows(2))
+        .filter_map(|pair| match pair {
+            [point, yielded]
+                if operation(point) == Some(Operation::TaskCancelPoint)
+                    && operation(yielded) == Some(Operation::TaskYieldCheck) =>
+            {
+                Some((*yielded, *point))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 pub(crate) fn prepare(lowering: &mut Lowering<'_, '_>) {
@@ -60,6 +94,7 @@ pub(crate) fn prepare(lowering: &mut Lowering<'_, '_>) {
         depth: None,
         landings,
         indices,
+        guarded_yields: guarded_yields(function),
     });
     declare_variables(lowering);
     lowering.scope = crate::dominated_facts::Scope::isolated();

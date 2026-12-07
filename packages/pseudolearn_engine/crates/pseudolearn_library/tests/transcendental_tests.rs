@@ -105,3 +105,21 @@ fn power_traps_undefined_and_overflowing_results() {
     assert_eq!(real_power(f64::NAN, 2.0), Err(LibraryError::NonFiniteInput));
     assert_eq!(real_power(1.0, 1.0e300), Ok(1.0));
 }
+
+#[test]
+fn powers_past_the_exact_limit_round_correctly() {
+    assert_eq!(bits(real_power(3.0, 35.0)), Ok(0x4366_37ED_9B26_12F3));
+    assert_eq!(bits(real_power(9.0, 35.5)), Ok(0x46F7_23EC_AF7C_EB06));
+    assert_eq!(
+        bits(real_power(1.0 + f64::EPSILON, 316.0)),
+        Ok(0x3FF0_0000_0000_013C)
+    );
+    assert_eq!(real_power(3.0, -2.0), Ok(1.0 / 9.0));
+}
+
+#[test]
+fn huge_arguments_near_a_quarter_turn_round_correctly() {
+    let argument = 6_381_956_970_095_103.0 * 2_f64.powi(797);
+    assert_eq!(sine(argument), Ok(1.0));
+    assert_eq!(cosine(argument), Ok(-4.687_165_924_254_628e-19));
+}

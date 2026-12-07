@@ -40,12 +40,18 @@ mod process_report;
 mod quoted_text;
 mod random;
 mod session;
+mod signal_disposition;
+#[cfg(test)]
+mod signal_disposition_tests;
 mod snapshot;
 mod text;
 pub use quoted_text::rt_aot_text_quote;
 mod task_baton;
 mod task_blocking;
 mod task_channels;
+mod task_cleanup_check;
+#[cfg(test)]
+mod task_cleanup_check_tests;
 mod task_completion;
 mod task_deadlock;
 mod task_effect_await;
@@ -60,11 +66,14 @@ mod task_switch;
 mod task_threads;
 mod task_values;
 mod trap;
+#[cfg(test)]
+mod trap_tests;
 pub use pseudolearn_runtime::TASK_QUANTUM;
 pub use task_channels::{
     CHANNEL_CLOSE, CHANNEL_NEW, CHANNEL_RECEIVE, CHANNEL_SELECT, CHANNEL_SELECTED_PRESENT,
     CHANNEL_SEND, rt_aot_task_channel,
 };
+pub use task_cleanup_check::rt_aot_task_cleanup_check;
 pub use task_effect_await::rt_aot_effect_await;
 pub use task_entries::{
     rt_aot_task_await, rt_aot_task_scope_join, rt_aot_task_scope_open, rt_aot_task_spawn,

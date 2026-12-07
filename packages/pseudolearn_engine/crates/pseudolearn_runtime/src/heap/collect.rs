@@ -12,9 +12,7 @@ impl Heap {
 
     pub(super) fn marked_cells(&self, reachable: &MarkSet) -> Result<u64, MemoryError> {
         reachable.handles.iter().try_fold(0_u64, |total, handle| {
-            total
-                .checked_add(self.block(*handle)?.cells)
-                .ok_or(MemoryError::Resource)
+            Ok(total.saturating_add(self.block(*handle)?.cells))
         })
     }
 

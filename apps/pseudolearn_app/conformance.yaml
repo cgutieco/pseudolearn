@@ -47,16 +47,16 @@ vinculos:
   - regla: APP.EXEC.CONFIGURATION@1.0.0#R2
     verificacion: ejecutor
     estado: cumple
-  - regla: APP.EXEC.SNAPSHOT-VIEW@1.0.0#R1
+  - regla: APP.EXEC.SNAPSHOT-VIEW@1.1.0#R1
     verificacion: ejecutor
     estado: cumple
-  - regla: APP.EXEC.SNAPSHOT-VIEW@1.0.0#R2
+  - regla: APP.EXEC.SNAPSHOT-VIEW@1.1.0#R2
     verificacion: ejecutor
     estado: cumple
-  - regla: APP.EXEC.SNAPSHOT-VIEW@1.0.0#R3
+  - regla: APP.EXEC.SNAPSHOT-VIEW@1.1.0#R3
     verificacion: ejecutor
     estado: cumple
-  - regla: APP.EXEC.SNAPSHOT-VIEW@1.0.0#R4
+  - regla: APP.EXEC.SNAPSHOT-VIEW@1.1.0#R4
     verificacion: ejecutor
     estado: cumple
   - regla: APP.EDITOR.COMPLETION@1.0.0#R1

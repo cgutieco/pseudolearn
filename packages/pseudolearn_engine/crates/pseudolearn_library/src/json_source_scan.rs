@@ -44,6 +44,35 @@ pub fn scan_object_fields(source: &str) -> Result<Vec<ObjectFieldSpan>, MemoryEr
     }
 }
 
+#[derive(Debug, Eq, PartialEq)]
+pub struct ArrayElementSpan {
+    pub start: usize,
+    pub end: usize,
+}
+
+pub fn scan_array_elements(source: &str) -> Result<Vec<ArrayElementSpan>, MemoryError> {
+    let bytes = source.as_bytes();
+    if bytes.first() != Some(&b'[') || bytes.last() != Some(&b']') {
+        return Err(MemoryError::Internal);
+    }
+    let mut elements = Vec::new();
+    let mut cursor = skip_whitespace(bytes, 1)?;
+    if bytes.get(cursor) == Some(&b']') {
+        return Ok(elements);
+    }
+    loop {
+        let end = scan_value_end(bytes, cursor)?;
+        elements.try_reserve(1).map_err(|_| MemoryError::Resource)?;
+        elements.push(ArrayElementSpan { start: cursor, end });
+        cursor = skip_whitespace(bytes, end)?;
+        match bytes.get(cursor) {
+            Some(b',') => cursor = skip_whitespace(bytes, advance(cursor, 1)?)?,
+            Some(b']') => return Ok(elements),
+            _ => return Err(MemoryError::Internal),
+        }
+    }
+}
+
 fn scan_value_end(bytes: &[u8], start: usize) -> Result<usize, MemoryError> {
     match bytes.get(start) {
         Some(b'"') => scan_string_end(bytes, start),

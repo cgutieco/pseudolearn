@@ -141,3 +141,50 @@ fn every_function_is_inspected_in_module_order() -> Result<(), String> {
     );
     Ok(())
 }
+
+const GUARDED_LOOP: &str = "module P es
+func suspendible @Spin() -> unit {
+b0() mass 0:
+  jump b1()
+b1() mass 1:
+  stmt.enter @2:1-2:2
+  stmt.exit @2:1-2:2
+  jump b3()
+b2() mass 0:
+  return @3:1-3:2
+b3() mass 0:
+  task.cancel_point b2()
+  task.yield_check @2:1-2:2
+  jump b1()
+}
+func suspendible @main() -> unit {
+b0() mass 0:
+  return @4:1-4:2
+}
+";
+
+fn guarded_loop() -> Result<CompiledObject, String> {
+    let module = parse_module(GUARDED_LOOP).map_err(|error| format!("{error:?}"))?;
+    let triple = target_lexicon::Triple::from_str("x86_64-unknown-linux-musl")
+        .map_err(|error| error.to_string())?;
+    compile_module_to_object(&module, &TargetConfig::for_triple(triple).with_inspection())
+        .map_err(|error| error.to_string())
+}
+
+#[test]
+fn a_cancel_point_guarding_a_yield_is_registered_only_on_the_yield_path() -> Result<(), String> {
+    let object = guarded_loop()?;
+    let called = called_entries(&object.bytes, 0)?;
+    for entry in [
+        "rt_aot_task_cancel_point",
+        "rt_aot_task_yield",
+        "rt_aot_task_land",
+    ] {
+        assert!(called.contains(entry), "{entry} in {called:?}");
+    }
+    let clif = object.inspection.first().ok_or("missing inspection")?;
+    let first_call = clif.find("= call ").ok_or("missing call")?;
+    let first_cold = clif.find(" cold:").ok_or("missing cold block")?;
+    assert!(first_cold < first_call, "{clif}");
+    Ok(())
+}

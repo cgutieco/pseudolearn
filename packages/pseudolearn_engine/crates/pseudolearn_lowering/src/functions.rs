@@ -21,6 +21,7 @@ pub fn lower_function(
     let return_type = lower_type(function.result, module);
     let resolved_name = function_name(function, module);
     let mut builder = FunctionBuilder::new(resolved_name, return_type.clone());
+    builder.cancellable = function.suspendible && function.kind != FunctionKind::Main;
     let mut environment = VariableEnvironment::new();
     let entry_block = builder.create_block();
     builder.set_current_block(entry_block);
@@ -51,6 +52,7 @@ fn finish_function(
     function: &HirFunction,
     source: &SourceText,
 ) -> Function {
+    let landings = builder.yield_landings;
     let mut lowered = Function {
         suspendible: function.suspendible || function.kind == FunctionKind::Main,
         declaration_span: crate::spans::header_span(function.span, source),
@@ -60,7 +62,7 @@ fn finish_function(
         columns: builder.columns,
         blocks: builder.blocks,
     };
-    crate::yield_points::insert(&mut lowered);
+    crate::yield_points::insert(&mut lowered, &landings);
     crate::continuation_blocks::partition(&mut lowered);
     lowered
 }
@@ -231,15 +233,18 @@ fn promote_parameter(
     if !is_reference && crate::address_taken::contains(local_id, context.expression_context.module)
     {
         let cell = context.builder.next_value();
-        let local_type = usize::try_from(local_id.0)
+        let local = usize::try_from(local_id.0)
             .ok()
-            .and_then(|index| context.expression_context.module.locals.get(index))
+            .and_then(|index| context.expression_context.module.locals.get(index));
+        let local_type = local
             .map(|local| lower_type(local.type_id, context.expression_context.module))
             .unwrap_or(IrType::Unit);
+        let span =
+            local.and_then(|local| resolve_span(local.span, context.expression_context.source));
         context.builder.emit_with_target(
             pseudolearn_ir::Operation::CellLocal,
             vec![pseudolearn_ir::Operand::Type(local_type)],
-            (Some(cell), None),
+            (Some(cell), span),
         );
         context.builder.emit_void(
             pseudolearn_ir::Operation::CellStore,

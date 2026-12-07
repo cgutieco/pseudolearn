@@ -15,7 +15,7 @@ b0() mass 0:
 }
 func @local_cell() -> i64 {
 b0() mass 0:
-  %0 = cell.local i64
+  %0 = cell.local i64 @1:1-1:2
   %1 = const.i64 5
   cell.store %0, %1
   call @bump(%0) @3:1-3:5
@@ -25,7 +25,7 @@ b0() mass 0:
 }
 func @unset_local() -> i64 {
 b0() mass 0:
-  %0 = cell.local i64
+  %0 = cell.local i64 @1:1-1:2
   call @bump(%0) @6:1-6:5
   %1 = cell.load %0 @7:1-7:5
   return %1
@@ -47,14 +47,14 @@ b0() mass 0:
   %0 = object.new Counter @12:1-12:5
   %1 = const.i64 20
   object.store %0, value, %1
-  %2 = cell.field %0, value
+  %2 = cell.field %0, value @13:1-13:5
   call @bump(%2) @13:1-13:5
   %3 = object.load %0, value @14:1-14:5
   return %3
 }
 func @real_cell() -> f64 {
 b0() mass 0:
-  %0 = cell.local f64
+  %0 = cell.local f64 @1:1-1:2
   %1 = const.f64 0.25
   cell.store %0, %1
   %2 = cell.load %0 @15:1-15:5
@@ -62,13 +62,13 @@ b0() mass 0:
 }
 func @unset_real_cell() -> f64 {
 b0() mass 0:
-  %0 = cell.local f64
+  %0 = cell.local f64 @1:1-1:2
   %1 = cell.load %0 @16:1-16:5
   return %1
 }
 func @boolean_cell() -> bool {
 b0() mass 0:
-  %0 = cell.local bool
+  %0 = cell.local bool @1:1-1:2
   %1 = const.bool true
   cell.store %0, %1
   %2 = cell.load %0 @17:1-17:5
@@ -76,7 +76,7 @@ b0() mass 0:
 }
 func @text_cell(%0: i64) -> i64 {
 b0() mass 0:
-  %1 = cell.local str
+  %1 = cell.local str @1:1-1:2
   %2 = const.str \"ab\"
   %3 = const.str \"cd\"
   %4 = text.concat %2, %3 @18:1-18:5
@@ -185,7 +185,7 @@ static RETIRED_HARNESS: OnceLock<Result<crate::support::Harness, Failure>> = Onc
 const RETIRED_CELLS: &str = "module P es
 func @allocate() -> unit {
 b0() mass 0:
-  %0 = cell.local array<i64, 1>
+  %0 = cell.local array<i64, 1> @1:1-1:2
   %1 = const.i64 16
   %2 = array.new array<i64, 1>, %1 @1:1-1:5
   cell.store %0, %2

@@ -18,7 +18,7 @@ pub fn execute_ir(options: &CliOptions, paths: &[String]) -> Result<i32, CliErro
 
     match compile_source_to_ir(&content, &vocabulary) {
         Ok(canonical_ir) => {
-            print!("{canonical_ir}");
+            crate::standard_streams::write_report(&options.interface_language, &canonical_ir)?;
             Ok(0)
         }
         Err(diagnostics) => {
@@ -51,6 +51,6 @@ fn render_error_diagnostics(
     for diagnostic in diagnostics {
         let formatted =
             format_diagnostic_report(interface_language, file_path, Some(content), diagnostic);
-        eprint!("{formatted}");
+        crate::standard_streams::write_error(&formatted);
     }
 }

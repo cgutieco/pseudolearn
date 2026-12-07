@@ -13,6 +13,7 @@ pub extern "C" fn rt_aot_read(context: *mut AotRuntimeContext, site: u32, kind: 
 }
 
 fn read_value(entry: &mut Entry<'_>, kind: u32) -> Result<u64, Trap> {
+    crate::output::publish_output(entry)?;
     loop {
         let line = obtain_line(entry.engine)?;
         if let Some(word) = convert(entry, kind, &line)? {
@@ -58,8 +59,7 @@ fn convert(entry: &mut Entry<'_>, kind: u32, text: &str) -> Result<Option<u64>, 
         KIND_BOOLEAN => boolean_word(text),
         KIND_CHARACTER => single_character(text),
         KIND_REFERENCE => {
-            let points =
-                u64::try_from(text.chars().count()).map_err(|_| Trap::named("resourceLimit"))?;
+            let points = u64::try_from(text.chars().count()).unwrap_or(u64::MAX);
             let roots = entry.allocation_roots(pseudolearn_runtime::text_cells(points)?)?;
             let handle = new_text(&mut entry.engine.heap, text, false, &roots)?;
             Some(u64::from(handle.0))

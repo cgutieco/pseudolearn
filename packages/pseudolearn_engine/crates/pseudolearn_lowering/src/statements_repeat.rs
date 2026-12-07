@@ -160,6 +160,9 @@ fn finish_iteration(
         let condition_value =
             evaluate_repeat_condition(condition, condition_span, body_environment, context);
         finish_body_scope(body_environment, context);
+        let builder = &mut *context.builder;
+        let source = context.expression_context;
+        crate::yield_landings::register(source, body_environment, builder, condition_span);
         emit_repeat_branch(
             condition_value,
             (exit_block, body_header),

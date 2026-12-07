@@ -1,12 +1,11 @@
 #![forbid(unsafe_code)]
 
 use crate::Fault;
-use crate::evaluate::INVALID_BYTECODE;
+use crate::evaluate::{INVALID_BYTECODE, RESOURCES_EXHAUSTED};
 use crate::load::{Definition, Move, Sentinel};
 use crate::machine::{Flow, Machine};
 
 const UNINITIALIZED: Fault = "uninitializedVariableRead";
-const RESOURCE_LIMIT: Fault = "resourceLimit";
 
 impl Machine<'_> {
     #[inline(always)]
@@ -186,25 +185,25 @@ impl Machine<'_> {
         if scalar_end > self.scalars.len() {
             let length = scalar_end
                 .checked_next_power_of_two()
-                .ok_or(RESOURCE_LIMIT)?;
+                .ok_or(RESOURCES_EXHAUSTED)?;
             let additional = length.saturating_sub(self.scalars.len());
             self.scalars
                 .try_reserve_exact(additional)
-                .map_err(|_| RESOURCE_LIMIT)?;
+                .map_err(|_| RESOURCES_EXHAUSTED)?;
             self.defined
                 .try_reserve_exact(additional)
-                .map_err(|_| RESOURCE_LIMIT)?;
+                .map_err(|_| RESOURCES_EXHAUSTED)?;
             self.scalars.resize(length, 0);
             self.defined.resize(length, false);
         }
         if reference_end > self.references.len() {
             let length = reference_end
                 .checked_next_power_of_two()
-                .ok_or(RESOURCE_LIMIT)?;
+                .ok_or(RESOURCES_EXHAUSTED)?;
             let additional = length.saturating_sub(self.references.len());
             self.references
                 .try_reserve_exact(additional)
-                .map_err(|_| RESOURCE_LIMIT)?;
+                .map_err(|_| RESOURCES_EXHAUSTED)?;
             self.references.resize(length, 0);
         }
         Ok(())

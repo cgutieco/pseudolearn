@@ -83,7 +83,13 @@ pub(crate) fn page(
         Some(cursor) => offset_of(cursor, binding)?,
         None => request.offset,
     };
-    let (elements, total) = elements(machine, request, offset)?;
+    let array = (request.query == "array_cells")
+        .then(|| published_array(machine, request.target))
+        .transpose()?;
+    let (elements, total) = match array {
+        Some(array) => array_cells(machine, request, (array, offset))?,
+        None => elements(machine, request, offset)?,
+    };
     if offset > total {
         return Err(usage("invalid page offset"));
     }
@@ -91,10 +97,10 @@ pub(crate) fn page(
     let truncated = end < total;
     let next_cursor = truncated.then(|| format!("{binding:016x}.{end:x}"));
     let mut response = json!({"elements":elements,"truncated":truncated,"next_cursor":next_cursor,"total":total,"values_read":elements.len()});
-    if let (true, Some(fields)) = (request.query == "array_cells", response.as_object_mut()) {
+    if let (Some(array), Some(fields)) = (array, response.as_object_mut()) {
         fields.insert(
             "dimensions".to_owned(),
-            json!(array_dimensions(machine, request.target)?),
+            json!(array_dimensions(machine, array)?),
         );
     }
     if let Some(fields) = response.as_object_mut() {
@@ -123,7 +129,6 @@ fn elements(
     offset: usize,
 ) -> Result<(Vec<Value>, usize), ApiError> {
     match request.query.as_str() {
-        "array_cells" => array_cells(machine, request, offset),
         "frame_variables" => {
             let (view, total) =
                 capture_frame_window(machine, target_index(request)?, (offset, request.page_size))
@@ -151,9 +156,9 @@ fn elements(
 fn array_cells(
     machine: &Machine<'_>,
     request: &PageRequest,
-    offset: usize,
+    (array, offset): (runtime::Handle, usize),
 ) -> Result<(Vec<Value>, usize), ApiError> {
-    let total = array_cell_count(machine, request.target)?;
+    let total = array_cell_count(machine, array)?;
     let length = request.page_size.min(total.saturating_sub(offset));
     let cells = capture_array_slice(
         machine,
@@ -167,27 +172,21 @@ fn array_cells(
     Ok((cells.iter().map(value).collect(), total))
 }
 
-fn array_dimensions(machine: &Machine<'_>, ordinal: u64) -> Result<Vec<u64>, ApiError> {
-    let heap = machine.heap();
-    let handle = runtime::live_allocation_handles(heap)
-        .into_iter()
-        .find(|handle| runtime::allocation_ordinal(heap, *handle) == Ok(ordinal))
-        .filter(|handle| runtime::is_array_allocation(heap, *handle))
-        .ok_or_else(|| usage("invalid array reference"))?;
-    runtime::array_dimensions(heap, handle)
+fn published_array(machine: &Machine<'_>, ordinal: u64) -> Result<runtime::Handle, ApiError> {
+    crate::state_objects::published_handle(machine, ordinal)
+        .filter(|handle| runtime::is_array_allocation(machine.heap(), *handle))
+        .ok_or_else(|| usage("invalid array reference"))
+}
+
+fn array_dimensions(machine: &Machine<'_>, handle: runtime::Handle) -> Result<Vec<u64>, ApiError> {
+    runtime::array_dimensions(machine.heap(), handle)
         .map(<[u64]>::to_vec)
         .map_err(|_| usage("invalid array reference"))
 }
 
-fn array_cell_count(machine: &Machine<'_>, ordinal: u64) -> Result<usize, ApiError> {
-    let heap = machine.heap();
-    let handle = runtime::live_allocation_handles(heap)
-        .into_iter()
-        .find(|handle| runtime::allocation_ordinal(heap, *handle) == Ok(ordinal))
-        .filter(|handle| runtime::is_array_allocation(heap, *handle))
-        .ok_or_else(|| usage("invalid array reference"))?;
-    let dimensions =
-        runtime::array_dimensions(heap, handle).map_err(|_| usage("invalid array reference"))?;
+fn array_cell_count(machine: &Machine<'_>, handle: runtime::Handle) -> Result<usize, ApiError> {
+    let dimensions = runtime::array_dimensions(machine.heap(), handle)
+        .map_err(|_| usage("invalid array reference"))?;
     dimensions
         .iter()
         .try_fold(1_usize, |total, dimension| {

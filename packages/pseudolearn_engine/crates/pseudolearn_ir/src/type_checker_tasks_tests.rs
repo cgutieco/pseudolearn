@@ -99,3 +99,31 @@ fn rejects_invalid_task_handles_and_incomplete_task_operations() {
         .is_err()
     );
 }
+
+fn cleanup_check(
+    operands: &[Operand],
+) -> Result<Option<IrType>, crate::type_checker_helpers::TypeError> {
+    let module = Module::new("task_module".to_owned(), "es".to_owned());
+    let type_of = |value| (value == ValueId(0)).then_some(IrType::I64);
+    check_instruction_types(Operation::TaskCleanupCheck, operands, type_of, &module)
+}
+
+#[test]
+fn cleanup_check_accepts_a_single_landing_without_arguments() {
+    let landing = Operand::BlockTarget {
+        target_block: crate::identities::BlockId(1),
+        arguments: Vec::new(),
+    };
+    assert_eq!(cleanup_check(&[landing]), Ok(Some(IrType::Unit)));
+}
+
+#[test]
+fn cleanup_check_rejects_arguments_values_and_missing_landings() {
+    let with_arguments = Operand::BlockTarget {
+        target_block: crate::identities::BlockId(1),
+        arguments: vec![ValueId(0)],
+    };
+    assert!(cleanup_check(&[with_arguments]).is_err());
+    assert!(cleanup_check(&[Operand::Value(ValueId(0))]).is_err());
+    assert!(cleanup_check(&[]).is_err());
+}

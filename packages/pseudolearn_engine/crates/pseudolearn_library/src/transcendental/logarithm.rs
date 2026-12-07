@@ -35,7 +35,7 @@ pub(crate) fn scaled_logarithm(
     let ratio = mantissa
         .subtract(&one)
         .divide(&mantissa.add(&one), precision)
-        .ok_or(LibraryError::PrecisionExhausted)?;
+        .ok_or(LibraryError::InvariantViolated)?;
     let series = OddPowerSeries {
         argument: &ratio,
         alternating: false,
@@ -62,12 +62,12 @@ fn normalized_mantissa(
         .ok_or(LibraryError::NonFiniteInput)?;
     let mut scale = precision
         .checked_sub(top)
-        .ok_or(LibraryError::PrecisionExhausted)?;
+        .ok_or(LibraryError::InvariantViolated)?;
     let square = significand.multiply(&significand);
     if square > Natural::power_of_two(top.saturating_mul(2).saturating_add(1)) {
         scale = scale
             .checked_sub(1)
-            .ok_or(LibraryError::PrecisionExhausted)?;
+            .ok_or(LibraryError::InvariantViolated)?;
         exponent = exponent
             .checked_add(1)
             .ok_or(LibraryError::NonFiniteInput)?;

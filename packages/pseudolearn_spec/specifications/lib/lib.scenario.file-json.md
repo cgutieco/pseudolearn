@@ -5,8 +5,15 @@
   "titulo": "Escenario integrador de archivo y JSON",
   "dominio": "biblioteca",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "duenos": ["responsable-lenguaje"],
+  "cambio": {
+    "clase": "editorial",
+    "impacto_usuarios": "Ninguno; el escenario compone las mismas reglas con el mismo comportamiento.",
+    "impacto_implementaciones": "Ninguno; la composición cita LIB.JSON en su versión 1.1.0, que precisa J3 y J7 sin cambiar lo que este escenario observa.",
+    "justificacion": "LIB.JSON subió de versión al precisar que max_json_depth solo rige AnalizarJson, y la composición cita sus reglas por versión exacta.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "sujetos": ["engine", "aot"],
   "resumen": "Composición de lectura de texto, análisis JSON, extracción, escritura, límites y cinta.",
   "titulo_en": "Integrated file and JSON scenario",
@@ -29,7 +36,7 @@
   "id": "R1",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "La composición usa LIB.IO@1.0.0#R2 y R4, LIB.JSON@1.0.0#J3, J4 y J7, ENG.EXEC.MODEL@1.0.0#R4 y ENG.EFFECT.TAPE@1.0.0#R5. Con lectura y escritura disponibles, lee entrada.json, analiza exactamente su texto, extrae nombre y visitas, y escribe en salida.json la representación compacta producida por TextoJson. Una entrada vacía produce FinInesperado en línea 1, columna 1 sin abrir salida.json; una escritura denegada por el sistema operativo produce PermisoDenegado sin modificar archivos; la cancelación del anfitrión mientras file_write_text está pendiente termina cancelled, libera los recursos y sella la cinta incomplete; una profundidad max_json_depth + 1 produce ProfundidadExcedida y no escribe el archivo de salida.",
+  "texto": "La composición usa LIB.IO@1.0.0#R2 y R4, LIB.JSON@1.1.0#J3, J4 y J7, ENG.EXEC.MODEL@1.0.0#R4 y ENG.EFFECT.TAPE@1.0.0#R5. Con lectura y escritura disponibles, lee entrada.json, analiza exactamente su texto, extrae nombre y visitas, y escribe en salida.json la representación compacta producida por TextoJson. Una entrada vacía produce FinInesperado en línea 1, columna 1 sin abrir salida.json; una escritura denegada por el sistema operativo produce PermisoDenegado sin modificar archivos; la cancelación del anfitrión mientras file_write_text está pendiente termina cancelled, libera los recursos y sella la cinta incomplete; una profundidad max_json_depth + 1 produce ProfundidadExcedida y no escribe el archivo de salida.",
   "verificacion": ["C1", "C2", "C3", "C4", "C5"]
 }
 ```

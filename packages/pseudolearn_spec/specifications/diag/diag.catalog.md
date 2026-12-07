@@ -5,10 +5,17 @@
   "titulo": "Catálogo bilingüe de diagnósticos",
   "dominio": "lenguaje",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "duenos": [
     "responsable-lenguaje"
   ],
+  "cambio": {
+    "clase": "ampliacion",
+    "impacto_usuarios": "Un programa que agota la memoria o un recurso del anfitrión sin alcanzar ningún límite configurado termina con executionResourcesExhausted en lugar de un fallo interno del motor.",
+    "impacto_implementaciones": "El catálogo exportado añade executionResourcesExhausted, de clase runtime; los consumidores que enumeran códigos lo reciben al regenerar.",
+    "justificacion": "El agotamiento de recursos de la ejecución no tenía código propio y terminaba como internalFault, que se reserva a defectos del motor.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  },
   "sujetos": [
     "engine",
     "cli"
@@ -2618,6 +2625,17 @@
       "tipos_argumentos": {
         "lexeme": "lexema"
       }
+    },
+    "executionResourcesExhausted": {
+      "mensajes": {
+        "es": "La ejecución agotó la memoria o un recurso del anfitrión que necesita",
+        "en": "The execution ran out of memory or of a host resource it needs"
+      },
+      "argumentos": [],
+      "politica": "A",
+      "severidad": "error",
+      "clase": "runtime",
+      "tipos_argumentos": {}
     },
     "internalFault": {
       "mensajes": {

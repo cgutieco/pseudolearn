@@ -5,7 +5,7 @@
   "titulo": "Consulta de estado",
   "dominio": "motor",
   "estado": "estable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "duenos": [
     "responsable-motor"
   ],
@@ -28,7 +28,14 @@
       "tipo": "usa"
     }
   ],
-  "titulo_en": "State query"
+  "titulo_en": "State query",
+  "cambio": {
+    "clase": "aclaracion",
+    "impacto_usuarios": "Consultar un objeto, un intervalo de celdas o una página de campos o celdas por una identidad que la vista del evento no publica devuelve un error de uso, aunque su memoria todavía no se haya recuperado.",
+    "impacto_implementaciones": "Las consultas por identidad (query_object, query_array_slice y query_page sobre object_fields o array_cells) se resuelven solo contra las identidades de objetos de la vista de ENG.STATE.SNAPSHOT en ese evento y tarea; un sujeto que las resuelva contra la memoria no recuperada falla C23. C2 y C4 consultan ahora un evento en que el arreglo ya es visible.",
+    "justificacion": "Las consultas por identidad aceptaban cualquier bloque aún no recuperado, de modo que su resultado dependía de cuándo se recupera la memoria y no coincidía con objetos. C2 esperaba un arreglo que ningún marco publicado alcanzaba y C4 paginaba ese mismo arreglo.",
+    "revisado_por": "César Antonio Gutiérrez Contreras"
+  }
 }
 ---
 
@@ -39,9 +46,11 @@
   "id": "R1",
   "fuerza": "DEBE",
   "clase": "semantica",
-  "texto": "El estado se consulta por referencia: la lista de marcos, las variables de un marco, un objeto por identidad y un intervalo de celdas de un arreglo por desplazamiento y cantidad, sin materializar el estado completo.",
+  "texto": "El estado se consulta por referencia: la lista de marcos, las variables de un marco, un objeto por identidad y un intervalo de celdas de un arreglo por desplazamiento y cantidad, sin materializar el estado completo. Una consulta por identidad solo resuelve identidades presentes en objetos de la vista de ese evento y de esa tarea; cualquier otra devuelve un error de uso.",
   "verificacion": [
-    "C1"
+    "C1",
+    "C23",
+    "C24"
   ]
 }
 ```
@@ -124,12 +133,16 @@
     "salida": "3\n",
     "terminacion": "completed",
     "estado_en": {
-      "evento": 1,
+      "evento": 2,
       "estado": {
         "marcos": [
           {
             "unidad": "P",
-            "variables": {}
+            "variables": {
+              "a": {
+                "ref": 1
+              }
+            }
           }
         ],
         "objetos": {
@@ -200,7 +213,7 @@
   "operacion": "trace",
   "espera": {
     "estado_en": {
-      "evento": 1,
+      "evento": 2,
       "estado": {
         "elements": [
           {
@@ -218,11 +231,11 @@
   "paginacion": {
     "query": "array_cells",
     "target": 1,
-    "event": 1,
+    "event": 2,
     "page_size": 2,
     "cursor": null
   },
-  "programa": "Algoritmo P\nDimension a[5] Como Entero;\nFinAlgoritmo\n",
+  "programa": "Algoritmo P\nDimension a[5] Como Entero;\nEscribir 1;\nFinAlgoritmo\n",
   "perfil_base": "es"
 }
 ```
@@ -1364,6 +1377,168 @@ Una colección se conserva como referencia con identidad compartida. Su entrada 
     }
   },
   "programa": "Algoritmo P\nDefinir stream Como Canal<Entero> <- Canal(2);\nTareas\nAguardar stream.Enviar(7);\nstream.Cerrar();\nFinTareas\nFinAlgoritmo\n",
+  "perfil_base": "es"
+}
+```
+
+```caso
+{
+  "id": "C23",
+  "regla": "R1",
+  "perfiles": [
+    "es"
+  ],
+  "origen": "derivado",
+  "operacion": "trace",
+  "espera": {
+    "fallo": {
+      "codigo": "usage"
+    },
+    "eventos": [
+      {
+        "clase": "statement_entered",
+        "linea": 2
+      },
+      {
+        "clase": "decision",
+        "linea": 2,
+        "datos": {
+          "rama": "afirmativa"
+        }
+      },
+      {
+        "clase": "statement_entered",
+        "linea": 3
+      },
+      {
+        "clase": "statement_exited",
+        "linea": 3
+      },
+      {
+        "clase": "statement_entered",
+        "linea": 4
+      },
+      {
+        "clase": "statement_exited",
+        "linea": 4
+      },
+      {
+        "clase": "decision",
+        "linea": 2,
+        "datos": {
+          "rama": "afirmativa"
+        }
+      },
+      {
+        "clase": "statement_entered",
+        "linea": 3
+      },
+      {
+        "clase": "statement_exited",
+        "linea": 3
+      },
+      {
+        "clase": "statement_entered",
+        "linea": 4
+      },
+      {
+        "clase": "statement_exited",
+        "linea": 4
+      },
+      {
+        "clase": "decision",
+        "linea": 2,
+        "datos": {
+          "rama": "afirmativa"
+        }
+      },
+      {
+        "clase": "statement_entered",
+        "linea": 3
+      },
+      {
+        "clase": "statement_exited",
+        "linea": 3
+      },
+      {
+        "clase": "statement_entered",
+        "linea": 4
+      },
+      {
+        "clase": "statement_exited",
+        "linea": 4
+      },
+      {
+        "clase": "decision",
+        "linea": 2,
+        "datos": {
+          "rama": "negativa"
+        }
+      },
+      {
+        "clase": "statement_exited",
+        "linea": 2
+      },
+      {
+        "clase": "statement_entered",
+        "linea": 6
+      },
+      {
+        "clase": "output",
+        "linea": 6,
+        "datos": {
+          "texto": "1\n"
+        }
+      },
+      {
+        "clase": "statement_exited",
+        "linea": 6
+      }
+    ]
+  },
+  "paginacion": {
+    "query": "array_cells",
+    "target": 1,
+    "event": 10,
+    "page_size": 1,
+    "cursor": null
+  },
+  "programa": "Algoritmo P\nPara i <- 1 Hasta 3 Con Paso 1 Hacer\nDimension a[2] Como Entero;\na[0] <- i;\nFinPara\nEscribir 1;\nFinAlgoritmo\n",
+  "perfil_base": "es"
+}
+```
+
+```caso
+{
+  "id": "C24",
+  "regla": "R1",
+  "perfiles": [
+    "es"
+  ],
+  "origen": "derivado",
+  "operacion": "trace",
+  "espera": {
+    "estado_en": {
+      "evento": 10,
+      "estado": {
+        "elements": [
+          {
+            "valor": "2"
+          }
+        ],
+        "truncated": true,
+        "next_cursor": "opaque"
+      }
+    }
+  },
+  "paginacion": {
+    "query": "array_cells",
+    "target": 2,
+    "event": 10,
+    "page_size": 1,
+    "cursor": null
+  },
+  "programa": "Algoritmo P\nPara i <- 1 Hasta 3 Con Paso 1 Hacer\nDimension a[2] Como Entero;\na[0] <- i;\nFinPara\nEscribir 1;\nFinAlgoritmo\n",
   "perfil_base": "es"
 }
 ```

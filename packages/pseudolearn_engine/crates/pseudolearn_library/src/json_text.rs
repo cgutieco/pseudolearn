@@ -3,7 +3,10 @@
 use pseudolearn_runtime::MemoryError;
 use serde_json::Value;
 
-pub fn parse_document(text: &str) -> Result<Value, MemoryError> {
+pub fn parse_scalar(text: &str) -> Result<Value, MemoryError> {
+    if matches!(text.as_bytes().first(), Some(b'[' | b'{')) {
+        return Err(MemoryError::Internal);
+    }
     serde_json::from_str(text).map_err(|_| MemoryError::Internal)
 }
 

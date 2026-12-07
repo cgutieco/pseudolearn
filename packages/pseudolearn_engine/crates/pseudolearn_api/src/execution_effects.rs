@@ -55,15 +55,7 @@ impl ExecutionResource {
         } else {
             self.pending_input = None;
         }
-        if matches!(exit, RunExit::Completed(_) | RunExit::Trap(_)) {
-            self.seal_abandoned_effects()?;
-            self.effects
-                .finish()
-                .map_err(crate::tape_wire::replay_error_to_api)?;
-        }
-        if matches!(exit, RunExit::Cancelled | RunExit::LimitReached { .. }) {
-            self.effects.abort();
-        }
+        self.seal_tape(&exit)?;
         pseudolearn_runtime::HostEffectProvider::close_all(&mut self.host);
         let finished = super::execution_debug::is_final_exit(&exit);
         self.terminal = Some(exit);
@@ -71,6 +63,24 @@ impl ExecutionResource {
             debug.control_active = false;
         }
         Ok(false)
+    }
+
+    fn seal_tape(&mut self, exit: &RunExit) -> Result<(), ApiError> {
+        match exit {
+            RunExit::Completed(_) | RunExit::Trap(_) => self.seal_abandoned_effects()?,
+            RunExit::Cancelled | RunExit::LimitReached { .. } => {
+                self.effects.abort();
+                return Ok(());
+            }
+            _ => return Ok(()),
+        }
+        if exhausts_resources(exit) {
+            self.effects.abort();
+            return Ok(());
+        }
+        self.effects
+            .finish()
+            .map_err(crate::tape_wire::replay_error_to_api)
     }
 
     fn replay_input(&mut self) -> Result<bool, ApiError> {
@@ -137,6 +147,11 @@ impl ExecutionResource {
         }
         Ok(())
     }
+}
+
+fn exhausts_resources(exit: &RunExit) -> bool {
+    let exhausted = pseudolearn_diagnostics::DiagnosticCode::ExecutionResourcesExhausted;
+    matches!(exit, RunExit::Trap(trap) if trap.code == exhausted.as_str())
 }
 
 pub(super) fn prepare_session(

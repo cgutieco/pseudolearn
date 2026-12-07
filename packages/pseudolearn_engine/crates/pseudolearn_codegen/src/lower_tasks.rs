@@ -5,8 +5,7 @@ use crate::error::CodegenError;
 use crate::lowering::{Instruction, Lowering, bind_result, operand_value};
 use crate::runtime_calls::{RuntimeCall, call_runtime};
 use crate::shadow_stack::{pop_roots, push_roots};
-use cranelift_codegen::ir::condcodes::IntCC;
-use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
+use cranelift_codegen::ir::{InstBuilder, Value, types};
 use pseudolearn_ir::{IrType, Operand, Operation, ValueClass, ValueId};
 
 pub(crate) const OPERATIONS: &[Operation] = &[
@@ -19,6 +18,7 @@ pub(crate) const OPERATIONS: &[Operation] = &[
     Operation::TaskScopeResult,
     Operation::TaskValueLoad,
     Operation::TaskCancelPoint,
+    Operation::TaskCleanupCheck,
     Operation::TaskScopeBoundary,
     Operation::TaskChannel,
 ];
@@ -35,11 +35,12 @@ pub(crate) fn lower(
             let scope = operand_value(lowering, instruction, 0)?;
             rooted(lowering, instruction, Entry::TaskScopeJoin, &[scope]).map(|_| ())
         }
-        Operation::TaskYieldCheck => lower_yield(lowering, instruction),
+        Operation::TaskYieldCheck => crate::lower_yield::lower(lowering, instruction),
         Operation::TaskOutcome => lower_outcome(lowering, instruction),
         Operation::TaskScopeResult => lower_scope_result(lowering, instruction),
         Operation::TaskValueLoad => lower_value_load(lowering, instruction),
         Operation::TaskCancelPoint => lower_landing(lowering, instruction, None),
+        Operation::TaskCleanupCheck => crate::lower_cleanup_check::lower(lowering, instruction),
         Operation::TaskScopeBoundary => {
             let scope = operand_value(lowering, instruction, 0)?;
             lower_landing(lowering, instruction, Some(scope))
@@ -186,35 +187,6 @@ fn lower_await(
     bind_word(lowering, instruction, word)
 }
 
-fn lower_yield(
-    lowering: &mut Lowering<'_, '_>,
-    instruction: &Instruction<'_>,
-) -> Result<(), CodegenError> {
-    if !lowering.environment.task_runtime {
-        return Ok(());
-    }
-    let mass = lowering.builder.ins().load(
-        types::I64,
-        MemFlagsData::trusted(),
-        lowering.context,
-        lowering.environment.layout.quantum_mass,
-    );
-    let due = lowering.builder.ins().icmp_imm_s(
-        IntCC::SignedGreaterThanOrEqual,
-        mass,
-        i64::try_from(pseudolearn_aot_rt::TASK_QUANTUM).unwrap_or(i64::MAX),
-    );
-    let yielding = lowering.builder.create_block();
-    let next = lowering.builder.create_block();
-    lowering.builder.set_cold_block(yielding);
-    lowering.builder.ins().brif(due, yielding, &[], next, &[]);
-    lowering.builder.switch_to_block(yielding);
-    rooted(lowering, instruction, Entry::TaskYield, &[])?;
-    lowering.builder.ins().jump(next, &[]);
-    lowering.builder.switch_to_block(next);
-    Ok(())
-}
-
 fn lower_outcome(
     lowering: &mut Lowering<'_, '_>,
     instruction: &Instruction<'_>,
@@ -279,6 +251,9 @@ fn lower_landing(
     instruction: &Instruction<'_>,
     scope: Option<Value>,
 ) -> Result<(), CodegenError> {
+    if crate::task_unwinding::deferred_to_yield(lowering, instruction.identifier) {
+        return Ok(());
+    }
     let index = crate::task_unwinding::landing_index(lowering, instruction.identifier)
         .ok_or(CodegenError::InvalidModule("landing without index"))?;
     let landing = lowering.builder.ins().iconst(types::I32, i64::from(index));

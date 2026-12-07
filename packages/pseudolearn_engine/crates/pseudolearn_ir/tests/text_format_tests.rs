@@ -142,3 +142,30 @@ fn round_trips_monomorphized_function_names_with_type_arguments() {
         assert_eq!(print_canonical(&module), source);
     }
 }
+
+#[test]
+fn a_bare_return_ends_its_block_before_the_next_block_label() {
+    let source_text = "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = const.bool true\n  branch %0, b1(), b2()\nb1() mass 0:\n  return\nb2() mass 0:\n  return\n}\n";
+    let parsed = parse_module(source_text);
+    assert!(parsed.is_ok());
+    if let Ok(module) = parsed {
+        assert_eq!(print_canonical(&module), source_text);
+        assert_eq!(pseudolearn_ir::verify_module(&module), Ok(()));
+    }
+}
+
+#[test]
+fn a_destination_on_the_instruction_line_is_still_an_operand() {
+    let source_text = "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  jump b1()\nb1() mass 0:\n  return\n}\n";
+    let parsed = parse_module(source_text);
+    assert!(parsed.is_ok());
+    if let Ok(module) = parsed {
+        assert_eq!(print_canonical(&module), source_text);
+    }
+}
+
+#[test]
+fn rejects_a_destination_written_on_the_line_after_its_instruction() {
+    let source_text = "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  jump\n  b1()\nb1() mass 0:\n  return\n}\n";
+    assert!(parse_module(source_text).is_err());
+}

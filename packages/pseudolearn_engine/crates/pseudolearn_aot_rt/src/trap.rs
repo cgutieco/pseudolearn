@@ -28,6 +28,10 @@ impl Trap {
         self
     }
 
+    pub(crate) fn resources_exhausted() -> Self {
+        Self::with_code(DiagnosticCode::ExecutionResourcesExhausted)
+    }
+
     pub(crate) fn exhausted_input() -> Self {
         Self {
             code: None,
@@ -39,48 +43,61 @@ impl Trap {
 
 impl From<MemoryError> for Trap {
     fn from(error: MemoryError) -> Self {
-        Self::named(match error {
-            MemoryError::Resource => "resourceLimit",
-            MemoryError::Internal => "internalFault",
-            MemoryError::CellLimit => "cellLimitExceeded",
-            MemoryError::NegativeSize => "negativeArraySize",
-            MemoryError::IndexOutOfRange => "arrayIndexOutOfRange",
-            MemoryError::Uninitialized => "uninitializedVariableRead",
-            MemoryError::StringPositionOutOfRange => "stringPositionOutOfRange",
-            MemoryError::BytesRangeOutOfBounds => "bytesRangeOutOfBounds",
-            MemoryError::EmptySeparator => "emptySeparator",
-            MemoryError::DecimalPlacesOutOfRange => "decimalPlacesOutOfRange",
-            MemoryError::InvalidPaddingText => "invalidPaddingText",
-            MemoryError::PaddingWidthOutOfRange => "paddingWidthOutOfRange",
-            MemoryError::JsonKindMismatch => "jsonKindMismatch",
-            MemoryError::MissingDictionaryKey => "missingDictionaryKey",
-            MemoryError::CollectionLimit => "collectionLimitExceeded",
-            MemoryError::CollectionVersion => "collectionVersionExhausted",
-            MemoryError::CollectionModified => "collectionModifiedDuringIteration",
-        })
+        Self::with_code(memory_code(error))
+    }
+}
+
+pub(crate) fn memory_code(error: MemoryError) -> DiagnosticCode {
+    match error {
+        MemoryError::Resource => DiagnosticCode::ExecutionResourcesExhausted,
+        MemoryError::Internal => DiagnosticCode::InternalFault,
+        MemoryError::CellLimit => DiagnosticCode::CellLimitExceeded,
+        MemoryError::NegativeSize => DiagnosticCode::NegativeArraySize,
+        MemoryError::IndexOutOfRange => DiagnosticCode::ArrayIndexOutOfRange,
+        MemoryError::Uninitialized => DiagnosticCode::UninitializedVariableRead,
+        MemoryError::StringPositionOutOfRange => DiagnosticCode::StringPositionOutOfRange,
+        MemoryError::BytesRangeOutOfBounds => DiagnosticCode::BytesRangeOutOfBounds,
+        MemoryError::EmptySeparator => DiagnosticCode::EmptySeparator,
+        MemoryError::DecimalPlacesOutOfRange => DiagnosticCode::DecimalPlacesOutOfRange,
+        MemoryError::InvalidPaddingText => DiagnosticCode::InvalidPaddingText,
+        MemoryError::PaddingWidthOutOfRange => DiagnosticCode::PaddingWidthOutOfRange,
+        MemoryError::JsonKindMismatch => DiagnosticCode::JsonKindMismatch,
+        MemoryError::MissingDictionaryKey => DiagnosticCode::MissingDictionaryKey,
+        MemoryError::CollectionLimit => DiagnosticCode::CollectionLimitExceeded,
+        MemoryError::CollectionVersion => DiagnosticCode::CollectionVersionExhausted,
+        MemoryError::CollectionModified => DiagnosticCode::CollectionModifiedDuringIteration,
     }
 }
 
 impl From<ArithmeticError> for Trap {
     fn from(error: ArithmeticError) -> Self {
-        Self::named(match error {
-            ArithmeticError::DivisionByZero => "divisionByZero",
-            ArithmeticError::IntegerOverflow => "integerOverflow",
-            ArithmeticError::NegativeExponent => "negativeIntegerExponent",
-            ArithmeticError::NonFiniteRealResult => "nonFiniteRealResult",
-        })
+        Self::with_code(arithmetic_code(error))
+    }
+}
+
+pub(crate) fn arithmetic_code(error: ArithmeticError) -> DiagnosticCode {
+    match error {
+        ArithmeticError::DivisionByZero => DiagnosticCode::DivisionByZero,
+        ArithmeticError::IntegerOverflow => DiagnosticCode::IntegerOverflow,
+        ArithmeticError::NegativeExponent => DiagnosticCode::NegativeIntegerExponent,
+        ArithmeticError::NonFiniteRealResult => DiagnosticCode::NonFiniteRealResult,
     }
 }
 
 impl From<LibraryError> for Trap {
     fn from(error: LibraryError) -> Self {
-        match error {
-            LibraryError::Arithmetic(arithmetic) => arithmetic.into(),
-            LibraryError::NegativeSquareRoot
-            | LibraryError::NonFiniteInput
-            | LibraryError::NonFiniteResult => Self::named("nonFiniteRealResult"),
-            LibraryError::PrecisionExhausted => Self::named("internalFault"),
-        }
+        Self::with_code(library_code(error))
+    }
+}
+
+pub(crate) fn library_code(error: LibraryError) -> DiagnosticCode {
+    match error {
+        LibraryError::Arithmetic(arithmetic) => arithmetic_code(arithmetic),
+        LibraryError::NegativeSquareRoot
+        | LibraryError::NonFiniteInput
+        | LibraryError::NonFiniteResult => DiagnosticCode::NonFiniteRealResult,
+        LibraryError::PrecisionExhausted => DiagnosticCode::ExecutionResourcesExhausted,
+        LibraryError::InvariantViolated => DiagnosticCode::InternalFault,
     }
 }
 

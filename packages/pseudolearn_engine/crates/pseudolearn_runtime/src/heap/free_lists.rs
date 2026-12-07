@@ -2,6 +2,7 @@ use crate::MemoryError;
 use std::collections::BTreeMap;
 
 const SHARED_SIZE_BIT: usize = 63;
+const IMMEDIATE_CLASS_LIMIT: usize = 64;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct FreeLists {
@@ -41,6 +42,33 @@ impl FreeLists {
             }
         }
         Ok(())
+    }
+
+    pub(crate) fn release_one(
+        &mut self,
+        physical: usize,
+        address: usize,
+    ) -> Result<bool, MemoryError> {
+        let Some(class) = self.classes.get_mut(&physical) else {
+            let mut fresh = Vec::new();
+            fresh
+                .try_reserve_exact(1)
+                .map_err(|_| MemoryError::Resource)?;
+            fresh.push(address);
+            self.classes.insert(physical, fresh);
+            self.note_class(physical);
+            return Ok(true);
+        };
+        let position = class.partition_point(|listed| *listed > address);
+        if class.get(position) == Some(&address) {
+            return Err(MemoryError::Internal);
+        }
+        if position < class.len() && class.len() >= IMMEDIATE_CLASS_LIMIT {
+            return Ok(false);
+        }
+        class.try_reserve(1).map_err(|_| MemoryError::Resource)?;
+        class.insert(position, address);
+        Ok(true)
     }
 
     pub(crate) fn mask(&self) -> u64 {

@@ -161,6 +161,44 @@ fn rejects_missing_span_on_trapping_instruction_as_rule7() {
 }
 
 #[test]
+fn a_local_cell_traps_on_exhausted_resources_and_needs_its_span() {
+    let unspanned =
+        "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = cell.local i64\n  return\n}\n";
+    let spanned = "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  %0 = cell.local i64 @1:1-1:2\n  return\n}\n";
+    assert!(pseudolearn_ir::Operation::CellLocal.can_trap());
+    let verdicts = [unspanned, spanned].map(|source| {
+        parse_module(source)
+            .map_err(|error| error.to_string())
+            .map(|module| verify_module(&module))
+    });
+    assert_eq!(verdicts, [Ok(Err("IR.WELL-FORMEDNESS#R7")), Ok(Ok(()))]);
+}
+
+#[test]
+fn a_field_cell_traps_on_exhausted_resources_and_needs_its_span() {
+    let verdicts = ["", " @1:1-1:2"].map(|span| {
+        let source = format!(
+            "module P es\nclass C {{ value: i64 }}\nfunc @main(%0: obj<C>) -> unit {{\nb0() mass 0:\n  %1 = cell.field %0, value{span}\n  return\n}}\n"
+        );
+        parse_module(&source)
+            .map_err(|error| error.to_string())
+            .map(|module| verify_module(&module))
+    });
+    assert_eq!(verdicts, [Ok(Err("IR.WELL-FORMEDNESS#R7")), Ok(Ok(()))]);
+}
+
+#[test]
+fn yielding_and_waiting_tasks_may_exhaust_resources() {
+    for operation in [
+        pseudolearn_ir::Operation::TaskAwait,
+        pseudolearn_ir::Operation::TaskScopeJoin,
+        pseudolearn_ir::Operation::TaskYieldCheck,
+    ] {
+        assert!(operation.can_trap());
+    }
+}
+
+#[test]
 fn rejects_missing_function_call_as_rule8() {
     let source = "module P es\nfunc @main() -> unit {\nb0() mass 0:\n  call @sub.missing() @1:1-1:2\n  return\n}\n";
     let module = parse_module(source);

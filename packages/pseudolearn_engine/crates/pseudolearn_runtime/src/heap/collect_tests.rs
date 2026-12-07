@@ -10,7 +10,7 @@ fn fresh_heap() -> Heap {
 
 fn indexed_text(heap: &mut Heap, content: &str, literal: bool) -> Result<Handle, MemoryError> {
     let handle = new_text(heap, content, literal, &[])?;
-    text_character(heap, handle, 0)?;
+    text_character(heap, handle, 64)?;
     Ok(handle)
 }
 
@@ -45,8 +45,10 @@ fn released_once(heap: &Heap, handle: Handle) -> bool {
 #[test]
 fn collection_clears_surviving_text_indexes_and_releases_their_blocks() -> Result<(), MemoryError> {
     let mut heap = fresh_heap();
-    let first = indexed_text(&mut heap, "ñandú", false)?;
-    let second = indexed_text(&mut heap, "corazón", false)?;
+    let first_content = "ñandú".repeat(13);
+    let second_content = "corazón".repeat(10);
+    let first = indexed_text(&mut heap, &first_content, false)?;
+    let second = indexed_text(&mut heap, &second_content, false)?;
     let first_index = text_index(&heap, first)?;
     let second_index = text_index(&heap, second)?;
     assert_ne!(first_index, Handle(0));
@@ -59,8 +61,8 @@ fn collection_clears_surviving_text_indexes_and_releases_their_blocks() -> Resul
     assert!(released_once(&heap, second_index));
     assert!(heap.block(first_index).is_err());
     assert!(heap.arena.breadcrumbs.is_empty());
-    assert_eq!(text_content(&heap, first)?, "ñandú");
-    assert_eq!(text_content(&heap, second)?, "corazón");
+    assert_eq!(text_content(&heap, first)?, first_content);
+    assert_eq!(text_content(&heap, second)?, second_content);
     Ok(())
 }
 
@@ -110,7 +112,7 @@ fn compact_text_reports_ranges_around_stale_arena_bytes() -> Result<(), MemoryEr
 fn dead_text_with_index_releases_text_and_index_once() -> Result<(), MemoryError> {
     let mut heap = fresh_heap();
     let survivor = new_text(&mut heap, "kept", false, &[])?;
-    let dead = indexed_text(&mut heap, "ñandú", false)?;
+    let dead = indexed_text(&mut heap, &"ñandú".repeat(13), false)?;
     let dead_index = text_index(&heap, dead)?;
     assert_eq!(heap.collect(&[survivor]), Ok(()));
     assert!(released_once(&heap, dead));
@@ -124,14 +126,15 @@ fn dead_text_with_index_releases_text_and_index_once() -> Result<(), MemoryError
 #[test]
 fn texts_sharing_one_index_release_it_once() -> Result<(), MemoryError> {
     let mut heap = fresh_heap();
-    let prefix = indexed_text(&mut heap, "ñu", false)?;
+    let prefix_content = "ñ".repeat(65);
+    let prefix = indexed_text(&mut heap, &prefix_content, false)?;
     let extended = concat_parts(
         &mut heap,
         TextPart::Text(prefix),
         TextPart::Character('é'),
         &[],
     )?;
-    text_character(&mut heap, extended, 2)?;
+    assert_eq!(text_character(&mut heap, extended, 65)?, 'é');
     let shared = text_index(&heap, prefix)?;
     assert_eq!(text_index(&heap, extended)?, shared);
     heap.collect(&[prefix, extended])?;
@@ -141,34 +144,36 @@ fn texts_sharing_one_index_release_it_once() -> Result<(), MemoryError> {
         heap.word(extended, STRING_BREADCRUMBS_HANDLE_WORD_OFFSET)?,
         0
     );
-    assert_eq!(text_content(&heap, prefix)?, "ñu");
-    assert_eq!(text_content(&heap, extended)?, "ñué");
+    assert_eq!(text_content(&heap, prefix)?, prefix_content);
+    assert_eq!(text_content(&heap, extended)?, format!("{prefix_content}é"));
     Ok(())
 }
 
 #[test]
 fn shared_index_survives_one_dead_owner_and_is_released_once() -> Result<(), MemoryError> {
     let mut heap = fresh_heap();
-    let prefix = indexed_text(&mut heap, "ñu", false)?;
+    let prefix_content = "ñ".repeat(65);
+    let prefix = indexed_text(&mut heap, &prefix_content, false)?;
     let extended = concat_parts(
         &mut heap,
         TextPart::Text(prefix),
         TextPart::Character('é'),
         &[],
     )?;
-    text_character(&mut heap, extended, 2)?;
+    assert_eq!(text_character(&mut heap, extended, 65)?, 'é');
     let shared = text_index(&heap, prefix)?;
     heap.collect(&[extended])?;
     assert!(released_once(&heap, prefix));
     assert!(released_once(&heap, shared));
-    assert_eq!(text_content(&heap, extended)?, "ñué");
+    assert_eq!(text_content(&heap, extended)?, format!("{prefix_content}é"));
     Ok(())
 }
 
 #[test]
 fn unreachable_literal_text_survives_and_its_index_is_rebuilt() -> Result<(), MemoryError> {
     let mut heap = fresh_heap();
-    let literal = indexed_text(&mut heap, "año", true)?;
+    let literal_content = "año".repeat(22);
+    let literal = indexed_text(&mut heap, &literal_content, true)?;
     let stale_index = text_index(&heap, literal)?;
     heap.collect(&[])?;
     assert!(heap.block(literal).is_ok());
@@ -177,9 +182,9 @@ fn unreachable_literal_text_survives_and_its_index_is_rebuilt() -> Result<(), Me
         heap.word(literal, STRING_BREADCRUMBS_HANDLE_WORD_OFFSET)?,
         0
     );
-    assert_eq!(text_content(&heap, literal)?, "año");
-    assert_eq!(text_character(&mut heap, literal, 1)?, 'ñ');
-    assert_eq!(text_character(&mut heap, literal, 2)?, 'o');
+    assert_eq!(text_content(&heap, literal)?, literal_content);
+    assert_eq!(text_character(&mut heap, literal, 64)?, 'ñ');
+    assert_eq!(text_character(&mut heap, literal, 65)?, 'o');
     assert_ne!(text_index(&heap, literal)?, Handle(0));
     Ok(())
 }
@@ -226,12 +231,13 @@ fn compact_text_alone_releases_indexes_but_keeps_dead_blocks() -> Result<(), Mem
     let mut heap = fresh_heap();
     let unreachable = new_array(&mut heap, ValueKind::Integer, &[4], &[])?;
     heap.arena.text.push_str("zz");
-    let indexed = indexed_text(&mut heap, "ñandú", false)?;
+    let content = "ñandú".repeat(13);
+    let indexed = indexed_text(&mut heap, &content, false)?;
     let index = text_index(&heap, indexed)?;
     let compaction = heap.compact_text()?;
-    assert_eq!(compaction.ranges, vec![(2, 9, 0)]);
-    assert_eq!(compaction.previous_length, 9);
-    assert_eq!(compaction.current_length, 7);
+    assert_eq!(compaction.ranges, vec![(2, 93, 0)]);
+    assert_eq!(compaction.previous_length, 93);
+    assert_eq!(compaction.current_length, 91);
     assert!(heap.block(unreachable).is_ok());
     assert!(heap.block(indexed).is_ok());
     assert!(released_once(&heap, index));
@@ -240,7 +246,7 @@ fn compact_text_alone_releases_indexes_but_keeps_dead_blocks() -> Result<(), Mem
         0
     );
     assert!(heap.arena.breadcrumbs.is_empty());
-    assert_eq!(text_content(&heap, indexed)?, "ñandú");
+    assert_eq!(text_content(&heap, indexed)?, content);
     Ok(())
 }
 
