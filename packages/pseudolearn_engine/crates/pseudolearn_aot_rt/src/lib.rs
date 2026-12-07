@@ -14,7 +14,6 @@ mod effect_bytes_faults_tests;
 mod effect_channel;
 mod effect_console;
 mod effect_document;
-mod effect_local;
 mod effect_text_faults;
 #[cfg(test)]
 mod effect_text_faults_tests;
@@ -24,9 +23,14 @@ mod entry;
 mod fault;
 mod format;
 mod guard;
+#[cfg(test)]
+mod guard_tests;
 mod inline_allocation;
 mod input;
 mod kinds;
+mod library_calls;
+#[cfg(all(test, feature = "test-host"))]
+mod library_calls_tests;
 mod math;
 mod memory;
 mod metadata;
@@ -110,7 +114,9 @@ pub use context::{
 };
 pub use effect_channel::{AotHostProvider, EffectChannel};
 pub use effect_document::{EffectInput, EffectOutput};
-pub use effects::{effect_operation_cells, effect_operation_index, rt_aot_effect_call};
+pub use effects::{
+    effect_operation_cells, effect_operation_index, effect_operation_is_pure, rt_aot_effect_call,
+};
 pub use engine::AotEngine;
 pub use entry::{pseudolearn_aot_exit, pseudolearn_aot_main};
 pub use fault::{FaultRecord, FaultSite, SourceRange, render_fault};
@@ -124,6 +130,7 @@ pub use kinds::{
     CHARACTER_OPERAND_FLAG, KIND_BOOLEAN, KIND_CHARACTER, KIND_INTEGER, KIND_REAL, KIND_REFERENCE,
     NEWLINE_FLAG, PROFILE_SHIFT, RANK_SHIFT, STATEMENT_END_FLAG,
 };
+pub use library_calls::rt_aot_library_call;
 pub use math::{
     MATH_ARC_COSINE, MATH_ARC_SINE, MATH_ARC_TANGENT2, MATH_ARCTANGENT, MATH_CEILING, MATH_COSINE,
     MATH_EXPONENTIAL, MATH_FLOOR, MATH_LOGARITHM, MATH_LOGARITHM2, MATH_LOGARITHM10,

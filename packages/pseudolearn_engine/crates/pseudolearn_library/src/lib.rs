@@ -16,12 +16,12 @@ mod decimal_format;
 mod error;
 mod format;
 mod http_operations;
-mod json_build;
+mod json_heap_operations;
 mod json_local_views;
+mod json_number_token;
 mod json_parse;
 mod json_positions;
 mod json_query;
-mod json_source;
 mod json_source_scan;
 mod json_syntax_error;
 mod json_text;
@@ -47,6 +47,10 @@ pub use decimal::{DecimalError, parse_integer, parse_real};
 pub use decimal_format::{MAXIMUM_DECIMAL_PLACES, format_fixed_decimals};
 pub use error::LibraryError;
 pub use format::{BooleanLexemes, PrimitiveValue, format_value};
+pub use json_heap_operations::{
+    LocalJsonBuildCall, is_local_json_build, local_json_build, local_json_build_cells,
+    local_json_query,
+};
 pub use json_local_views::{LocalJsonViewCall, is_local_json_view, local_json_view};
 pub use local_operations::{LocalOperationRequest, local_operation};
 pub use math::{absolute, square_root};
@@ -70,7 +74,7 @@ mod date_time_tests;
 #[cfg(test)]
 mod decimal_format_tests;
 #[cfg(test)]
-mod json_build_tests;
+mod json_heap_operations_tests;
 #[cfg(test)]
 mod json_local_views_tests;
 #[cfg(test)]
@@ -83,8 +87,6 @@ mod json_positions_tests;
 mod json_query_tests;
 #[cfg(test)]
 mod json_source_scan_tests;
-#[cfg(test)]
-mod json_source_tests;
 #[cfg(test)]
 mod json_text_tests;
 #[cfg(test)]

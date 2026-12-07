@@ -38,6 +38,8 @@ mod lower_cleanup_check;
 mod lower_collections;
 mod lower_control;
 mod lower_effects;
+#[cfg(test)]
+mod lower_effects_tests;
 mod lower_extended_math;
 mod lower_io;
 mod lower_math;

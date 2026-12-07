@@ -115,7 +115,12 @@ fn effect_site(
     buffer.extend_from_slice(arguments);
     buffer.push(cell);
     measured(session, |session| {
-        rt_aot_effect_call(session.context_pointer(), 0, descriptor, buffer.as_ptr())
+        rt_aot_effect_call(
+            session.context_pointer(),
+            0,
+            descriptor,
+            buffer.as_mut_ptr(),
+        )
     })
 }
 

@@ -60,7 +60,15 @@ flowchart LR
   función y se reutiliza (`transport_cells`). Sin eso, cada efecto dentro de un bucle añadía celdas que vivían
   hasta el retorno, y cada operación que construye raíces (texto, JSON, efectos) recorría una lista que crecía con
   cada iteración. No se aplica a funciones suspendibles ni a celdas que pasan por parámetros de bloque, `call`,
-  `cell.store` o `cell.load`.
+  `cell.store` o `cell.load`. Cuando además la celda almacena un tipo escalar, la escribe una sola `effect_call` (nunca
+  `effect.await`) y solo la leen `cell.load_raw` posteriores del mismo bloque, `lower_effects` escribe `0` en su
+  posición del búfer de pila, no emite `cell.local` y `lower_cells` baja `cell.load_raw` a `stack_load` de esa ranura
+  (funciona también en funciones suspendibles porque `effect_call` no suspende). Las celdas de referencia siguen siendo
+  ranuras de `engine.cells` para mantener su condición de raíces.
+- **Entrada separada para operaciones puras** (`lower_effects`, `abi_signatures`): según la clasificación de
+  `LIB.MODEL#D2` (`effect_operation_is_pure`), `effect_call` selecciona `rt_aot_library_call` para operaciones puras y
+  `rt_aot_effect_call` solo para efectos de anfitrión; si ningún `effect_call` del módulo usa efectos de anfitrión,
+  `rt_aot_effect_call` ni siquiera se declara como símbolo importado en el objeto.
 - **Celdas de `Instantanea`** (`snapshot_cells`): la RI de una instantánea crea una `cell.local` por hoja
   referencial, las llena con `snapshot.copy` y las lee con `cell.load` justo después. Como esas celdas son raíces hasta
   el retorno, un bucle de instantáneas retenía todas sus copias: fallaba con `cellLimitExceeded` mucho antes que la VM

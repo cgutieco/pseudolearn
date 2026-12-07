@@ -88,11 +88,11 @@ Importa `abi` y `diagnostics`; las externas son `serde`, `serde_json`, `sha2` y 
   `usize` en wasm32 da el mismo `cellLimitExceeded` que en 64 bits. Los contadores que solo deciden si recolectar
   (`asignadas`, la suma de vivas) saturan: desbordarlos obliga a recolectar, y la comparación final de `vivas +
   celdas` contra el presupuesto se hace con suma comprobada.
-- **JSON sin recursión del anfitrión** (`json_document/reader.rs`, `flat.rs`, `render.rs`): el documento compacto se
-  aplana con una pila explícita de contenedores y se vuelve a escribir con otra, sin tope de profundidad propio. La
+- **JSON sin recursión del anfitrión y operaciones directas sobre el bloque** (`json_document/reader.rs`, `flat.rs`, `render.rs`, `scalar.rs`, `splice.rs`, `subtree_builder.rs`, `query.rs`, `text_words.rs`): el documento compacto se
+  aplana con una pila explícita de contenedores y se vuelve a escribir con otra en una sola pasada sobre `Vec<u8>` (`json_document_text_into`), sin tope de profundidad propio. La
   profundidad la acota `max_json_depth` al analizar, con un máximo efectivo de 4096 (`MAXIMUM_JSON_DEPTH`) que la
   biblioteca aplica recortando; un tope fijo aquí convertía documentos aceptados con un límite configurado mayor en un
-  fallo.
+  fallo. Los constructores escalares (`new_json_scalar`), el empalme de campos y elementos (`json_with_field`, `json_with_element`) y las consultas (`json_kind`, `json_as_*`, `json_length`, `json_keys`) operan directamente sobre `JsonBlock`/`JsonView` empaquetando y leyendo el texto por palabras de 64 bits (`text_words.rs`). La disposición (nodos en preorden, nombre antes que valor en el área de texto, `name_offset` al cursor actual en nodos sin nombre y `value_offset = 0` en `null`, arreglos y objetos) es la invariante que garantiza bloques y celdas idénticos al análisis desde texto.
 - **Límite del diccionario según su longitud** (`dictionary/rebuild.rs`, `dictionary/capacity.rs`): la inserción que
   deja n entradas falla con `CollectionLimit` solo si n o el almacenamiento exacto `n·(ancho + 3) + I(n)` superan el
   presupuesto, donde `I(n)` es la menor potencia de dos, no menor que 8, con `4·n ≤ 3·I(n)`. Los huecos de borrado y

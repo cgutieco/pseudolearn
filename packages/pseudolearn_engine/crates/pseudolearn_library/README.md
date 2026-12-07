@@ -51,13 +51,15 @@ Importa `runtime` y `diagnostics`; la única externa es `serde_json`, que solo l
   que se conocen para binary64 quedan muy por debajo de ese techo, aunque para la potencia y `atan2` no existe una
   búsqueda exhaustiva que lo demuestre. Un bucle sin techo no podría fallar, pero un caso exacto omitido colgaría la
   ejecución, que es peor que un error.
-- **JSON sin recursión del anfitrión** (`json_validation*.rs`, `json_query.rs`, `json_source_scan.rs`):
+- **JSON sin recursión del anfitrión y despacho directo sobre el montículo** (`json_heap_operations.rs`, `json_local_views.rs`, `json_number_token.rs`, `json_validation*.rs`, `json_query.rs`, `json_source_scan.rs`):
   `AnalizarJson` valida con una pila explícita de contenedores abiertos y una máquina de estados, no con el
   deserializador de `serde_json`, cuyo tope interno de recursión de 128 niveles convertía en `invalidSyntax` documentos
-  admitidos por un `max_json_depth` mayor. Las consultas (`Tipo`, `Longitud`, `Claves`, `ComoX`, `Campo`, `Elemento`) y
-  la comprobación de tipo de `ConElemento` y `ConCampo` recorren el texto compacto por tramos y cortan el miembro pedido,
-  sin construir un `serde_json::Value`; así un valor construido de cualquier profundidad nunca termina en
-  `internalFault`. `serde_json` solo decodifica escalares y cadenas.
+  admitidos por un `max_json_depth` mayor. Los constructores escalares, `ConCampo`, `ConElemento`, `TextoJson` y las
+  consultas (`Tipo`, `Longitud`, `Claves`, `ComoX`) se despachan en `json_heap_operations.rs` directamente sobre el
+  montículo para la VM y el backend nativo (compartiendo `json_number_token.rs` para la conversión de tokens numéricos),
+  mientras `json_local_views.rs` resuelve `Campo` y `Elemento` como vistas sin copia. La ruta `HostValue` de
+  `local_operations.rs` queda para familias no migradas (pendiente declarado: `json_parse`, texto con resultado, bytes,
+  fecha y hora, HTTP). `serde_json` solo decodifica y formatea escalares y cadenas.
 - **Máximo efectivo de `max_json_depth`** (`json_parse.rs`): `parse_json` aplica `min(max_json_depth, 4096)`
   (`MAXIMUM_JSON_DEPTH` del runtime), único punto común a VM y nativo; la cinta conserva el valor pedido. Se recorta en
   vez de rechazar para que ninguna configuración aceptada antes pase a ser inválida, y 4096 (64 veces el valor

@@ -79,3 +79,39 @@ fn finds_nothing_in_a_function_without_cells() -> Result<(), String> {
     assert_eq!(local_count(program)?, 0);
     Ok(())
 }
+
+fn buffer_results(functions: &str) -> Result<Vec<u32>, String> {
+    let source = format!("module P es\nclass \"$effect:Clock\" {{}}\n{functions}");
+    let module = parse_module(&source).map_err(|error| error.to_string())?;
+    let function = module.functions.last().ok_or("missing function")?;
+    let mut values: Vec<u32> = crate::transport_cells::buffer_cell_values(function)
+        .into_iter()
+        .map(|value| value.0)
+        .collect();
+    values.sort_unstable();
+    Ok(values)
+}
+
+#[test]
+fn buffers_scalar_clock_cells_and_keeps_reference_cell_in_table() -> Result<(), String> {
+    let program = "func @main() -> unit {\nb0() mass 0:\n  %0 = value.undefined obj<\"$effect:Clock\">\n  %1 = cell.local i64 @1:1-1:2\n  %2 = cell.local i64 @1:1-1:2\n  %3 = cell.local str @1:1-1:2\n  %4 = effect_call %0, clock_now, i64, n1, %1, %2, %3 @1:1-1:2\n  %5 = cell.load_raw %1\n  %6 = cell.load_raw %2\n  %7 = cell.load_raw %3\n  return\n}\n";
+    assert_eq!(buffer_results(program)?, vec![1, 2]);
+    Ok(())
+}
+
+#[test]
+fn keeps_scalar_cell_used_by_two_calls_or_read_in_another_block() -> Result<(), String> {
+    let two_calls = "func @main() -> unit {\nb0() mass 0:\n  %0 = value.undefined obj<\"$effect:Clock\">\n  %1 = cell.local i64 @1:1-1:2\n  %2 = cell.local i64 @1:1-1:2\n  %3 = cell.local str @1:1-1:2\n  %4 = effect_call %0, clock_now, i64, n1, %1, %2, %3 @1:1-1:2\n  %5 = effect_call %0, clock_now, i64, n2, %1, %2, %3 @1:1-1:2\n  return\n}\n";
+    assert_eq!(buffer_results(two_calls)?, Vec::<u32>::new());
+
+    let cross_block = "func @main() -> unit {\nb0() mass 0:\n  %0 = value.undefined obj<\"$effect:Clock\">\n  %1 = cell.local i64 @1:1-1:2\n  %2 = cell.local i64 @1:1-1:2\n  %3 = cell.local str @1:1-1:2\n  %4 = effect_call %0, clock_now, i64, n1, %1, %2, %3 @1:1-1:2\n  jump b1()\nb1() mass 0:\n  %5 = cell.load_raw %1\n  return\n}\n";
+    assert_eq!(buffer_results(cross_block)?, vec![2]);
+    Ok(())
+}
+
+#[test]
+fn effect_await_never_uses_buffer_cells() -> Result<(), String> {
+    let awaited = "func @main() -> unit {\nb0() mass 0:\n  %0 = value.undefined obj<\"$effect:Clock\">\n  %1 = cell.local i64 @1:1-1:2\n  %2 = cell.local i64 @1:1-1:2\n  %3 = cell.local str @1:1-1:2\n  %4 = effect.await %0, clock_now, i64, n1, %1, %2, %3 @1:1-1:2\n  %5 = cell.load_raw %1\n  return\n}\n";
+    assert_eq!(buffer_results(awaited)?, Vec::<u32>::new());
+    Ok(())
+}

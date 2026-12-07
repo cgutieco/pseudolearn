@@ -1,7 +1,7 @@
 use crate::cells::store_word;
 use crate::context::AotRuntimeContext;
 use crate::effect_channel::EffectChannel;
-use crate::guard::{Entry, borrow_slice, run_entry};
+use crate::guard::{Entry, borrow_slice_mut, run_entry};
 use crate::trap::Trap;
 use pseudolearn_runtime::{EFFECT_OPERATIONS, EffectOperation, Handle, HostReply, HostValue};
 
@@ -12,15 +12,16 @@ pub extern "C" fn rt_aot_effect_call(
     context: *mut AotRuntimeContext,
     site: u32,
     descriptor: u32,
-    buffer: *const u64,
+    buffer: *mut u64,
 ) -> u32 {
     run_entry(context, site, |entry| {
         let operation = operation_at(descriptor)?;
         let count = HEADER_WORDS
             .saturating_add(operation.parameters.len())
             .saturating_add(result_cell_count(operation));
-        let words = borrow_slice(buffer, count).ok_or_else(internal)?;
-        perform_effect(entry, operation, &EffectFrame::split(operation, words)?)
+        let words = borrow_slice_mut(buffer, count).ok_or_else(internal)?;
+        let mut frame = EffectFrame::split(operation, words)?;
+        perform_effect(entry, operation, &mut frame)
     })
 }
 
@@ -29,16 +30,19 @@ pub(crate) struct EffectFrame<'words> {
     pub(crate) source_node: u32,
     result_class: u32,
     pub(crate) arguments: &'words [u64],
-    pub(crate) cells: &'words [u64],
+    pub(crate) cells: &'words mut [u64],
 }
 
 impl<'words> EffectFrame<'words> {
-    pub(crate) fn split(operation: &EffectOperation, words: &'words [u64]) -> Result<Self, Trap> {
+    pub(crate) fn split(
+        operation: &EffectOperation,
+        words: &'words mut [u64],
+    ) -> Result<Self, Trap> {
         let [capability, source_node, result_class, rest @ ..] = words else {
             return Err(internal());
         };
         let (arguments, cells) = rest
-            .split_at_checked(operation.parameters.len())
+            .split_at_mut_checked(operation.parameters.len())
             .ok_or_else(internal)?;
         Ok(Self {
             capability: *capability,
@@ -75,6 +79,13 @@ pub fn effect_operation_cells(identity: &str) -> Option<(usize, usize)> {
         .map(|operation| (operation.parameters.len(), result_cell_count(operation)))
 }
 
+pub fn effect_operation_is_pure(identity: &str) -> Option<bool> {
+    EFFECT_OPERATIONS
+        .iter()
+        .find(|operation| operation.identity == identity)
+        .map(|operation| !operation.effect)
+}
+
 pub(crate) fn result_cell_count(operation: &EffectOperation) -> usize {
     operation.result_cell_count()
 }
@@ -82,10 +93,10 @@ pub(crate) fn result_cell_count(operation: &EffectOperation) -> usize {
 pub(crate) fn perform_effect(
     entry: &mut Entry<'_>,
     operation: &'static EffectOperation,
-    frame: &EffectFrame<'_>,
+    frame: &mut EffectFrame<'_>,
 ) -> Result<u64, Trap> {
-    if !operation.effect && crate::effect_local::answer_locally(entry, operation, frame)? {
-        return Ok(0);
+    if !operation.effect {
+        return crate::library_calls::perform_library_operation(entry, operation, frame);
     }
     if crate::effect_console::reaches_beyond_output(operation) {
         crate::output::publish_output(entry)?;
@@ -101,7 +112,7 @@ pub(crate) fn perform_effect(
 pub(crate) fn store_reply(
     entry: &mut Entry<'_>,
     operation: &EffectOperation,
-    frame: &EffectFrame<'_>,
+    frame: &mut EffectFrame<'_>,
     reply: &HostReply,
 ) -> Result<(), Trap> {
     let roots = match pseudolearn_runtime::reply_cells_bound(reply)? {
@@ -114,9 +125,13 @@ pub(crate) fn store_reply(
         (operation, frame.result_class),
         &roots,
     )?;
-    for (cell, word) in frame.cells.iter().zip(results) {
-        let cell = u32::try_from(*cell).map_err(|_| internal())?;
-        store_word(entry, cell, word)?;
+    for (slot, word) in frame.cells.iter_mut().zip(results) {
+        if *slot == 0 {
+            *slot = word;
+        } else {
+            let cell = u32::try_from(*slot).map_err(|_| internal())?;
+            store_word(entry, cell, word)?;
+        }
     }
     Ok(())
 }
@@ -144,9 +159,6 @@ fn request_reply(
     arguments: Vec<HostValue>,
 ) -> Result<HostReply, Trap> {
     let capability = Handle(u32::try_from(frame.capability).map_err(|_| internal())?);
-    if !operation.effect {
-        return local_effect_reply(entry, capability, operation, &arguments);
-    }
     let receiver = match operation.receiver {
         Some(_) => {
             Some(pseudolearn_runtime::capability_token(&entry.engine.heap, capability)?.into())
@@ -197,50 +209,4 @@ fn prepare_task_delivery(entry: &mut Entry<'_>) -> Result<bool, Trap> {
             .map_err(|_| internal()),
         None => Ok(false),
     }
-}
-
-fn local_effect_reply(
-    entry: &Entry<'_>,
-    receiver: Handle,
-    operation: &EffectOperation,
-    arguments: &[HostValue],
-) -> Result<HostReply, Trap> {
-    local_reply(pseudolearn_library::LocalOperationRequest {
-        heap: &entry.engine.heap,
-        receiver,
-        operation,
-        arguments,
-        maximum_json_depth: configured_json_depth(&entry.engine.effects),
-    })
-    .map_err(|trap| crate::effect_text_faults::with_text_position(trap, arguments))
-    .map_err(|trap| {
-        let size = (operation.identity == crate::effect_bytes_faults::BYTES_AT)
-            .then(|| pseudolearn_runtime::bytes_length(&entry.engine.heap, receiver).ok())
-            .flatten();
-        crate::effect_bytes_faults::with_bytes_index(trap, (operation.identity, size), arguments)
-    })
-}
-
-fn local_reply(request: pseudolearn_library::LocalOperationRequest<'_>) -> Result<HostReply, Trap> {
-    match pseudolearn_library::local_operation(request)? {
-        Some(value) => Ok(HostReply::Committed(value)),
-        None => pseudolearn_runtime::local_effect(
-            request.heap,
-            request.receiver,
-            request.operation,
-            request.arguments,
-        )
-        .map_err(Trap::from),
-    }
-}
-
-fn configured_json_depth(effects: &EffectChannel) -> usize {
-    effects
-        .session()
-        .tape()
-        .identity
-        .limits
-        .get("max_json_depth")
-        .and_then(|depth| usize::try_from(*depth).ok())
-        .unwrap_or(pseudolearn_runtime::DEFAULT_JSON_DEPTH)
 }

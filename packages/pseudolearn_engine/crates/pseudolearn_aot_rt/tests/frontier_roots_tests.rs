@@ -214,7 +214,7 @@ fn local_effect(
     buffer.push(u64::from(cell));
     let pointer = session.context_pointer();
     Ok((
-        rt_aot_effect_call(pointer, 0, descriptor, buffer.as_ptr()),
+        rt_aot_effect_call(pointer, 0, descriptor, buffer.as_mut_ptr()),
         cell,
     ))
 }
@@ -263,7 +263,7 @@ fn a_failing_effect_reply_allocates_nothing() -> Result<(), String> {
     let (status, _) = local_effect(&mut session, "substring", &[text, 2, 9], KIND_REFERENCE)?;
     assert_eq!(status, STATUS_FAILED);
     assert_eq!(allocated(&session), before);
-    let null_call = rt_aot_effect_call(session.context_pointer(), 0, 0, std::ptr::null());
+    let null_call = rt_aot_effect_call(session.context_pointer(), 0, 0, std::ptr::null_mut());
     assert_eq!(null_call, STATUS_FAILED);
     Ok(())
 }

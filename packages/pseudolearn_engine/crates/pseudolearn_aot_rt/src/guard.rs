@@ -34,6 +34,17 @@ pub(crate) fn borrow_slice<'span, Element>(
     }
 }
 
+pub(crate) fn borrow_slice_mut<'span, Element>(
+    pointer: *mut Element,
+    count: usize,
+) -> Option<&'span mut [Element]> {
+    match (count, pointer.is_null()) {
+        (0, _) => Some(&mut []),
+        (_, true) => None,
+        _ => Some(unsafe { std::slice::from_raw_parts_mut(pointer, count) }),
+    }
+}
+
 pub(crate) fn with_entry<Outcome>(
     context: *mut AotRuntimeContext,
     site: u32,

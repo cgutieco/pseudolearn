@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use crate::json_number_token::{token_as_integer, token_as_real};
 use crate::json_source_scan::{scan_array_elements, scan_object_fields};
 use crate::json_text::{normalize_text, parse_scalar};
 use pseudolearn_runtime::{HostValue, JsonNodeKind, MemoryError};
@@ -27,23 +28,21 @@ pub fn as_boolean(text: &str) -> Result<HostValue, MemoryError> {
 }
 
 pub fn as_integer(text: &str) -> Result<HostValue, MemoryError> {
-    let value = scalar(text)?;
-    Ok(HostValue::OptionalInteger(
-        value
-            .as_ref()
-            .and_then(serde_json::Value::as_number)
-            .and_then(serde_json::Number::as_i64),
-    ))
+    let source = normalize_text(text)?;
+    if !matches!(source.as_bytes().first(), Some(b'-' | b'0'..=b'9')) {
+        let _ = scalar(&source)?;
+        return Ok(HostValue::OptionalInteger(None));
+    }
+    Ok(HostValue::OptionalInteger(token_as_integer(&source)?))
 }
 
 pub fn as_real(text: &str) -> Result<HostValue, MemoryError> {
-    let number = scalar(text)?
-        .as_ref()
-        .and_then(serde_json::Value::as_number)
-        .and_then(serde_json::Number::as_f64)
-        .filter(|number| number.is_finite())
-        .map(f64::to_bits);
-    Ok(HostValue::OptionalReal(number))
+    let source = normalize_text(text)?;
+    if !matches!(source.as_bytes().first(), Some(b'-' | b'0'..=b'9')) {
+        let _ = scalar(&source)?;
+        return Ok(HostValue::OptionalReal(None));
+    }
+    Ok(HostValue::OptionalReal(token_as_real(&source)?))
 }
 
 pub fn as_text(text: &str) -> Result<HostValue, MemoryError> {

@@ -51,8 +51,8 @@ extern "C" fn request_clock_entry(context: *mut pseudolearn_aot_rt::AotRuntimeCo
     let Some(operation_index) = pseudolearn_aot_rt::effect_operation_index("request_clock") else {
         return;
     };
-    let words = [0u64; 8];
-    let _ = pseudolearn_aot_rt::rt_aot_effect_call(context, 0, operation_index, words.as_ptr());
+    let mut words = [0u64; 8];
+    let _ = pseudolearn_aot_rt::rt_aot_effect_call(context, 0, operation_index, words.as_mut_ptr());
 }
 
 #[test]

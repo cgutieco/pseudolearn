@@ -2,7 +2,7 @@ use crate::context::AotRuntimeContext;
 use crate::effects::{
     EffectFrame, HEADER_WORDS, decode_arguments, operation_at, perform_effect, result_cell_count,
 };
-use crate::guard::{Entry, borrow_slice};
+use crate::guard::{Entry, borrow_slice_mut};
 use crate::task_blocking::{Step, blocking_entry};
 use crate::task_state::AwaitedEffect;
 use crate::trap::Trap;
@@ -13,25 +13,25 @@ pub extern "C" fn rt_aot_effect_await(
     context: *mut AotRuntimeContext,
     site: u32,
     descriptor: u32,
-    buffer: *const u64,
+    buffer: *mut u64,
 ) -> u32 {
     blocking_entry(context, site, |entry| await_step(entry, descriptor, buffer))
 }
 
-fn await_step(entry: &mut Entry<'_>, descriptor: u32, buffer: *const u64) -> Result<Step, Trap> {
+fn await_step(entry: &mut Entry<'_>, descriptor: u32, buffer: *mut u64) -> Result<Step, Trap> {
     let operation = operation_at(descriptor)?;
     let count = HEADER_WORDS
         .saturating_add(operation.parameters.len())
         .saturating_add(result_cell_count(operation));
-    let words = borrow_slice(buffer, count).ok_or_else(|| Trap::named("internalFault"))?;
-    let frame = EffectFrame::split(operation, words)?;
+    let words = borrow_slice_mut(buffer, count).ok_or_else(|| Trap::named("internalFault"))?;
+    let mut frame = EffectFrame::split(operation, words)?;
     let ready = entry
         .engine
         .tasks
         .as_deref()
         .is_none_or(|tasks| !operation.effect || tasks.delivering.contains_key(&tasks.current));
     if ready {
-        perform_effect(entry, operation, &frame)?;
+        perform_effect(entry, operation, &mut frame)?;
         return Ok(Step::Done(0));
     }
     register(entry, operation, &frame)?;

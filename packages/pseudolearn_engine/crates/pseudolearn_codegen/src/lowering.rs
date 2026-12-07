@@ -8,7 +8,7 @@ use crate::definition::Definition;
 use crate::error::CodegenError;
 use crate::fault_table::FaultTable;
 use crate::type_mapping::{clif_type, zero_value};
-use cranelift_codegen::ir::{Block, FuncRef, GlobalValue, InstBuilder, Value, types};
+use cranelift_codegen::ir::{Block, FuncRef, GlobalValue, InstBuilder, StackSlot, Value, types};
 use cranelift_codegen::isa::TargetFrontendConfig;
 use cranelift_frontend::{FunctionBuilder, Variable};
 use pseudolearn_ir::{
@@ -60,6 +60,8 @@ pub(crate) struct Lowering<'func, 'program> {
     pub(crate) flag_variables: HashMap<ValueId, Variable>,
     pub(crate) cell_frame_variable: Option<Variable>,
     pub(crate) transport_cells: HashMap<InstructionId, Value>,
+    pub(crate) buffer_cells: std::collections::HashSet<ValueId>,
+    pub(crate) buffer_cell_slots: HashMap<ValueId, (StackSlot, i32)>,
     pub(crate) snapshot_cells: HashMap<InstructionId, ValueId>,
     pub(crate) unwinding: Option<crate::task_unwinding::Unwinding>,
 }

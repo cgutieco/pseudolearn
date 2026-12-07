@@ -4,8 +4,8 @@ use crate::{Handle, Heap, MemoryError};
 use pseudolearn_abi::COMMON_HEADER_WORDS;
 use pseudolearn_abi::json_layout::{
     JSON_BLOCK_HEADER_WORDS, JSON_BLOCK_NODE_COUNT_WORD_OFFSET, JSON_BLOCK_SHAPE_TAG,
-    JSON_BLOCK_TEXT_LENGTH_WORD_OFFSET, JSON_NODE_WORD_OFFSETS, JSON_NODE_WORDS,
-    JSON_VIEW_BLOCK_WORD_OFFSET, JSON_VIEW_NODE_WORD_OFFSET, JSON_VIEW_SHAPE_TAG,
+    JSON_NODE_WORD_OFFSETS, JSON_NODE_WORDS, JSON_VIEW_BLOCK_WORD_OFFSET,
+    JSON_VIEW_NODE_WORD_OFFSET, JSON_VIEW_SHAPE_TAG,
 };
 
 const EMPTY_NODE_INDEX: u64 = u64::MAX;
@@ -121,31 +121,7 @@ pub(super) fn read_text(
     offset: usize,
     length: usize,
 ) -> Result<String, MemoryError> {
-    let text_length = usize::try_from(heap.word(block, JSON_BLOCK_TEXT_LENGTH_WORD_OFFSET)?)
-        .map_err(|_| MemoryError::Internal)?;
-    if offset.checked_add(length).ok_or(MemoryError::Internal)? > text_length {
-        return Err(MemoryError::Internal);
-    }
-    let text_start = text_start(heap, block)?;
-    let mut bytes = Vec::new();
-    bytes
-        .try_reserve_exact(length)
-        .map_err(|_| MemoryError::Resource)?;
-    for byte_index in offset..offset.checked_add(length).ok_or(MemoryError::Internal)? {
-        let word_offset = text_start
-            .checked_add(byte_index.checked_div(8).ok_or(MemoryError::Internal)?)
-            .ok_or(MemoryError::Internal)?;
-        let shift = u32::try_from(byte_index.checked_rem(8).ok_or(MemoryError::Internal)?)
-            .map_err(|_| MemoryError::Internal)?
-            .checked_mul(8)
-            .ok_or(MemoryError::Internal)?;
-        let byte = heap
-            .word(block, word_offset)?
-            .checked_shr(shift)
-            .ok_or(MemoryError::Internal)?
-            & 0xff;
-        bytes.push(u8::try_from(byte).map_err(|_| MemoryError::Internal)?);
-    }
+    let bytes = super::text_words::read_text_bytes(heap, block, offset, length)?;
     String::from_utf8(bytes).map_err(|_| MemoryError::Internal)
 }
 
@@ -164,12 +140,12 @@ fn child_at(
     Ok(Some(child))
 }
 
-fn node_count(heap: &Heap, block: Handle) -> Result<usize, MemoryError> {
+pub(super) fn node_count(heap: &Heap, block: Handle) -> Result<usize, MemoryError> {
     usize::try_from(heap.word(block, JSON_BLOCK_NODE_COUNT_WORD_OFFSET)?)
         .map_err(|_| MemoryError::Internal)
 }
 
-fn text_start(heap: &Heap, block: Handle) -> Result<usize, MemoryError> {
+pub(super) fn text_start(heap: &Heap, block: Handle) -> Result<usize, MemoryError> {
     let table_words = node_count(heap, block)?
         .checked_mul(JSON_NODE_WORDS)
         .and_then(|words| JSON_BLOCK_HEADER_WORDS.checked_add(words))

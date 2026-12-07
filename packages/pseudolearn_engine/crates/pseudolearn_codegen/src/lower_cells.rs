@@ -61,6 +61,12 @@ fn lower_local(
     lowering: &mut Lowering<'_, '_>,
     instruction: &Instruction<'_>,
 ) -> Result<(), CodegenError> {
+    if instruction
+        .result
+        .is_some_and(|value| lowering.buffer_cells.contains(&value))
+    {
+        return Ok(());
+    }
     if let Some(cell) = lowering
         .transport_cells
         .get(&instruction.identifier)
@@ -128,6 +134,19 @@ fn lower_load(
     instruction: &Instruction<'_>,
 ) -> Result<(), CodegenError> {
     let content = cell_content(lowering, instruction)?;
+    if instruction.operation == Operation::CellLoadRaw
+        && let Some(Operand::Value(identifier)) = instruction.operands.first()
+        && let Some(&(slot, offset)) = lowering.buffer_cell_slots.get(identifier)
+    {
+        let pointer = lowering.environment.frontend.pointer_type();
+        let word = lowering
+            .builder
+            .ins()
+            .stack_load(pointer, types::I64, slot, offset);
+        let value = from_word(lowering, word, &content)?;
+        bind_result(lowering, instruction, value);
+        return Ok(());
+    }
     let cell = operand_value(lowering, instruction, 0)?;
     let word = load_cell_word(lowering, instruction, cell)?;
     let value = from_word(lowering, word, &content)?;

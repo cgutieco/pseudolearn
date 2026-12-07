@@ -56,7 +56,7 @@ pub(crate) fn emit_module(
 ) -> Result<CompiledObject, CodegenError> {
     let mut object = create_object(module, target)?;
     let pointer = object.isa().pointer_type();
-    let imports = RuntimeImports::declare(&mut object, pointer)?;
+    let imports = RuntimeImports::declare(&mut object, module, pointer)?;
     let identifiers = declare_functions(&mut object, module)?;
     let signature_tags = crate::function_table::tags(module);
     let function_table =

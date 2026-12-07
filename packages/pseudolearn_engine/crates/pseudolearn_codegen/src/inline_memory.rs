@@ -80,6 +80,14 @@ pub(crate) fn spill_words(
     lowering: &mut Lowering<'_, '_>,
     words: &[Value],
 ) -> Result<Value, CodegenError> {
+    let (_, address) = spill_words_slot(lowering, words)?;
+    Ok(address)
+}
+
+pub(crate) fn spill_words_slot(
+    lowering: &mut Lowering<'_, '_>,
+    words: &[Value],
+) -> Result<(cranelift_codegen::ir::StackSlot, Value), CodegenError> {
     let size = words
         .len()
         .checked_mul(8)
@@ -101,7 +109,8 @@ pub(crate) fn spill_words(
             .ins()
             .stack_store(pointer, *word, slot, offset);
     }
-    Ok(lowering.builder.ins().stack_addr(pointer, slot, 0))
+    let address = lowering.builder.ins().stack_addr(pointer, slot, 0);
+    Ok((slot, address))
 }
 
 pub(crate) fn element_slot(lowering: &mut Lowering<'_, '_>, base: Value, position: Value) -> Value {
