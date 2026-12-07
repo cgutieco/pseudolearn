@@ -1,3 +1,6 @@
+use crate::host_session_record::{
+    CachedRequest, check_virtual_requested, record_requested, request_arguments, resolved_digest,
+};
 use crate::{
     EffectRecord, EffectSession, HostCapability, HostEffectProvider, HostEffectRequest, HostReply,
     HostValue, IoError, ReplayError,
@@ -7,10 +10,12 @@ use pseudolearn_abi::EffectOperation;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct PendingHostEffect {
     request: HostEffectRequest,
+    operation: &'static EffectOperation,
     rejected: Option<IoError>,
     previous_status: crate::ReproducibilityStatus,
     recorded: bool,
     phase: crate::EffectPhase,
+    cached_request: CachedRequest,
 }
 
 pub fn configure_host_authority(
@@ -42,11 +47,54 @@ pub fn pending_host_rejection(session: &EffectSession) -> Option<IoError> {
 
 pub fn begin_host_effect(
     session: &mut EffectSession,
-    operation: &EffectOperation,
+    operation: &'static EffectOperation,
     invocation: (Option<HostCapability>, Vec<HostValue>),
     source: u32,
 ) -> Result<HostEffectRequest, ReplayError> {
-    let (receiver, arguments) = invocation;
+    let (request, rejected) = prepare_request(session, operation, invocation, source)?;
+    let previous_status = session.tape.status;
+    let recorded = record_requested(session, &request, operation)?;
+    let returned = request.clone();
+    session.pending = Some(PendingHostEffect {
+        request,
+        operation,
+        rejected,
+        previous_status,
+        recorded,
+        phase: crate::EffectPhase::Requested,
+        cached_request: CachedRequest::default(),
+    });
+    Ok(returned)
+}
+
+fn begin_recorded(
+    session: &mut EffectSession,
+    operation: &'static EffectOperation,
+    invocation: (Option<HostCapability>, Vec<HostValue>),
+    source: u32,
+) -> Result<u64, ReplayError> {
+    let (request, rejected) = prepare_request(session, operation, invocation, source)?;
+    let sequence = request.effect_seq;
+    let previous_status = session.tape.status;
+    let cached_request = check_virtual_requested(session, &request, operation)?;
+    session.pending = Some(PendingHostEffect {
+        request,
+        operation,
+        rejected,
+        previous_status,
+        recorded: false,
+        phase: crate::EffectPhase::Requested,
+        cached_request,
+    });
+    Ok(sequence)
+}
+
+fn prepare_request(
+    session: &mut EffectSession,
+    operation: &'static EffectOperation,
+    (receiver, arguments): (Option<HostCapability>, Vec<HostValue>),
+    source: u32,
+) -> Result<(HostEffectRequest, Option<IoError>), ReplayError> {
     if session.pending.is_some() {
         return Err(ReplayError::Divergence);
     }
@@ -60,16 +108,7 @@ pub fn begin_host_effect(
     };
     let rejected =
         crate::effect_authority::prepare(&mut session.authority, operation, &mut request).err();
-    let previous_status = session.tape.status;
-    let recorded = record_requested(session, &request, operation)?;
-    session.pending = Some(PendingHostEffect {
-        request: request.clone(),
-        rejected,
-        previous_status,
-        recorded,
-        phase: crate::EffectPhase::Requested,
-    });
-    Ok(request)
+    Ok((request, rejected))
 }
 
 pub fn resolve_host_effect(
@@ -77,38 +116,111 @@ pub fn resolve_host_effect(
     sequence: u64,
     reply: HostReply,
 ) -> Result<HostReply, ReplayError> {
-    let pending = session
-        .pending
-        .as_ref()
-        .ok_or(ReplayError::Divergence)?
-        .clone();
+    let (operation, reply) = validate_pending_reply(session, sequence, reply)?;
+    if session.replay.is_some() {
+        return resolve_replayed(session, sequence, operation, reply);
+    }
+    resolve_recorded(session, sequence, operation, reply)
+}
+
+fn validate_pending_reply(
+    session: &EffectSession,
+    sequence: u64,
+    reply: HostReply,
+) -> Result<(&'static EffectOperation, HostReply), ReplayError> {
+    let pending = session.pending.as_ref().ok_or(ReplayError::Divergence)?;
     if pending.request.effect_seq != sequence {
         return Err(ReplayError::Divergence);
     }
-    let operation = resolved_operation(&pending)?;
+    pending.phase.resolve()?;
+    let operation = pending.operation;
     let reply = pending.rejected.map(HostReply::failure).unwrap_or(reply);
     let reply = normalize_network_reply(&pending.request, reply);
     crate::host_validation::reply(operation, &pending.request, &reply)?;
+    Ok((operation, reply))
+}
+
+fn resolve_replayed(
+    session: &mut EffectSession,
+    sequence: u64,
+    operation: &'static EffectOperation,
+    reply: HostReply,
+) -> Result<HostReply, ReplayError> {
     let bytes = serde_json::to_vec(&reply).map_err(|_| ReplayError::CorruptedTape)?;
-    let arguments = request_arguments(&pending.request)?;
-    if session.replay.is_none() && pending.recorded {
-        crate::tape_accounting::pop(&mut session.tape);
-        crate::tape_accounting::set_status(&mut session.tape, pending.previous_status);
-    }
+    let (arguments, source_node_id) = {
+        let pending = session.pending.as_ref().ok_or(ReplayError::Divergence)?;
+        (
+            request_arguments(&pending.request)?,
+            pending.request.source_node_id,
+        )
+    };
     let bytes = session.resolve_at(
         sequence,
         EffectRecord {
-            capability_kind: operation.capability_family().to_owned(),
-            operation: operation.identity.to_owned(),
+            capability_kind: crate::TapeLabel::Static(operation.capability_family()),
+            operation: crate::TapeLabel::Static(operation.identity),
             arguments,
-            source_node_id: pending.request.source_node_id,
+            source_node_id,
         },
         (bytes, reply.outcome()),
     )?;
     let reply: HostReply =
         serde_json::from_slice(&bytes).map_err(|_| ReplayError::CorruptedTape)?;
+    if let Some(pending) = session.pending.take() {
+        settle_authority(session, &pending.request, &reply);
+    }
+    Ok(reply)
+}
+
+fn resolve_recorded(
+    session: &mut EffectSession,
+    sequence: u64,
+    operation: &'static EffectOperation,
+    reply: HostReply,
+) -> Result<HostReply, ReplayError> {
+    let pending_recorded = session
+        .pending
+        .as_ref()
+        .is_some_and(|pending| pending.recorded);
+    if !session.tape.accepts_entries() && !pending_recorded {
+        return finish_sealed_recorded(session, sequence, reply);
+    }
+    let bytes = serde_json::to_vec(&reply).map_err(|_| ReplayError::CorruptedTape)?;
+    let (digest, secret) = {
+        let pending = session.pending.as_ref().ok_or(ReplayError::Divergence)?;
+        resolved_digest(
+            &session.secrets,
+            &pending.request,
+            operation,
+            (&pending.cached_request, &bytes),
+        )?
+    };
+    let pending = session.pending.take().ok_or(ReplayError::Divergence)?;
+    if pending.recorded {
+        crate::tape_accounting::pop(&mut session.tape);
+        crate::tape_accounting::set_status(&mut session.tape, pending.previous_status);
+    }
+    let record = EffectRecord {
+        capability_kind: crate::TapeLabel::Static(operation.capability_family()),
+        operation: crate::TapeLabel::Static(operation.identity),
+        arguments: Vec::new(),
+        source_node_id: pending.request.source_node_id,
+    };
+    session.record_entry(sequence, (record, digest, secret), (reply.outcome(), bytes));
+    session.sequence = session.sequence.max(sequence);
     settle_authority(session, &pending.request, &reply);
-    session.pending = None;
+    Ok(reply)
+}
+
+fn finish_sealed_recorded(
+    session: &mut EffectSession,
+    sequence: u64,
+    reply: HostReply,
+) -> Result<HostReply, ReplayError> {
+    session.sequence = session.sequence.max(sequence);
+    if let Some(pending) = session.pending.take() {
+        settle_authority(session, &pending.request, &reply);
+    }
     Ok(reply)
 }
 
@@ -125,21 +237,14 @@ fn normalize_network_reply(request: &HostEffectRequest, reply: HostReply) -> Hos
     }
 }
 
-fn resolved_operation(
-    pending: &PendingHostEffect,
-) -> Result<&'static EffectOperation, ReplayError> {
-    pending.phase.resolve()?;
-    pseudolearn_abi::effect_operation(&pending.request.operation).ok_or(ReplayError::Divergence)
-}
-
 pub fn perform_host_effect(
     session: &mut EffectSession,
     provider: &mut dyn HostEffectProvider,
-    operation: &EffectOperation,
+    operation: &'static EffectOperation,
     invocation: (Option<HostCapability>, Vec<HostValue>, u32),
 ) -> Result<HostReply, ReplayError> {
     let (receiver, arguments, source) = invocation;
-    let request = begin_host_effect(session, operation, (receiver, arguments), source)?;
+    let sequence = begin_recorded(session, operation, (receiver, arguments), source)?;
     let reply = if let Some(replay) = session.replay.as_ref() {
         let entry = replay.peek().ok_or(ReplayError::TruncatedTape)?;
         serde_json::from_slice(&entry.payload_bytes).map_err(|_| ReplayError::CorruptedTape)?
@@ -150,9 +255,14 @@ pub fn perform_host_effect(
     {
         HostReply::failure(error)
     } else {
-        provider.perform(&request)
+        let request = &session
+            .pending
+            .as_ref()
+            .ok_or(ReplayError::Divergence)?
+            .request;
+        provider.perform(request)
     };
-    resolve_host_effect(session, request.effect_seq, reply)
+    resolve_host_effect(session, sequence, reply)
 }
 
 fn settle_authority(session: &mut EffectSession, request: &HostEffectRequest, reply: &HostReply) {
@@ -172,51 +282,4 @@ fn settle_authority(session: &mut EffectSession, request: &HostEffectRequest, re
         }
         let _closed = session.authority.table.close(&token);
     }
-}
-
-pub(crate) fn request_arguments(request: &HostEffectRequest) -> Result<Vec<u8>, ReplayError> {
-    serde_json::to_vec(&(
-        &request.receiver,
-        &request.arguments,
-        &request.result_capability,
-    ))
-    .map_err(|_| ReplayError::CorruptedTape)
-}
-
-fn record_requested(
-    session: &mut EffectSession,
-    request: &HostEffectRequest,
-    operation: &EffectOperation,
-) -> Result<bool, ReplayError> {
-    if session.replay.is_some() {
-        return Ok(false);
-    }
-    use sha2::Digest;
-    let arguments = request_arguments(request)?;
-    let secret = session
-        .secrets
-        .reference(&request.operation, (&arguments, &[]));
-    let digest = secret
-        .as_ref()
-        .map(|secret| secret.value_hmac.clone())
-        .unwrap_or_else(|| crate::tape_codec::lowercase_hex(sha2::Sha256::digest(arguments)));
-    let count = session.tape.entries.len();
-    session.tape.append(crate::TapeEntry {
-        effect_seq: request.effect_seq,
-        task_id: session.current_task,
-        delivery_seq: None,
-        source_node_id: request.source_node_id,
-        capability_kind: operation.capability_family().to_owned(),
-        operation: request.operation.clone(),
-        request_digest: digest,
-        secret_reference: secret.map(|secret| secret.to_reference_string()),
-        outcome: "requested".to_owned(),
-        payload_bytes: Vec::new(),
-        entry_hash: String::new(),
-    });
-    let recorded = session.tape.entries.len() > count;
-    if recorded {
-        session.tape.mark_incomplete();
-    }
-    Ok(recorded)
 }

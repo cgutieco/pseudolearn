@@ -389,7 +389,9 @@ fn altered_http_request_tape(tape_value: &serde_json::Value) -> Result<serde_jso
     let mut altered_requests = 0_usize;
     for mut entry in original.entries().iter().cloned() {
         if entry.operation == "network_send" {
-            entry.request_digest.push_str("-altered");
+            let mut altered = entry.request_digest.to_hex_string();
+            altered.push_str("-altered");
+            entry.request_digest = altered.into();
             altered_requests = altered_requests.saturating_add(1);
         }
         changed.append(entry);

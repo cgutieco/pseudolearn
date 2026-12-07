@@ -47,16 +47,20 @@ impl EffectSession {
         &mut self,
         sequence: u64,
         request: EffectRecord,
-        (payload, outcome): (Vec<u8>, &str),
+        (payload, outcome): (Vec<u8>, &'static str),
     ) -> Result<Vec<u8>, ReplayError> {
+        if self.replay.is_none() && !self.tape.accepts_entries() {
+            self.sequence = self.sequence.max(sequence);
+            return Ok(payload);
+        }
         let secret = self
             .secrets
-            .reference(&request.operation, (&request.arguments, &payload));
+            .reference(request.operation.as_str(), (&request.arguments, &payload));
         let request_digest = secret
             .as_ref()
-            .map(|secret| secret.value_hmac.clone())
+            .map(|secret| crate::TapeDigest::from_text(&secret.value_hmac))
             .unwrap_or_else(|| {
-                crate::tape_codec::lowercase_hex(Sha256::digest(&request.arguments))
+                crate::TapeDigest::from_sha256(Sha256::digest(&request.arguments).into())
             });
         let payload = if self.replay.is_some() {
             self.replay_payload(sequence, (&request, &request_digest), outcome)?
@@ -64,11 +68,52 @@ impl EffectSession {
             self.record_entry(
                 sequence,
                 (request, request_digest, secret),
-                (outcome, &payload),
+                (outcome, payload.clone()),
             );
             payload
         };
         self.sequence = self.sequence.max(sequence);
         Ok(payload)
+    }
+
+    pub fn record_output(
+        &mut self,
+        operation: &'static str,
+        payload: Vec<u8>,
+    ) -> Result<(), ReplayError> {
+        let sequence = self
+            .sequence
+            .checked_add(1)
+            .ok_or(ReplayError::Divergence)?;
+        if self.replay.is_none() && !self.tape.accepts_entries() {
+            self.sequence = self.sequence.max(sequence);
+            return Ok(());
+        }
+        let secret = self.secrets.reference(operation, (&payload, &payload));
+        let request_digest = secret
+            .as_ref()
+            .map(|secret| crate::TapeDigest::from_text(&secret.value_hmac))
+            .unwrap_or_else(|| crate::TapeDigest::from_sha256(Sha256::digest(&payload).into()));
+        let record = EffectRecord {
+            capability_kind: crate::TapeLabel::Static("console"),
+            operation: crate::TapeLabel::Static(operation),
+            arguments: Vec::new(),
+            source_node_id: 0,
+        };
+        if self.replay.is_some() {
+            let expected =
+                self.replay_payload(sequence, (&record, &request_digest), "committed")?;
+            if expected != payload {
+                return Err(ReplayError::Divergence);
+            }
+        } else {
+            self.record_entry(
+                sequence,
+                (record, request_digest, secret),
+                ("committed", payload),
+            );
+        }
+        self.sequence = self.sequence.max(sequence);
+        Ok(())
     }
 }

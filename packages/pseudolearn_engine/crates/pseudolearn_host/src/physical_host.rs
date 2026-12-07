@@ -1,6 +1,7 @@
 use crate::physical_error::{HostError, committed};
 use crate::physical_files::Entry;
 use crate::physical_request::{Argument, Request};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -54,8 +55,12 @@ impl PhysicalHost {
         self.cancellation = cancellation;
     }
 
+    pub fn is_cancelled(&self) -> bool {
+        self.cancellation.load(Ordering::SeqCst)
+    }
+
     pub fn perform(&mut self, raw: &Value) -> Value {
-        if self.cancellation.load(Ordering::SeqCst) {
+        if self.is_cancelled() {
             return HostError::INTERRUPTED.reply();
         }
         if raw.get("operation").and_then(Value::as_str) == Some("network_send") {
@@ -65,7 +70,7 @@ impl PhysicalHost {
                 self.cancellation.clone(),
             );
         }
-        let outcome = serde_json::from_value::<Request>(raw.clone())
+        let outcome = Request::deserialize(raw)
             .map_err(|_| HostError::INVALID_PATH)
             .and_then(|request| self.dispatch(&request));
         outcome.unwrap_or_else(HostError::reply)
@@ -77,8 +82,8 @@ impl PhysicalHost {
             "console_write_error" => crate::physical_console::write_error(request),
             "console_set_exit_code" => crate::physical_console::set_exit_code(request),
             "arguments_values" => Ok(committed("text_list", json!(self.arguments))),
-            "clock_now" => Ok(committed("integer", json!(real_nanos()?))),
-            "clock_local_now" => crate::physical_local_zone::local_now(real_nanos()?),
+            "clock_now" => Ok(committed("integer", json!(wall_clock_nanos()?))),
+            "clock_local_now" => crate::physical_local_zone::local_now(wall_clock_nanos()?),
             "environment_get" => crate::physical_environment::environment_get(request),
             "timer_wait" => self.timer_wait(request),
             "request_directory" => self.request_root(request),
@@ -106,7 +111,7 @@ impl PhysicalHost {
                     .min(std::time::Duration::from_millis(5)),
             );
         }
-        Ok(committed("integer", json!(real_nanos()?)))
+        Ok(committed("integer", json!(wall_clock_nanos()?)))
     }
 }
 
@@ -116,7 +121,7 @@ pub fn entropy_seed() -> Result<i64, String> {
     Ok(i64::from_le_bytes(bytes))
 }
 
-pub(crate) fn real_nanos() -> Result<i64, HostError> {
+pub fn wall_clock_nanos() -> Result<i64, HostError> {
     let elapsed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|_| HostError::INTERRUPTED)?;

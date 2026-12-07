@@ -16,10 +16,10 @@ impl EffectSession {
                 .ok_or(ReplayError::Divergence)?;
             let sequence = self.reservation_for(effect.vm_sequence);
             self.current_task = effect.task;
-            let arguments = crate::host_session::request_arguments(&effect.request)?;
+            let arguments = crate::host_session_record::request_arguments(&effect.request)?;
             let record = EffectRecord {
-                capability_kind: operation.capability_family().to_owned(),
-                operation: operation.identity.to_owned(),
+                capability_kind: crate::TapeLabel::Static(operation.capability_family()),
+                operation: crate::TapeLabel::Static(operation.identity),
                 arguments,
                 source_node_id: effect.request.source_node_id,
             };

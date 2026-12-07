@@ -19,13 +19,13 @@ fn sample_entry(sequence: u64, operation: &str) -> TapeEntry {
         task_id: 1,
         delivery_seq: None,
         source_node_id: 5,
-        capability_kind: "reloj".to_owned(),
-        operation: operation.to_owned(),
-        request_digest: "req_digest".to_owned(),
+        capability_kind: "reloj".into(),
+        operation: operation.to_owned().into(),
+        request_digest: "req_digest".into(),
         secret_reference: None,
-        outcome: "committed".to_owned(),
+        outcome: "committed".into(),
         payload_bytes: Vec::new(),
-        entry_hash: "hash".to_owned(),
+        entry_hash: "hash".into(),
     }
 }
 
@@ -103,7 +103,9 @@ fn replay_rejects_modified_payload_and_request() -> Result<(), String> {
         tape.append(sample_entry(1, "clock"));
         let entry = tape.entries.first_mut().ok_or("missing recorded entry")?;
         if modify_request {
-            entry.request_digest.push_str("tampered");
+            let mut tampered = entry.request_digest.to_hex_string();
+            tampered.push_str("tampered");
+            entry.request_digest = tampered.into();
         } else {
             entry.payload_bytes.push(255);
         }

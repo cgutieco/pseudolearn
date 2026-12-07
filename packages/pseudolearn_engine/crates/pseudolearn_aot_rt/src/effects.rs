@@ -81,7 +81,7 @@ pub(crate) fn result_cell_count(operation: &EffectOperation) -> usize {
 
 pub(crate) fn perform_effect(
     entry: &mut Entry<'_>,
-    operation: &EffectOperation,
+    operation: &'static EffectOperation,
     frame: &EffectFrame<'_>,
 ) -> Result<u64, Trap> {
     if !operation.effect && crate::effect_local::answer_locally(entry, operation, frame)? {
@@ -139,7 +139,7 @@ pub(crate) fn decode_arguments(
 
 fn request_reply(
     entry: &mut Entry<'_>,
-    operation: &EffectOperation,
+    operation: &'static EffectOperation,
     frame: &EffectFrame<'_>,
     arguments: Vec<HostValue>,
 ) -> Result<HostReply, Trap> {
@@ -164,7 +164,7 @@ fn request_reply(
 
 fn host_reply(
     channel: &mut EffectChannel,
-    operation: &EffectOperation,
+    operation: &'static EffectOperation,
     (receiver, arguments, source): (
         Option<pseudolearn_runtime::HostCapability>,
         Vec<HostValue>,

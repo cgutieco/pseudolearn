@@ -157,7 +157,7 @@ fn the_reference_of_a_sensitive_read_does_not_depend_on_the_value() -> Result<()
             .tape()
             .entries()
             .iter()
-            .find_map(|entry| entry.secret_reference.clone())
+            .find_map(|entry| entry.secret_reference.as_deref().map(str::to_owned))
             .ok_or_else(|| "missing reference".to_owned())
     };
     assert_eq!(reference("one")?, reference("another")?);

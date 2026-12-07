@@ -45,6 +45,10 @@ impl SecretPolicy {
         Ok(Self { rules })
     }
 
+    pub(crate) fn needs_arguments(&self, operation: &str) -> bool {
+        !self.rules.is_empty() || operation == "environment_get"
+    }
+
     pub(crate) fn reference(
         &self,
         operation: &str,

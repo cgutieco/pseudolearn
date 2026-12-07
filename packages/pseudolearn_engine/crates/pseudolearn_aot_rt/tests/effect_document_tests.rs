@@ -66,3 +66,30 @@ fn rejected_output_carries_the_failure_code() -> Result<(), String> {
     assert_eq!(document.get("exit_code"), None);
     Ok(())
 }
+
+#[test]
+fn streaming_write_to_matches_render_for_empty_and_rejected_outputs() -> Result<(), String> {
+    let channel = EffectChannel::standalone();
+    let borrowed = EffectOutput::from_channel(&channel);
+    let mut streamed = Vec::new();
+    borrowed
+        .write_to(&mut streamed)
+        .map_err(|error| error.to_string())?;
+    assert_eq!(Some(streamed), borrowed.render());
+
+    let rejected = EffectOutput::rejected("options_invalid".to_owned());
+    let mut rejected_streamed = Vec::new();
+    rejected
+        .write_to(&mut rejected_streamed)
+        .map_err(|error| error.to_string())?;
+    assert_eq!(Some(rejected_streamed), rejected.render());
+    Ok(())
+}
+
+#[test]
+fn write_to_path_returns_false_for_unwritable_directory() {
+    let channel = EffectChannel::standalone();
+    let output = EffectOutput::from_channel(&channel);
+    let missing = std::path::Path::new("/nonexistent-pseudolearn-dir/effects-out.json");
+    assert!(!output.write_to_path(missing));
+}

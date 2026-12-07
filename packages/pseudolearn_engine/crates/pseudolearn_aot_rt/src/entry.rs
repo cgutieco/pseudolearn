@@ -42,7 +42,9 @@ pub extern "C" fn pseudolearn_aot_main(
         seed,
     };
     let (code, channel) = run_with_standard_streams(decoded, launch, channel);
-    if !write_output(&options, &EffectOutput::from_channel(&channel)) {
+    if let Some(path) = options.effects_out.as_deref()
+        && !EffectOutput::from_channel(&channel).write_to_path(path)
+    {
         return EXIT_INTERNAL;
     }
     if code == crate::process::EXIT_COMPLETED && options.effects_out.is_none() {
@@ -133,11 +135,9 @@ fn open_channel(options: &ProcessOptions) -> Result<EffectChannel, String> {
         .into_channel(options.program_arguments.clone())
 }
 
-fn write_output(options: &ProcessOptions, output: &EffectOutput) -> bool {
+fn write_output(options: &ProcessOptions, output: &EffectOutput<'_>) -> bool {
     let Some(path) = options.effects_out.as_deref() else {
         return true;
     };
-    output
-        .render()
-        .is_some_and(|bytes| std::fs::write(path, bytes).is_ok())
+    output.write_to_path(path)
 }

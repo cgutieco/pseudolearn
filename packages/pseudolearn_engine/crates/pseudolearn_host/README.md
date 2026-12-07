@@ -38,8 +38,8 @@ otras).
 | `physical_files`, `physical_directory_ops`, `physical_file_append`, `physical_paths` | Archivos y directorios, con rutas ambientales o confinadas                                     |
 | `physical_network*`, `NetworkPolicy`, `TlsConfiguration`                             | Resolución, transporte HTTP/1, cuerpos y verificación TLS                                      |
 | `download_to_file`                                                                   | Descarga a archivo con `DownloadRequest` y `DownloadError`                                     |
-| `physical_console`, `physical_environment`, `physical_local_zone`                    | Consola, entorno por nombre y zona horaria del sistema                                         |
-| `entropy_seed`                                                                       | Semilla de entropía del sistema                                                                |
+| `physical_console`, `physical_environment`, `physical_local_zone`                    | Consola, entorno por nombre y zona horaria del sistema (`local_offset_seconds` pública para lectura tipada) |
+| `wall_clock_nanos`, `entropy_seed`                                                   | Lectura tipada del reloj del sistema para el runtime nativo y semilla de entropía              |
 
 ## Flujo principal
 

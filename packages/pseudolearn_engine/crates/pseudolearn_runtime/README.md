@@ -37,8 +37,8 @@ Importa `abi` y `diagnostics`; las externas son `serde`, `serde_json`, `sha2` y 
 | Memoria         | `heap/`, `text/`, `array/`, `object`, `cell`, `vector`, `dictionary`, `bytes_buffer`, `snapshot*`, `delta/` | Montón, asignación, recolección, estructuras de datos y diferenciales entre estados |
 | Valores         | `value`, `arithmetic`, `json_document`, `date_time_values`, `http_values`, `random` | Tipos de valor, errores de memoria y aritmética, JSON y estado aleatorio |
 | Tareas          | `task_*`, `channel_*`, `wait_queue`                                       | Agenda cooperativa, cuántos, cancelación, interbloqueo y canales             |
-| Anfitrión       | `host_*`, `effect_*`, `network_*`, `secret_policy`, `environment_*`       | Contrato `HostEffectProvider`, autoridad de efectos, validación y límites    |
-| Cinta de efectos | `effect_tape`, `tape_*`                                                  | `EffectTape`, codificación, entrega, reproducción (`TapeReplayProvider`) y privacidad |
+| Anfitrión       | `host_*`, `host_session_record`, `effect_*`, `network_*`, `secret_policy`, `environment_*` | Contrato `HostEffectProvider`, autoridad de efectos, validación y límites    |
+| Cinta de efectos | `effect_tape`, `tape_*`, `tape_fields`, `tape_writers`, `hex_digits`      | `EffectTape`, codificación, entrega, reproducción (`TapeReplayProvider`) y privacidad |
 | Pruebas         | `memory_host*` (solo con `test-host`)                                     | Anfitrión en memoria para tests y conformidad                                |
 
 ## Reglas que conviene saber
@@ -124,6 +124,25 @@ Importa `abi` y `diagnostics`; las externas son `serde`, `serde_json`, `sha2` y 
   textos y con ellos sus índices, y las clases libres de tamaño exacto reutilizan las direcciones. A diferencia de los
   búferes de vector y diccionario, el bloque reemplazado no se suelta al crecer: los textos que comparten inicio por
   concatenación en el sitio comparten índice, y otro dueño puede seguir apuntando al anterior.
+
+- **Cinta de efectos sin búferes intermedios y con representación compacta** (`tape_writers.rs`, `tape_fields.rs`,
+  `hex_digits.rs`, `host_session_record.rs`):
+  - `entry_bytes` y `encoded_size` miden el tamaño con `ByteCounter` sobre `serde_json::to_writer`, y los hashes de
+    identidad, entrada y petición (cuando la política de secretos no inspecciona bytes) escriben directamente sobre
+    `DigestWriter`, de modo que el tamaño y los resúmenes coinciden por construcción con la serialización compacta.
+  - Cuando la cinta está sellada por presupuesto (`NonReproducibleTruncated`, consultado con
+    `EffectTape::accepts_entries`), la grabación omite serializar argumentos, calcular resúmenes y construir entradas;
+    la guarda lee el estado en cada llamada para mantenerse coherente con `append`.
+  - Un efecto de anfitrión síncrono (`perform_host_effect`) no empuja ni saca una entrada «requested»: comprueba si
+    cabría con la misma fórmula de presupuesto (`tape_accounting::requested_fits`) para conservar el punto exacto de
+    sellado, añade una sola entrada resuelta y devuelve la respuesta tipada original sin redecodificarla. Los efectos
+    asíncronos y las cancelaciones siguen usando `begin_host_effect` y registrando la entrada «requested».
+  - `TapeEntry` usa etiquetas estáticas o propias (`TapeLabel`), resúmenes binarios de 32 bytes (`TapeDigest`, con
+    respaldo textual para cadenas que no sean 64 dígitos hexadecimales en minúscula) y `Option<Box<str>>` para
+    referencias de secretos, preservando bytes exportados y validación idénticos.
+  - **Pendiente declarado:** `EffectSession::abort` llama a `mark_incomplete`, que sustituye `NonReproducibleTruncated`
+    por `Incomplete` y hace que `append` vuelva a aceptar entradas; la guarda de sellado conserva ese comportamiento
+    mientras no se resuelva si el sellado por presupuesto debe prevalecer sobre `Incomplete`.
 
 ## Comandos útiles
 

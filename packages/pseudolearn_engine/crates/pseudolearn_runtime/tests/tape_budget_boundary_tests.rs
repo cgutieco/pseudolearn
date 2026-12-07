@@ -1,6 +1,6 @@
 use pseudolearn_runtime::{
-    EffectTape, ExecutionIdentity, ReplayError, ReproducibilityStatus, TapeEntry,
-    TapeReplayProvider, decode_effect_tape, encode_effect_tape,
+    EffectSession, EffectTape, ExecutionIdentity, ReplayError, ReproducibilityStatus, TapeEntry,
+    TapeReplayProvider, console_record, decode_effect_tape, encode_effect_tape,
 };
 
 fn identity() -> ExecutionIdentity {
@@ -20,13 +20,13 @@ fn entry(sequence: u64) -> TapeEntry {
         task_id: 1,
         delivery_seq: None,
         source_node_id: 10,
-        capability_kind: "consola".to_owned(),
-        operation: "escribir".to_owned(),
-        request_digest: "req123".to_owned(),
+        capability_kind: "consola".into(),
+        operation: "escribir".into(),
+        request_digest: "req123".into(),
         secret_reference: None,
-        outcome: "committed".to_owned(),
+        outcome: "committed".into(),
         payload_bytes: vec![1, 2, 3],
-        entry_hash: String::new(),
+        entry_hash: "".into(),
     }
 }
 
@@ -132,5 +132,68 @@ fn a_reproducible_tape_over_its_budget_is_corrupted() -> Result<(), String> {
         decode_effect_tape(&bytes).err(),
         Some(ReplayError::CorruptedTape)
     );
+    Ok(())
+}
+
+#[test]
+fn sealed_session_stops_mutating_tape_and_abort_reopens_acceptance() -> Result<(), String> {
+    let mut probe = EffectSession::new(identity(), 4096);
+    assert!(
+        probe
+            .resolve(
+                console_record("write", b"one".to_vec()),
+                b"one".to_vec(),
+                "committed",
+            )
+            .is_ok()
+    );
+    let exact = encode_effect_tape(probe.tape())
+        .map_err(|error| format!("{error:?}"))?
+        .len();
+    let mut session = EffectSession::new(identity(), exact);
+    let first = console_record("write", b"one".to_vec());
+    assert!(session.resolve(first, b"one".to_vec(), "committed").is_ok());
+    assert!(session.tape().accepts_entries());
+    let second = console_record("write", b"two".to_vec());
+    assert!(
+        session
+            .resolve(second, b"two".to_vec(), "committed")
+            .is_ok()
+    );
+    assert!(!session.tape().accepts_entries());
+    let sealed_snapshot = session.tape().clone();
+    let third = console_record("write", b"three".to_vec());
+    assert!(
+        session
+            .resolve(third, b"three".to_vec(), "committed")
+            .is_ok()
+    );
+    assert_eq!(session.tape(), &sealed_snapshot);
+    session.abort();
+    assert_eq!(session.tape().status, ReproducibilityStatus::Incomplete);
+    assert!(session.tape().accepts_entries());
+    Ok(())
+}
+
+#[test]
+fn replay_session_still_verifies_request_digest_on_complete_tape() -> Result<(), String> {
+    let mut recorder = EffectSession::new(identity(), 4096);
+    assert!(
+        recorder
+            .resolve(
+                console_record("write", b"expected".to_vec()),
+                b"expected".to_vec(),
+                "committed",
+            )
+            .is_ok()
+    );
+    let mut replayer = EffectSession::from_tape(recorder.tape().clone(), &identity())
+        .map_err(|error| format!("{error:?}"))?;
+    let mismatch = replayer.resolve(
+        console_record("write", b"different".to_vec()),
+        b"different".to_vec(),
+        "committed",
+    );
+    assert_eq!(mismatch.err(), Some(ReplayError::Divergence));
     Ok(())
 }

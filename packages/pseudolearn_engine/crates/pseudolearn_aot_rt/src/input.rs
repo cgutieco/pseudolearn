@@ -28,9 +28,7 @@ fn obtain_line(engine: &mut AotEngine) -> Result<String, Trap> {
         return String::from_utf8(recorded).map_err(|_| Trap::named("internalFault"));
     }
     let line = next_line(engine)?;
-    engine
-        .effects
-        .record_console("read", Vec::new(), line.clone().into_bytes())?;
+    engine.effects.record_console_input(&line)?;
     Ok(line)
 }
 

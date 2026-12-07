@@ -1,17 +1,20 @@
-use crate::{EffectTape, ExecutionIdentity, ReplayError, TapeEntry, TapeReplayProvider};
+use crate::{
+    EffectTape, ExecutionIdentity, ReplayError, TapeDigest, TapeEntry, TapeLabel,
+    TapeReplayProvider,
+};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EffectRecord {
-    pub capability_kind: String,
-    pub operation: String,
+    pub capability_kind: TapeLabel,
+    pub operation: TapeLabel,
     pub arguments: Vec<u8>,
     pub source_node_id: u32,
 }
 
-pub fn console_record(operation: &str, arguments: Vec<u8>) -> EffectRecord {
+pub fn console_record(operation: &'static str, arguments: Vec<u8>) -> EffectRecord {
     EffectRecord {
-        capability_kind: "console".to_owned(),
-        operation: operation.to_owned(),
+        capability_kind: TapeLabel::Static("console"),
+        operation: TapeLabel::Static(operation),
         arguments,
         source_node_id: 0,
     }
@@ -65,7 +68,7 @@ impl EffectSession {
         &mut self,
         request: EffectRecord,
         payload: Vec<u8>,
-        outcome: &str,
+        outcome: &'static str,
     ) -> Result<Vec<u8>, ReplayError> {
         let sequence = self
             .sequence
@@ -77,13 +80,13 @@ impl EffectSession {
     pub(crate) fn replay_payload(
         &mut self,
         sequence: u64,
-        (request, digest): (&EffectRecord, &str),
+        (request, digest): (&EffectRecord, &TapeDigest),
         outcome: &str,
     ) -> Result<Vec<u8>, ReplayError> {
         let replay = self.replay.as_mut().ok_or(ReplayError::Divergence)?;
-        let entry = replay.next_effect(sequence, &request.operation)?;
+        let entry = replay.next_effect(sequence, request.operation.as_str())?;
         let matches = entry.capability_kind == request.capability_kind
-            && entry.request_digest == digest
+            && entry.request_digest == *digest
             && entry.source_node_id == request.source_node_id
             && entry.outcome == outcome;
         if !matches {
@@ -95,8 +98,8 @@ impl EffectSession {
     pub(crate) fn record_entry(
         &mut self,
         sequence: u64,
-        (request, request_digest, secret): (EffectRecord, String, Option<crate::SecretHandle>),
-        (outcome, payload): (&str, &[u8]),
+        (request, request_digest, secret): (EffectRecord, TapeDigest, Option<crate::SecretHandle>),
+        (outcome, payload): (&'static str, Vec<u8>),
     ) {
         self.tape.append(TapeEntry {
             effect_seq: sequence,
@@ -106,10 +109,10 @@ impl EffectSession {
             capability_kind: request.capability_kind,
             operation: request.operation,
             request_digest,
-            secret_reference: secret.map(|secret| secret.to_reference_string()),
-            outcome: outcome.to_owned(),
-            payload_bytes: payload.to_vec(),
-            entry_hash: String::new(),
+            secret_reference: secret.map(|secret| secret.to_reference_string().into_boxed_str()),
+            outcome: TapeLabel::Static(outcome),
+            payload_bytes: payload,
+            entry_hash: TapeDigest::from_sha256([0u8; 32]),
         });
     }
 

@@ -20,13 +20,13 @@ fn entry(sequence: u64, kind: &str, operation: &str, outcome: &str) -> TapeEntry
         task_id: sequence,
         delivery_seq: None,
         source_node_id: 1,
-        capability_kind: kind.to_owned(),
-        operation: operation.to_owned(),
-        request_digest: "digest".to_owned(),
+        capability_kind: kind.to_owned().into(),
+        operation: operation.to_owned().into(),
+        request_digest: "digest".into(),
         secret_reference: None,
-        outcome: outcome.to_owned(),
+        outcome: outcome.to_owned().into(),
         payload_bytes: Vec::new(),
-        entry_hash: String::new(),
+        entry_hash: "".into(),
     }
 }
 
