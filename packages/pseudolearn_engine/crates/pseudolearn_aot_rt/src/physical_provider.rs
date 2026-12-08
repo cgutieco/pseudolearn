@@ -14,7 +14,8 @@ impl PhysicalProvider {
 
     pub fn with_arguments(arguments: Vec<String>) -> Self {
         Self {
-            host: PhysicalHost::new(working_directory(), arguments.clone()),
+            host: crate::capabilities::installed_transports()
+                .into_host(working_directory(), arguments.clone()),
             arguments,
             calls: 0,
         }
@@ -61,6 +62,7 @@ impl HostEffectProvider for PhysicalProvider {
     }
 
     fn close_all(&mut self) {
-        self.host = PhysicalHost::new(working_directory(), self.arguments.clone());
+        self.host = crate::capabilities::installed_transports()
+            .into_host(working_directory(), self.arguments.clone());
     }
 }

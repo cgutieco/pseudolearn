@@ -28,7 +28,7 @@ Importa `ir`, `diagnostics` y `aot_rt`; las externas son `cranelift-codegen`, `c
 
 | Grupo             | Archivos                                                                                                            | Responsabilidad                                                                                                         |
 |-------------------|---------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
-| Puntos de entrada | `lib`, `object_emitter`, `target`, `entry_point`, `error`                                                           | `compile_module_to_object`, `compile_module_to_executable_object`, `compile_module_to_benchmark_object`, `TargetConfig` |
+| Puntos de entrada | `lib`, `object_emitter`, `target`, `entry_point`, `capability_installers`, `error`                                  | `compile_module_to_object`, `compile_module_to_executable_object`, `compile_module_to_benchmark_object`, `TargetConfig` y activación de capacidades |
 | Bajada a código   | `function_compiler`, `lowering`, `lower_*`, `instruction_dispatch`                                                  | Una pieza por familia de instrucciones de la RI                                                                         |
 | Análisis previo   | `liveness`, `dominators`, `dominated_facts`, `block_*`, `defined_producers`                                         | Vida de valores, dominancia y orden de bloques                                                                          |
 | Memoria y raíces  | `shadow_stack`, `borrowed_roots`, `lexical_roots`, `memory_regions`, `inline_memory`, `object_*`, `array_fast_path`, `collection_fast_path`, `collection_store_fast_path` | Asignación en línea, raíces y accesos rápidos a arreglos, objetos y colecciones |
@@ -73,6 +73,22 @@ flowchart LR
   del runtime con el mismo sitio ante cualquier condición fuera del caso común. Las funciones sintetizadas reconocidas
   por `natural_sort_target` conservan su envoltorio de llamada (mismo marco de profundidad y tabla de fallos del
   llamador) y despachan su cuerpo a `CollectionCommand::SortNatural`.
+- **Limpiezas escalares y presupuesto en registro** (`target.rs`, `defined_producers.rs`, `inline_real_rounding.rs`,
+  `statement_budget_register.rs`):
+  - `build_isa` desactiva `enable_table_access_spectre_mitigation`.
+  - `defined_producers` cubre las operaciones siempre definidas y propaga definición por punto fijo optimista sobre
+    parámetros de bloque (sin asumir definidos los parámetros de función).
+  - `real.trunc`, `real.floor` y `real.ceil` se emiten en línea con `trunc`/`floor`/`ceil`, comprobación exacta de rango
+    `[-2^63, 2^63)` y `fcvt_to_sint`; `real.round` permanece en `rt_aot_math_unary` (redondea mitades lejos de cero,
+    mientras que `nearest` redondea a par) y `real.min`/`real.max` permanecen en `rt_aot_math_binary` (omiten `NaN`,
+    mientras que `fmin`/`fmax` lo propagan).
+  - Cuando el presupuesto de sentencias está activo (`StatementCharging != Disabled`), el contador vive en una variable
+    SSA y solo se vuelca a `context.instruction_remaining` antes de llamadas al runtime, llamadas de función, trampas y
+    retornos (recargándose tras llamadas).
+- **Instalación de capacidades en `main`** (`capability_installers.rs`, `entry_point.rs`): una tabla de datos asocia
+  las operaciones `network_send` y `clock_local_now` (en `effect_call` o `effect.await`) con sus instaladores
+  `rt_aot_enable_network` y `rt_aot_enable_local_zone`; `main` solo declara y llama los necesarios antes de
+  `pseudolearn_aot_main`.
 - **Entrada separada para operaciones puras** (`lower_effects`, `abi_signatures`): según la clasificación de
   `LIB.MODEL#D2` (`effect_operation_is_pure`), `effect_call` selecciona `rt_aot_library_call` para operaciones puras y
   `rt_aot_effect_call` solo para efectos de anfitrión; si ningún `effect_call` del módulo usa efectos de anfitrión,

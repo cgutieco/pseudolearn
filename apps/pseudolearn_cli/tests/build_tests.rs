@@ -223,3 +223,43 @@ fn a_failed_build_does_not_replace_an_existing_output() -> std::io::Result<()> {
     );
     Ok(())
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn mach_o_executable_is_reproducible_and_exports_only_main() -> std::io::Result<()> {
+    let sandbox = Sandbox::new()?;
+    sandbox.write("p.pseudo", PRINT)?;
+    let first = sandbox.pseudo(&["compilar", "-o", "first", "p.pseudo"], false)?;
+    let second = sandbox.pseudo(&["compilar", "-o", "second", "p.pseudo"], false)?;
+    assert_eq!(first.status.code(), Some(0));
+    assert_eq!(second.status.code(), Some(0));
+    let first_bytes = std::fs::read(sandbox.work().join("first"))?;
+    let second_bytes = std::fs::read(sandbox.work().join("second"))?;
+    assert_eq!(first_bytes, second_bytes);
+    let symbols = Command::new("nm")
+        .args(["-gU"])
+        .arg(sandbox.work().join("first"))
+        .output()?;
+    assert!(symbols.status.success());
+    let exported: Vec<&str> = std::str::from_utf8(&symbols.stdout)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| line.split_whitespace().last())
+        .filter(|name| *name != "__mh_execute_header")
+        .collect();
+    assert_eq!(exported, vec!["_main"]);
+    let run = sandbox.run_isolated("first", "")?;
+    assert_eq!(
+        (run.status.code(), text(&run.stdout)),
+        (Some(0), "1\n".to_owned())
+    );
+    let libraries = Command::new("otool")
+        .args(["-L"])
+        .arg(sandbox.work().join("first"))
+        .output()?;
+    assert!(libraries.status.success());
+    let linked = text(&libraries.stdout);
+    assert!(!linked.contains("Security.framework"), "{linked}");
+    assert!(!linked.contains("CoreFoundation.framework"), "{linked}");
+    Ok(())
+}

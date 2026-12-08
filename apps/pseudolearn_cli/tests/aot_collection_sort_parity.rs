@@ -7,22 +7,27 @@ use std::process::{Command, Stdio};
 
 const NATURAL_SORT_CASES: &str = "\
 Algoritmo Main
-Definir vacio Como Vector de Entero <- Vector de Entero[];
+Definir vacio Como Vector<Entero> <- Vector();
 vacio.Ordenar();
 Escribir vacio.Longitud();
-Definir uno Como Vector de Entero <- Vector de Entero[7];
+Definir uno Como Vector<Entero> <- Vector();
+uno.Agregar(7);
 uno.Ordenar();
 Escribir uno[0];
-Definir ordenado Como Vector de Entero <- Vector de Entero[1, 2, 3, 4];
+Definir ordenado Como Vector<Entero> <- Vector();
+ordenado.Agregar(1); ordenado.Agregar(2); ordenado.Agregar(3); ordenado.Agregar(4);
 ordenado.Ordenar();
 Escribir ordenado[0], \":\", ordenado[3];
-Definir inverso Como Vector de Entero <- Vector de Entero[4, 3, 2, 1];
+Definir inverso Como Vector<Entero> <- Vector();
+inverso.Agregar(4); inverso.Agregar(3); inverso.Agregar(2); inverso.Agregar(1);
 inverso.Ordenar();
 Escribir inverso[0], \":\", inverso[3];
-Definir iguales Como Vector de Entero <- Vector de Entero[5, 5, 5, 5];
+Definir iguales Como Vector<Entero> <- Vector();
+iguales.Agregar(5); iguales.Agregar(5); iguales.Agregar(5); iguales.Agregar(5);
 iguales.Ordenar();
 Escribir iguales[0], \":\", iguales[3];
-Definir reales Como Vector de Real <- Vector de Real[0.0, -0.0, 1.0];
+Definir reales Como Vector<Real> <- Vector();
+reales.Agregar(0.0); reales.Agregar(-0.0); reales.Agregar(1.0);
 reales.Ordenar();
 Escribir reales[0], \":\", reales[1], \":\", reales[2];
 FinAlgoritmo
@@ -30,21 +35,19 @@ FinAlgoritmo
 
 const STABLE_RECORD_SORT: &str = "\
 Registro Par
-clave Como Entero;
-orden Como Entero;
+Definir clave Como Entero;
+Definir orden Como Entero;
 FinRegistro
 
-Funcion Comparar(a Como Par, b Como Par) Como Entero
-Devolver a.clave - b.clave;
-FinFuncion
-
 Algoritmo Main
-Definir lista Como Vector de Par <- Vector de Par[];
+Definir lista Como Vector<Par> <- Vector();
 lista.Agregar(Par(2, 1));
 lista.Agregar(Par(1, 2));
 lista.Agregar(Par(2, 3));
 lista.Agregar(Par(1, 4));
-lista.Ordenar(Comparar);
+lista.Ordenar(SubProceso(a Como Par, b Como Par) Como Entero
+Retornar a.clave - b.clave;
+FinSubProceso);
 Escribir lista[0].clave, \":\", lista[0].orden, \",\", lista[1].clave, \":\", lista[1].orden;
 Escribir lista[2].clave, \":\", lista[2].orden, \",\", lista[3].clave, \":\", lista[3].orden;
 FinAlgoritmo
@@ -52,7 +55,7 @@ FinAlgoritmo
 
 const SORT_CELL_THRESHOLD: &str = "\
 Algoritmo Main
-Definir lista Como Vector de Entero <- Vector de Entero[];
+Definir lista Como Vector<Entero> <- Vector();
 Definir indice Como Entero <- 0;
 Mientras indice < 1000 Hacer
 lista.Agregar(1000 - indice);
@@ -64,44 +67,37 @@ FinAlgoritmo
 ";
 
 const CONCURRENT_MODIFICATION: &str = "\
-Funcion Comparar(a Como Entero, b Como Entero) Como Entero
-Devolver a - b;
-FinFuncion
-
 Algoritmo Main
-Definir lista Como Vector de Entero <- Vector de Entero[3, 1, 2];
-Definir mutador Como Funcion(Entero, Entero) Como Entero <- Funcion(a Como Entero, b Como Entero) Como Entero
+Definir lista Como Vector<Entero> <- Vector();
+lista.Agregar(3); lista.Agregar(1); lista.Agregar(2);
+lista.Ordenar(SubProceso(a Como Entero, b Como Entero) Como Entero
 lista[0] <- 9;
-Devolver a - b;
-FinFuncion;
-lista.Ordenar(mutador);
+Retornar a - b;
+FinSubProceso);
 FinAlgoritmo
 ";
 
 const INCONSISTENT_COMPARATOR: &str = "\
 Algoritmo Main
-Definir estado Como Entero <- 0;
-Definir lista Como Vector de Entero <- Vector de Entero[5, 2, 8, 1, 9, 3, 7, 4, 6];
-Definir raro Como Funcion(Entero, Entero) Como Entero <- Funcion(a Como Entero, b Como Entero) Como Entero
-estado <- estado + 1;
-Si estado MOD 2 = 0 Entonces
-Devolver a - b;
-SiNo
-Devolver b - a;
-FinSi
-FinFuncion;
-lista.Ordenar(raro);
+Definir lista Como Vector<Entero> <- Vector();
+lista.Agregar(5); lista.Agregar(2); lista.Agregar(8);
+lista.Agregar(1); lista.Agregar(9); lista.Agregar(3);
+lista.Agregar(7); lista.Agregar(4); lista.Agregar(6);
+lista.Ordenar(SubProceso(a Como Entero, b Como Entero) Como Entero
+Retornar -1;
+FinSubProceso);
 Escribir lista[0], \":\", lista[4], \":\", lista[8];
 FinAlgoritmo
 ";
 
 const SORT_DEPTH_WRAPPER: &str = "\
-SubProceso Ordena(lista Por Referencia Como Vector de Entero)
+SubProceso Ordena(lista Como Vector<Entero> Por Referencia)
 lista.Ordenar();
 FinSubProceso
 
 Algoritmo Main
-Definir lista Como Vector de Entero <- Vector de Entero[3, 1, 2];
+Definir lista Como Vector<Entero> <- Vector();
+lista.Agregar(3); lista.Agregar(1); lista.Agregar(2);
 Ordena(lista);
 Escribir lista[0];
 FinAlgoritmo
@@ -177,7 +173,7 @@ fn sort_cell_threshold_matches_between_vm_and_native() -> Result<(), String> {
     let native_fail = run_native(&failing)?;
     assert_eq!(
         vm_fail.pointer("/termination/kind"),
-        Some(&json!("runtimeError")),
+        Some(&json!("failed")),
         "{vm_fail}"
     );
     assert_eq!(
@@ -205,7 +201,7 @@ fn concurrent_modification_and_inconsistent_comparator_match() -> Result<(), Str
     let native_failure = run_native(&concurrent)?;
     assert_eq!(
         vm_failure.pointer("/termination/kind"),
-        Some(&json!("runtimeError")),
+        Some(&json!("failed")),
         "{vm_failure}"
     );
     assert_eq!(

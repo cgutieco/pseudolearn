@@ -1,4 +1,4 @@
-use pseudolearn_host::{PhysicalHost, local_offset_seconds, wall_clock_nanos};
+use pseudolearn_host::{LocalZoneTransport, PhysicalHost, wall_clock_nanos};
 use pseudolearn_runtime::{DateTimeValue, HostReply, HostValue, IoError};
 
 pub(crate) fn typed_reply(host: &PhysicalHost, operation: &str) -> Option<HostReply> {
@@ -24,13 +24,22 @@ fn clock_local_now_reply(host: &PhysicalHost) -> HostReply {
         return interrupted();
     }
     match wall_clock_nanos() {
-        Ok(nanos) => clock_local_reply_at(nanos),
+        Ok(nanos) => clock_local_reply_at(
+            nanos,
+            crate::capabilities::installed_transports().local_zone,
+        ),
         Err(_) => interrupted(),
     }
 }
 
-pub(crate) fn clock_local_reply_at(nanos: i64) -> HostReply {
-    match local_offset_seconds(nanos) {
+pub(crate) fn clock_local_reply_at(
+    nanos: i64,
+    local_zone: Option<LocalZoneTransport>,
+) -> HostReply {
+    let Some(transport) = local_zone else {
+        return interrupted();
+    };
+    match transport(nanos) {
         Ok(offset_seconds) => HostReply::Committed(HostValue::DateTime(DateTimeValue {
             nanos,
             offset_seconds,

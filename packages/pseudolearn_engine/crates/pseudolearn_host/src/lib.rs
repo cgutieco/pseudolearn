@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod host_transports;
 mod physical_console;
 mod physical_directory_ops;
 mod physical_download;
@@ -19,6 +20,7 @@ mod physical_network_transport;
 mod physical_network_transport_support;
 mod physical_request;
 
+pub use host_transports::{HostTransports, LocalZoneTransport, NetworkTransport};
 pub use physical_download::{DownloadError, DownloadRequest, download_to_file};
 pub use physical_error::HostError;
 pub use physical_host::{PhysicalHost, entropy_seed, wall_clock_nanos};

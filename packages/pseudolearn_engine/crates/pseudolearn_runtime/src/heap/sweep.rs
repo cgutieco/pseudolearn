@@ -44,6 +44,7 @@ impl Heap {
     ) -> Result<Vec<Handle>, MemoryError> {
         self.release_text_indexes(&mut outcome)?;
         self.free.merge_released(outcome.released)?;
+        super::tuning::retreat_bump(self);
         self.arena.breadcrumbs.clear();
         Ok(outcome.live_texts)
     }

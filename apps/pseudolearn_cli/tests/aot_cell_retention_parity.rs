@@ -20,8 +20,8 @@ Algoritmo Main
 Definir indice Como Entero <- 0;
 Definir total Como Entero <- 0;
 Mientras indice < 5 Hacer
-Definir objeto Como Json <- ObjetoJson();
-objeto <- ConCampo(objeto, \"clave\", \"valor\");
+Definir objeto Como ValorJson <- ObjetoJson();
+objeto <- objeto.ConCampo(\"clave\", JsonCadena(\"valor\"));
 total <- total + Longitud(TextoJson(objeto));
 indice <- indice + 1;
 FinMientras
@@ -30,11 +30,11 @@ FinAlgoritmo
 ";
 
 const SUBPROCESS_JSON_LOOP: &str = "\
-SubProceso Contar(total Por Referencia Como Entero)
+SubProceso Contar(total Como Entero Por Referencia)
 Definir indice Como Entero <- 0;
 Mientras indice < 5 Hacer
-Definir objeto Como Json <- ObjetoJson();
-objeto <- ConCampo(objeto, \"clave\", \"valor\");
+Definir objeto Como ValorJson <- ObjetoJson();
+objeto <- objeto.ConCampo(\"clave\", JsonCadena(\"valor\"));
 total <- total + Longitud(TextoJson(objeto));
 indice <- indice + 1;
 FinMientras

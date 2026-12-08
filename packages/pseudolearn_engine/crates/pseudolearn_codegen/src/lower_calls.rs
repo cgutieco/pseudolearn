@@ -97,7 +97,9 @@ pub(crate) fn invoke(
     require_frame_available(lowering, instruction)?;
     require_arguments_defined(lowering, instruction, arguments)?;
     let call_arguments = call_arguments(lowering, arguments);
+    crate::statement_budget_register::flush_budget(lowering);
     let call = lowering.builder.ins().call(callee, &call_arguments);
+    crate::statement_budget_register::reload_budget(lowering);
     let offset = lowering.environment.layout.fault_status;
     let status = lowering.builder.ins().load(
         types::I32,

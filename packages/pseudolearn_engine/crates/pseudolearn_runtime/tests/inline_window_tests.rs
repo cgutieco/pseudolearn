@@ -122,3 +122,24 @@ fn configurable_collection_threshold_agrees_with_inline_room() -> Result<(), Mem
     assert!(heap.needs_collection(1_000_000));
     Ok(())
 }
+
+#[test]
+fn slack_refill_extends_by_fixed_margin_without_geometric_zero_fill() -> Result<(), MemoryError> {
+    let mut heap = Heap::new(MemoryOptions {
+        cells: 1_000_000,
+        collection_minimum: 262_144,
+        collection: CollectionPolicy::Automatic,
+    });
+    let initial = heap.inline_window()?;
+    assert_eq!(initial.limit - initial.used, 16_384);
+    let advance = 10_000;
+    let block = InlineBlock {
+        handle: Handle(1),
+        physical: u32::try_from(advance).unwrap_or(0),
+        cells: advance,
+    };
+    heap.adopt_inline((initial.used + advance, 1), &[block])?;
+    let refilled = heap.inline_window()?;
+    assert_eq!(refilled.limit - refilled.used, 16_384);
+    Ok(())
+}

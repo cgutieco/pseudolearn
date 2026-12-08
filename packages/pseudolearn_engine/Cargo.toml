@@ -51,6 +51,13 @@ too_many_lines = "deny"
 lto = "thin"
 codegen-units = 1
 
+[profile.aot-runtime]
+inherits = "release"
+panic = "abort"
+
+[profile.aot-runtime.package."*"]
+opt-level = "s"
+
 [profile.wasm-release]
 inherits = "release"
 opt-level = "z"

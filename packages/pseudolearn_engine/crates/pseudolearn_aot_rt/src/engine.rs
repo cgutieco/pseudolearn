@@ -38,7 +38,11 @@ impl AotEngine {
         Self {
             #[cfg(feature = "telemetry")]
             statistics: std::cell::Cell::default(),
-            heap: Heap::new(MemoryOptions {
+            heap: pseudolearn_runtime::HeapTuning {
+                collection_growth: 1,
+                bump_retreat: true,
+            }
+            .build_heap(MemoryOptions {
                 collection_minimum: 262_144,
                 cells: config.limits.cells,
                 collection: CollectionPolicy::Automatic,

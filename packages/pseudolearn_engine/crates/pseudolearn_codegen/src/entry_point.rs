@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use crate::capability_installers::{declare_installers, required_capabilities};
 use crate::error::CodegenError;
 use cranelift_codegen::Context;
 use cranelift_codegen::ir::{
@@ -10,6 +11,8 @@ use cranelift_codegen::isa::TargetFrontendConfig;
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{DataDescription, FuncId, Linkage, Module as ClifModule};
 use cranelift_object::ObjectModule;
+use pseudolearn_aot_rt::{ExecutableMetadata, encode_metadata};
+use pseudolearn_ir::Module;
 
 pub const MAIN_SYMBOL: &str = "main";
 pub const RUNTIME_MAIN_SYMBOL: &str = "pseudolearn_aot_main";
@@ -19,6 +22,38 @@ pub(crate) struct EntryPoint<'program> {
     pub(crate) function: FuncId,
     pub(crate) metadata: &'program [u8],
     pub(crate) dispatcher: Option<FuncId>,
+    pub(crate) installers: Vec<FuncId>,
+}
+
+pub(crate) fn attach_entry_point(
+    object: &mut ObjectModule,
+    module: &Module,
+    identifiers: &[FuncId],
+    metadata: &ExecutableMetadata,
+) -> Result<(), CodegenError> {
+    let function = *identifiers
+        .get(entry_index(module)?)
+        .ok_or(CodegenError::InvalidModule("undeclared entry function"))?;
+    let encoded = encode_metadata(metadata);
+    let dispatcher = crate::task_dispatch::define_dispatcher(object, module, identifiers)?;
+    let installers = declare_installers(object, required_capabilities(module))?;
+    define_entry_point(
+        object,
+        &EntryPoint {
+            function,
+            metadata: &encoded,
+            dispatcher,
+            installers,
+        },
+    )
+}
+
+fn entry_index(module: &Module) -> Result<usize, CodegenError> {
+    module
+        .functions
+        .iter()
+        .position(|function| function.name.trim_start_matches('@') == MAIN_SYMBOL)
+        .ok_or(CodegenError::InvalidModule("module without main function"))
 }
 
 pub(crate) fn define_entry_point(
@@ -28,13 +63,7 @@ pub(crate) fn define_entry_point(
     let pointer = object.isa().pointer_type();
     let runtime_main = declare_runtime_main(object, pointer)?;
     let metadata = declare_metadata(object, entry.metadata)?;
-    let mut signature = object.make_signature();
-    signature.params.push(AbiParam::new(types::I32));
-    signature.params.push(AbiParam::new(pointer));
-    signature.returns.push(AbiParam::new(types::I32));
-    let main = object
-        .declare_function(MAIN_SYMBOL, Linkage::Export, &signature)
-        .map_err(CodegenError::backend)?;
+    let (main, signature) = declare_main(object, pointer)?;
     let mut clif = ClifFunction::with_name_signature(UserFuncName::user(1, 0), signature);
     let references = References {
         entry: object.declare_func_in_func(entry.function, &mut clif),
@@ -43,6 +72,11 @@ pub(crate) fn define_entry_point(
         dispatcher: entry
             .dispatcher
             .map(|dispatcher| object.declare_func_in_func(dispatcher, &mut clif)),
+        installers: entry
+            .installers
+            .iter()
+            .map(|installer| object.declare_func_in_func(*installer, &mut clif))
+            .collect(),
         count: i64::try_from(entry.metadata.len())
             .map_err(|_| CodegenError::InvalidModule("metadata too large"))?,
     };
@@ -59,11 +93,26 @@ pub(crate) fn define_entry_point(
     crate::windows_startup::define_for_windows(object, main)
 }
 
+fn declare_main(
+    object: &mut ObjectModule,
+    pointer: Type,
+) -> Result<(FuncId, cranelift_codegen::ir::Signature), CodegenError> {
+    let mut signature = object.make_signature();
+    signature.params.push(AbiParam::new(types::I32));
+    signature.params.push(AbiParam::new(pointer));
+    signature.returns.push(AbiParam::new(types::I32));
+    let main = object
+        .declare_function(MAIN_SYMBOL, Linkage::Export, &signature)
+        .map_err(CodegenError::backend)?;
+    Ok((main, signature))
+}
+
 struct References {
     entry: FuncRef,
     runtime: FuncRef,
     metadata: GlobalValue,
     dispatcher: Option<FuncRef>,
+    installers: Vec<FuncRef>,
     count: i64,
 }
 
@@ -85,6 +134,9 @@ fn build_main(
         Some(dispatcher) => builder.ins().func_addr(pointer, dispatcher),
         None => builder.ins().iconst(pointer, 0),
     };
+    for installer in &references.installers {
+        builder.ins().call(*installer, &[]);
+    }
     let call = builder.ins().call(
         references.runtime,
         &[entry_address, metadata_address, count, dispatcher],

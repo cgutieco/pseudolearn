@@ -39,6 +39,9 @@ pub(crate) fn lower(
         }
         Operation::RealPow => lower_power(lowering, instruction),
         Operation::RealCmp => lower_comparison(lowering, instruction),
+        Operation::RealTrunc => {
+            crate::inline_real_rounding::lower_real_to_integer(lowering, instruction)
+        }
         _ => lower_rounding(lowering, instruction),
     }
 }

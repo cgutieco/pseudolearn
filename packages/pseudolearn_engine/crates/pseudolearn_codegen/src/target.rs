@@ -64,6 +64,7 @@ impl TargetConfig {
             ("is_pic", "true"),
             ("opt_level", "speed"),
             ("preserve_frame_pointers", "true"),
+            ("enable_table_access_spectre_mitigation", "false"),
         ] {
             flags
                 .set(name, value)

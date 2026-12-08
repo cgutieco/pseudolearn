@@ -4,7 +4,7 @@ use crate::abi_signatures::RuntimeImports;
 use crate::block_accounting::StatementCharging;
 use crate::class_table::ClassTable;
 use crate::context_layout::ContextLayout;
-use crate::entry_point::{EntryPoint, define_entry_point};
+use crate::entry_point::attach_entry_point;
 use crate::error::CodegenError;
 use crate::fault_table::FaultTable;
 use crate::function_compiler::compile_function;
@@ -15,12 +15,8 @@ use cranelift_codegen::Context;
 use cranelift_codegen::ir::{Function as ClifFunction, UserFuncName};
 use cranelift_module::{DataId, FuncId, Linkage, Module as ClifModule, default_libcall_names};
 use cranelift_object::{ObjectBuilder, ObjectModule};
-use pseudolearn_aot_rt::{
-    ClassDescriptor, ExecutableMetadata, ExecutableSettings, FaultSite, encode_metadata,
-};
+use pseudolearn_aot_rt::{ClassDescriptor, ExecutableMetadata, ExecutableSettings, FaultSite};
 use pseudolearn_ir::Module;
-
-const ENTRY_FUNCTION_NAME: &str = "main";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FunctionSymbol {
@@ -116,27 +112,6 @@ fn charging_of(mode: EmissionMode<'_>) -> StatementCharging {
     }
 }
 
-fn attach_entry_point(
-    object: &mut ObjectModule,
-    module: &Module,
-    identifiers: &[FuncId],
-    metadata: &ExecutableMetadata,
-) -> Result<(), CodegenError> {
-    let function = *identifiers
-        .get(entry_index(module)?)
-        .ok_or(CodegenError::InvalidModule("undeclared entry function"))?;
-    let encoded = encode_metadata(metadata);
-    let dispatcher = crate::task_dispatch::define_dispatcher(object, module, identifiers)?;
-    define_entry_point(
-        object,
-        &EntryPoint {
-            function,
-            metadata: &encoded,
-            dispatcher,
-        },
-    )
-}
-
 fn define_functions(
     object: &mut ObjectModule,
     module: &Module,
@@ -161,14 +136,6 @@ fn define_functions(
         }
     }
     Ok((faults, inspection))
-}
-
-fn entry_index(module: &Module) -> Result<usize, CodegenError> {
-    module
-        .functions
-        .iter()
-        .position(|function| function.name.trim_start_matches('@') == ENTRY_FUNCTION_NAME)
-        .ok_or(CodegenError::InvalidModule("module without main function"))
 }
 
 struct FunctionUnit<'program> {

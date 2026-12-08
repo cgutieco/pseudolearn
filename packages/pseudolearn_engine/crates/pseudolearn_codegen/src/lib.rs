@@ -7,6 +7,7 @@ mod block_accounting;
 mod block_order;
 mod block_parameters;
 mod borrowed_roots;
+mod capability_installers;
 mod cell_frames;
 mod class_table;
 mod collection_fast_path;
@@ -26,6 +27,7 @@ mod fault_lexeme;
 mod fault_table;
 mod function_compiler;
 mod inline_memory;
+mod inline_real_rounding;
 mod instruction_dispatch;
 mod lexical_roots;
 #[cfg(test)]
@@ -68,6 +70,7 @@ mod snapshot_cells;
 mod snapshot_cells_tests;
 #[cfg(test)]
 mod snapshot_roots_tests;
+mod statement_budget_register;
 mod target;
 mod task_dispatch;
 mod task_unwinding;
@@ -82,6 +85,7 @@ mod word_conversion;
 pub use abi_signatures::{
     FAULT_SYMBOL, INTEGER_POWER_SYMBOL, MATH_UNARY_SYMBOL, REAL_POWER_SYMBOL,
 };
+pub use capability_installers::{ENABLE_LOCAL_ZONE_SYMBOL, ENABLE_NETWORK_SYMBOL};
 pub use entry_point::{MAIN_SYMBOL, METADATA_SYMBOL, RUNTIME_MAIN_SYMBOL};
 pub use error::CodegenError;
 pub use object_emitter::{CompiledObject, FunctionSymbol, function_symbol};

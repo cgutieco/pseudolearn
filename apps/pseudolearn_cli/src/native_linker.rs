@@ -1,8 +1,10 @@
 use crate::linker_assets::{BUNDLED_LINKER_NAME, LINKER_VERSION, host_asset};
 use crate::linker_download::{LinkerUnavailable, NetworkFetcher, installed_linker};
+use crate::native_link_stubs::{ENABLE_NETWORK_SYMBOL, object_references_symbol};
 use crate::native_link_targets::{LinkFormat, LinkInputs, LinkTarget, host_target, lld_arguments};
 use crate::native_link_workspace::{Workspace, place_output};
 use crate::runtime_archive::{RuntimeArchive, archive_for};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
@@ -88,12 +90,48 @@ fn link_with_lld(
     let executable_path = directory.join(format!("program{}", target.executable_suffix));
     std::fs::write(&object_path, object)?;
     std::fs::write(&archive_path, runtime.archive)?;
-    let support = support_files(linker, (target, runtime), object, directory)?;
+    let needs_frameworks = target.format == LinkFormat::MachO
+        && object_references_symbol(object, ENABLE_NETWORK_SYMBOL)?;
+    let paths = (
+        object_path.as_path(),
+        archive_path.as_path(),
+        executable_path.as_path(),
+    );
+    run_lld(linker, (target, runtime), paths, needs_frameworks)?;
+    if target.format == LinkFormat::MachO && !needs_frameworks {
+        relink_if_frameworks_needed(linker, (target, runtime), paths)?;
+    }
+    Ok(executable_path)
+}
+
+fn relink_if_frameworks_needed(
+    linker: &Path,
+    (target, runtime): (&LinkTarget, &RuntimeArchive),
+    paths: (&Path, &Path, &Path),
+) -> Result<(), LinkFailure> {
+    let executable_bytes = std::fs::read(paths.2)?;
+    let imports = crate::native_link_dylibs::framework_imports(&executable_bytes)?;
+    if !imports.is_empty() {
+        run_lld(linker, (target, runtime), paths, true)?;
+    }
+    Ok(())
+}
+
+fn run_lld(
+    linker: &Path,
+    (target, runtime): (&LinkTarget, &RuntimeArchive),
+    (object_path, archive_path, executable_path): (&Path, &Path, &Path),
+    needs_frameworks: bool,
+) -> Result<(), LinkFailure> {
+    let directory = executable_path.parent().unwrap_or_else(|| Path::new("."));
+    let (support, extra_flags) =
+        support_files(linker, (target, runtime), directory, needs_frameworks)?;
     let inputs = LinkInputs {
-        object: &object_path,
-        archive: &archive_path,
+        object: object_path,
+        archive: archive_path,
         support: &support,
-        output: &executable_path,
+        extra_flags: &extra_flags,
+        output: executable_path,
     };
     let finished = Command::new(linker)
         .args(lld_arguments(target, &inputs))
@@ -106,21 +144,25 @@ fn link_with_lld(
         report.push_str(&String::from_utf8_lossy(&finished.stdout));
         return Err(LinkFailure::Failed(report));
     }
-    Ok(executable_path)
+    Ok(())
 }
 
 fn support_files(
     linker: &Path,
     (target, runtime): (&LinkTarget, &RuntimeArchive),
-    object: &[u8],
     directory: &Path,
-) -> Result<Vec<PathBuf>, LinkFailure> {
+    needs_frameworks: bool,
+) -> Result<(Vec<PathBuf>, Vec<OsString>), LinkFailure> {
     match target.format {
-        LinkFormat::MachO => Ok(crate::native_link_stubs::write_stubs(
-            (object, runtime.archive),
-            target.architecture,
-            directory,
-        )?),
+        LinkFormat::MachO => {
+            let plan = crate::native_link_stubs::write_stubs(
+                runtime.undefined_symbols,
+                target.architecture,
+                directory,
+                needs_frameworks,
+            )?;
+            Ok((plan.files, plan.extra_flags))
+        }
         LinkFormat::Elf => {
             let mut written = Vec::new();
             for (name, bytes) in runtime.support {
@@ -128,13 +170,16 @@ fn support_files(
                 std::fs::write(&path, bytes)?;
                 written.push(path);
             }
-            Ok(written)
+            Ok((written, Vec::new()))
         }
-        LinkFormat::Coff => Ok(crate::native_link_imports::write_import_libraries(
-            linker,
-            (runtime.imports, target.architecture),
-            directory,
-        )?),
+        LinkFormat::Coff => {
+            let libraries = crate::native_link_imports::write_import_libraries(
+                linker,
+                (runtime.imports, target.architecture),
+                directory,
+            )?;
+            Ok((libraries, Vec::new()))
+        }
     }
 }
 

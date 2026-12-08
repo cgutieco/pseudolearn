@@ -138,6 +138,7 @@ fn lower_return(
         crate::lowering::emit_return_zero(lowering);
     } else {
         let value = operand_value(lowering, instruction, 0)?;
+        crate::statement_budget_register::flush_budget(lowering);
         lowering.builder.ins().return_(&[value]);
     }
     Ok(())

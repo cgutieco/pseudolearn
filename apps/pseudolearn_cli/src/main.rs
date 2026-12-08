@@ -50,6 +50,7 @@ mod mcp_tools;
 mod messages;
 mod native_build_target;
 mod native_cache;
+mod native_link_dylibs;
 mod native_link_imports;
 mod native_link_stubs;
 mod native_link_system;

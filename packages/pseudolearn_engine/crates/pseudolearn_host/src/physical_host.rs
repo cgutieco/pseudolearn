@@ -1,3 +1,4 @@
+use crate::host_transports::HostTransports;
 use crate::physical_error::{HostError, committed};
 use crate::physical_files::Entry;
 use crate::physical_request::{Argument, Request};
@@ -16,16 +17,26 @@ pub struct PhysicalHost {
     arguments: Vec<String>,
     network_policy: Arc<crate::NetworkPolicy>,
     cancellation: Arc<AtomicBool>,
+    transports: HostTransports,
 }
 
 impl PhysicalHost {
     pub fn new(working_directory: PathBuf, arguments: Vec<String>) -> Self {
+        Self::from_transports(working_directory, arguments, HostTransports::complete())
+    }
+
+    pub(crate) fn from_transports(
+        working_directory: PathBuf,
+        arguments: Vec<String>,
+        transports: HostTransports,
+    ) -> Self {
         Self {
             working_directory,
             arguments,
             entries: BTreeMap::new(),
             network_policy: Arc::new(crate::NetworkPolicy::default_policy()),
             cancellation: Arc::new(AtomicBool::new(false)),
+            transports,
         }
     }
 
@@ -40,6 +51,7 @@ impl PhysicalHost {
             entries: BTreeMap::new(),
             network_policy: self.network_policy.clone(),
             cancellation: self.cancellation.clone(),
+            transports: self.transports,
         }
     }
 
@@ -64,11 +76,10 @@ impl PhysicalHost {
             return HostError::INTERRUPTED.reply();
         }
         if raw.get("operation").and_then(Value::as_str) == Some("network_send") {
-            return crate::physical_network_send::perform_cancellable(
-                raw,
-                &self.network_policy,
-                self.cancellation.clone(),
-            );
+            let Some(transport) = self.transports.network else {
+                return HostError::INTERRUPTED.reply();
+            };
+            return transport(raw, &self.network_policy, self.cancellation.clone());
         }
         let outcome = Request::deserialize(raw)
             .map_err(|_| HostError::INVALID_PATH)
@@ -83,7 +94,7 @@ impl PhysicalHost {
             "console_set_exit_code" => crate::physical_console::set_exit_code(request),
             "arguments_values" => Ok(committed("text_list", json!(self.arguments))),
             "clock_now" => Ok(committed("integer", json!(wall_clock_nanos()?))),
-            "clock_local_now" => crate::physical_local_zone::local_now(wall_clock_nanos()?),
+            "clock_local_now" => self.local_now(),
             "environment_get" => crate::physical_environment::environment_get(request),
             "timer_wait" => self.timer_wait(request),
             "request_directory" => self.request_root(request),
@@ -92,6 +103,15 @@ impl PhysicalHost {
             "network_close" => Ok(committed("boolean", true)),
             _ => self.file_operation(request),
         }
+    }
+
+    fn local_now(&self) -> Result<Value, HostError> {
+        let nanos = wall_clock_nanos()?;
+        let offset_seconds = self.transports.local_offset_seconds(nanos)?;
+        Ok(committed(
+            "date_time",
+            json!({"nanos": nanos, "offset_seconds": offset_seconds}),
+        ))
     }
 
     fn timer_wait(&self, request: &Request) -> Result<Value, HostError> {

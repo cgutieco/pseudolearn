@@ -19,6 +19,7 @@ struct BuiltArchive {
     archive: PathBuf,
     support: Vec<(String, PathBuf)>,
     imports: String,
+    undefined_symbols: Vec<String>,
 }
 
 pub fn build() -> Result<(), Box<dyn std::error::Error>> {
@@ -71,11 +72,17 @@ fn build_target(
     } else {
         String::new()
     };
+    let undefined_symbols = if target.mach_o_symbols {
+        crate::build_runtime_symbols::undefined_archive_symbols(&std::fs::read(&archive)?)?
+    } else {
+        Vec::new()
+    };
     Ok(BuiltArchive {
         triple: target.triple.clone(),
         archive,
         support,
         imports,
+        undefined_symbols,
     })
 }
 
@@ -96,18 +103,26 @@ fn table(built: &[BuiltArchive]) -> Result<String, std::fmt::Error> {
                 path.display().to_string()
             )?;
         }
-        writeln!(generated, "], imports: {:?} }},", entry.imports)?;
+        writeln!(
+            generated,
+            "], imports: {:?}, undefined_symbols: &[",
+            entry.imports
+        )?;
+        for symbol in &entry.undefined_symbols {
+            writeln!(generated, "{symbol:?},")?;
+        }
+        writeln!(generated, "] }},")?;
     }
     generated.push_str("];\n");
     Ok(generated)
 }
 
 fn strip_debug_information(archive: &Path, target: &RuntimeTarget) {
-    if !target.native_strip {
+    let Some(flag) = target.strip_flag else {
         return;
-    }
+    };
     let _stripped = std::process::Command::new("strip")
-        .arg("--strip-debug")
+        .arg(flag)
         .arg(archive)
         .status();
 }
