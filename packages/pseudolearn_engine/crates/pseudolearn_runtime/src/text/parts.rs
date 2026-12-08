@@ -1,5 +1,5 @@
 use super::create::{finish_header, header, text_cells};
-use super::{text_content, text_length};
+use super::text_length;
 use crate::{Handle, Heap, MemoryError};
 
 #[derive(Clone, Copy)]
@@ -70,10 +70,14 @@ fn prefix(heap: &mut Heap, part: TextPart) -> Result<(usize, usize), MemoryError
 fn append_part(heap: &mut Heap, part: TextPart) -> Result<usize, MemoryError> {
     match part {
         TextPart::Text(handle) => {
-            let count = text_content(heap, handle)?.len();
             let start =
                 usize::try_from(heap.word(handle, 2)?).map_err(|_| MemoryError::Internal)?;
+            let count =
+                usize::try_from(heap.word(handle, 3)?).map_err(|_| MemoryError::Internal)?;
             let end = start.checked_add(count).ok_or(MemoryError::Internal)?;
+            if heap.arena.text.get(start..end).is_none() {
+                return Err(MemoryError::Internal);
+            }
             heap.arena
                 .text
                 .try_reserve(count)

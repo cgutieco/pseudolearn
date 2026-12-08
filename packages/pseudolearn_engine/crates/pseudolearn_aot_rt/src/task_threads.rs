@@ -106,12 +106,15 @@ fn new_context(start: &TaskStart, roots: *mut u32) -> AotRuntimeContext {
         unwind_depth: 0,
         task_identity: u32::try_from(start.task.0).unwrap_or(u32::MAX),
         caller_site: crate::context::NO_CALLER_SITE,
+        literal_slots_pointer: std::ptr::null_mut(),
+        literal_slots_length: 0,
     }
 }
 
 fn install(entry: &mut Entry<'_>, roots: Vec<u32>, arguments: &[TaskValue]) -> Result<(), Trap> {
     entry.engine.roots = roots;
     entry.engine.cells = Vec::new();
+    entry.engine.retention_ledger.clear();
     for (slot, handle) in entry
         .engine
         .roots

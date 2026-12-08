@@ -204,10 +204,7 @@ fn all_instructions(function: &Function) -> impl Iterator<Item = InstructionId> 
 }
 
 pub(crate) fn hoist(lowering: &mut Lowering<'_, '_>) -> Result<(), CodegenError> {
-    if lowering.function.suspendible
-        || lowering.variables.is_some()
-        || lowering.cell_frame.is_none()
-    {
+    if lowering.variables.is_some() || lowering.cell_frame.is_none() {
         return Ok(());
     }
     for instruction in transport_instructions(lowering.function) {
@@ -222,6 +219,8 @@ pub(crate) fn hoist(lowering: &mut Lowering<'_, '_>) -> Result<(), CodegenError>
         let cell = publish(lowering, instruction)?;
         lowering.transport_cells.insert(instruction, cell);
     }
+    crate::result_cells::hoist(lowering)?;
+    crate::loop_cells::hoist(lowering)?;
     Ok(())
 }
 
@@ -238,7 +237,7 @@ fn publish(
     let word = call_runtime(
         lowering,
         &RuntimeCall {
-            target: Entry::CellLocal,
+            target: Entry::CellTransport,
             code_name: "uninitializedVariableRead",
             span: lowering.function.columns.span(instruction),
             operands: &[kind_value],

@@ -38,25 +38,34 @@ fn execute(
     )
     .ok_or_else(|| Trap::named("internalFault"))?;
     let request = request(header, words, command)?;
+    let roots = resolve_roots(entry, &request)?;
+    collection_operation(&mut entry.engine.heap, &request, &roots)
+        .map_err(|error| fault(entry, &request, error))
+}
+
+fn resolve_roots(
+    entry: &Entry<'_>,
+    request: &CollectionRequest<'_>,
+) -> Result<Vec<pseudolearn_runtime::Handle>, Trap> {
     let cells = u64::from(request.layout.scalar_words)
         .saturating_add(u64::from(request.layout.reference_words))
         .saturating_add(2);
-    let allocating = matches!(
+    if matches!(
+        request.command,
+        CollectionCommand::Clone | CollectionCommand::SortNatural
+    ) {
+        entry.roots()
+    } else if matches!(
         request.command,
         CollectionCommand::New
             | CollectionCommand::Store
             | CollectionCommand::Insert
             | CollectionCommand::Remove
-    );
-    let roots = if request.command == CollectionCommand::Clone {
-        entry.roots()?
-    } else if allocating {
-        entry.allocation_roots(cells)?
+    ) {
+        entry.allocation_roots(cells)
     } else {
-        Vec::new()
-    };
-    collection_operation(&mut entry.engine.heap, &request, &roots)
-        .map_err(|error| fault(entry, &request, error))
+        Ok(Vec::new())
+    }
 }
 
 fn number(header: &[u64], index: usize) -> Result<u32, Trap> {

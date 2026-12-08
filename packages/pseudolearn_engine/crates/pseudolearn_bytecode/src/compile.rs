@@ -148,9 +148,11 @@ fn compile_function(
     };
     let (fast, probed) = compile_twins(&mut plan, options.superinstructions, &origin_registers)?;
     let return_points = compile_instructions::return_points(&plan)?;
+    let natural_sort = pseudolearn_ir::collection_types::natural_sort_target(source, module)
+        .map(|kind| kind.code());
     finish_function(
         source,
-        (assignment, names),
+        (assignment, names, natural_sort),
         (fast, probed),
         (plan, return_points),
     )
@@ -158,7 +160,11 @@ fn compile_function(
 
 fn finish_function(
     source: &Function,
-    (assignment, names): (RegisterAssignment, BTreeMap<Register, String>),
+    (assignment, names, natural_sort): (
+        RegisterAssignment,
+        BTreeMap<Register, String>,
+        Option<u32>,
+    ),
     (fast, probed): (CodeVariant, CodeVariant),
     (plan, return_points): (FunctionPlan<'_>, Vec<crate::ReturnPoint>),
 ) -> Result<BytecodeFunction, BytecodeError> {
@@ -179,6 +185,7 @@ fn finish_function(
         fast,
         probed,
         return_points,
+        natural_sort,
     })
 }
 fn compile_variant(

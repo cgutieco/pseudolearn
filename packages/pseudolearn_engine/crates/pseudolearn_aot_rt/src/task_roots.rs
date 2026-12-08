@@ -21,6 +21,7 @@ fn suspended_roots(tasks: &AotTasks, handles: &mut Vec<Handle>) {
                 .map(Handle),
         );
         handles.extend(rooted_handles(&frames.cells));
+        handles.extend(frames.retention_ledger.handles());
     }
 }
 

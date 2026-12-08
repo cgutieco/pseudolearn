@@ -1,7 +1,8 @@
 #![forbid(unsafe_code)]
 
 pub use pseudolearn_abi::{
-    CapabilityKind, CollectionCommand, DictionaryKeyKind, DictionaryLayout, Handle, VectorLayout,
+    CapabilityKind, CollectionCommand, DictionaryKeyKind, DictionaryLayout, Handle,
+    NaturalSortKind, VectorLayout,
 };
 
 mod effect_reservation;
@@ -35,15 +36,17 @@ pub use bytes_buffer::BytesBuffer;
 pub use collection::{
     CollectionWords, collection_check_version, collection_layout, collection_length,
     collection_version, new_dictionary, new_vector, vector_begin_sort, vector_clone, vector_commit,
-    vector_reverse,
+    vector_reverse, vector_sort_natural,
 };
 pub use collection::{collection_is_dictionary, collection_key, collection_load_word};
 pub use dictionary::{
     dictionary_entry, dictionary_find, dictionary_get, dictionary_lookup, dictionary_next,
-    dictionary_remove, dictionary_set, dictionary_window,
+    dictionary_remove, dictionary_set, dictionary_set_words, dictionary_window,
 };
 pub use io_error::IoError;
-pub use vector::{vector_get, vector_insert, vector_remove, vector_set};
+pub use vector::{
+    vector_get, vector_insert, vector_insert_words, vector_remove, vector_set, vector_set_words,
+};
 mod delta;
 mod error;
 mod heap;
@@ -84,7 +87,8 @@ pub use snapshot::{
 };
 pub use text::{
     TextCompaction, TextPart, compare_text, concat_cells, concat_parts, concat_text,
-    maximum_text_points, new_text, text_cells, text_character, text_content, text_length,
+    maximum_text_points, new_ascii_text, new_text, text_cells, text_character, text_content,
+    text_length,
 };
 pub use value::{CollectionPolicy, MemoryError, MemoryOptions, ValueKind};
 

@@ -2,14 +2,19 @@
 
 use crate::abi_signatures::Entry;
 use crate::error::CodegenError;
+use crate::inline_memory::{
+    begin_fast_path, branch_unless, finish_fast_path, heap_base, is_present,
+};
 use crate::lower_scalars::{predicate_of, signed_condition};
-use crate::lowering::{Instruction, Lowering, bind_result, operand_value};
+use crate::lowering::{Instruction, Lowering, bind_result, jump_to_trap, operand_value};
 use crate::runtime_calls::{RuntimeCall, call_runtime};
 use crate::shadow_stack::{pop_roots, push_roots};
 use crate::type_mapping::kind_code;
 use crate::word_conversion::to_word;
-use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
-use pseudolearn_aot_rt::{CHARACTER_OPERAND_FLAG, TEXT_LENGTH, TEXT_TO_INTEGER, TEXT_TO_REAL};
+use cranelift_codegen::ir::{BlockArg, InstBuilder, MemFlagsData, Value, types};
+use pseudolearn_aot_rt::{
+    CHARACTER_OPERAND_FLAG, STRING_LENGTH_WORD_OFFSET, TEXT_LENGTH, TEXT_TO_INTEGER, TEXT_TO_REAL,
+};
 use pseudolearn_ir::{IrType, Operand, Operation, ValueId};
 
 pub(crate) const OPERATIONS: &[Operation] = &[
@@ -29,9 +34,9 @@ pub(crate) fn lower(
     instruction: &Instruction<'_>,
 ) -> Result<(), CodegenError> {
     match instruction.operation {
-        Operation::ConstStr => lower_literal(lowering, instruction),
+        Operation::ConstStr => crate::literals::lower_literal(lowering, instruction),
         Operation::TextConcat => lower_concatenation(lowering, instruction),
-        Operation::TextLength => lower_query(lowering, instruction, TEXT_LENGTH),
+        Operation::TextLength => lower_length(lowering, instruction),
         Operation::TextToInteger => lower_query(lowering, instruction, TEXT_TO_INTEGER),
         Operation::TextToReal => lower_real_query(lowering, instruction),
         Operation::TextCharAt => lower_character_at(lowering, instruction),
@@ -71,31 +76,6 @@ fn allocating_call(
     Ok(())
 }
 
-fn lower_literal(
-    lowering: &mut Lowering<'_, '_>,
-    instruction: &Instruction<'_>,
-) -> Result<(), CodegenError> {
-    let Some(Operand::LiteralStr(content)) = instruction.operands.first() else {
-        return Err(CodegenError::InvalidModule("const.str without literal"));
-    };
-    let global = lowering
-        .environment
-        .literals
-        .get(content)
-        .copied()
-        .ok_or(CodegenError::InvalidModule("undeclared literal"))?;
-    let pointer = lowering.environment.frontend.pointer_type();
-    let length = i64::try_from(content.len())
-        .map_err(|_| CodegenError::InvalidModule("literal too long"))?;
-    let address = lowering.builder.ins().symbol_value(pointer, global);
-    let size = lowering.builder.ins().iconst(pointer, length);
-    allocating_call(
-        lowering,
-        instruction,
-        (Entry::TextLiteral, &[address, size]),
-    )
-}
-
 fn text_operand(
     lowering: &mut Lowering<'_, '_>,
     instruction: &Instruction<'_>,
@@ -122,6 +102,56 @@ fn lower_concatenation(
     let left = text_operand(lowering, instruction, 0)?;
     let right = text_operand(lowering, instruction, 1)?;
     allocating_call(lowering, instruction, (Entry::TextConcat, &[left, right]))
+}
+
+fn lower_length(
+    lowering: &mut Lowering<'_, '_>,
+    instruction: &Instruction<'_>,
+) -> Result<(), CodegenError> {
+    let is_character = matches!(
+        instruction.operands.first(),
+        Some(Operand::Value(identifier)) if lowering.types.get(identifier) == Some(&IrType::Char)
+    );
+    if is_character {
+        return lower_query(lowering, instruction, TEXT_LENGTH);
+    }
+    let handle = operand_value(lowering, instruction, 0)?;
+    let joined = begin_fast_path(lowering, Some(types::I64));
+    let present = is_present(lowering, handle);
+    branch_unless(lowering, present, joined.slow);
+    let (_, base) = heap_base(lowering, handle);
+    let offset = STRING_LENGTH_WORD_OFFSET
+        .checked_mul(8)
+        .and_then(|bytes| i32::try_from(bytes).ok())
+        .ok_or(CodegenError::InvalidModule("string length offset overflow"))?;
+    let length = lowering
+        .builder
+        .ins()
+        .load(types::I64, MemFlagsData::trusted(), base, offset);
+    lowering
+        .builder
+        .ins()
+        .jump(joined.merge, &[BlockArg::Value(length)]);
+    lowering.builder.switch_to_block(joined.slow);
+    emit_length_slow(lowering, instruction, handle)?;
+    let merged = finish_fast_path(lowering, &joined)
+        .ok_or(CodegenError::InvalidModule("missing text length"))?;
+    bind_result(lowering, instruction, merged);
+    Ok(())
+}
+
+fn emit_length_slow(
+    lowering: &mut Lowering<'_, '_>,
+    instruction: &Instruction<'_>,
+    handle: Value,
+) -> Result<(), CodegenError> {
+    let wide = lowering.builder.ins().uextend(types::I64, handle);
+    let selector = lowering
+        .builder
+        .ins()
+        .iconst(types::I32, i64::from(TEXT_LENGTH));
+    let _ = call_text(lowering, instruction, (Entry::TextQuery, &[selector, wide]))?;
+    jump_to_trap(lowering, "internalFault", instruction.span)
 }
 
 fn lower_query(

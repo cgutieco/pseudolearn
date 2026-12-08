@@ -5,6 +5,8 @@ mod parts;
 #[cfg(test)]
 mod compact_tests;
 #[cfg(test)]
+mod compare_tests;
+#[cfg(test)]
 mod indexed_tests;
 
 use crate::{Heap, MemoryError};
@@ -13,7 +15,7 @@ use pseudolearn_abi::{
 };
 
 pub use compact::TextCompaction;
-pub use create::{concat_text, maximum_text_points, new_text, text_cells};
+pub use create::{concat_text, maximum_text_points, new_ascii_text, new_text, text_cells};
 pub use parts::{TextPart, concat_cells, concat_parts};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -57,8 +59,8 @@ pub fn compare_text(
     right: Handle,
 ) -> Result<std::cmp::Ordering, MemoryError> {
     Ok(text_content(heap, left)?
-        .chars()
-        .cmp(text_content(heap, right)?.chars()))
+        .as_bytes()
+        .cmp(text_content(heap, right)?.as_bytes()))
 }
 
 pub use indexed::text_character;

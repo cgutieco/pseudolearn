@@ -142,6 +142,7 @@ pub(crate) struct LoadedFunction {
     pub probed_roots: std::collections::BTreeMap<usize, Vec<(u16, bool)>>,
     pub effect_sites: Vec<EffectSite>,
     pub extended_scalars: Vec<super::extended_scalar::ScalarSite>,
+    pub natural_sort: Option<u32>,
 }
 
 impl LoadedFunction {

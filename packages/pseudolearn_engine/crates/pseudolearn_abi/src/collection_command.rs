@@ -17,6 +17,7 @@ pub enum CollectionCommand {
     Commit,
     Reverse,
     BeginSort,
+    SortNatural,
 }
 
 impl CollectionCommand {
@@ -38,6 +39,7 @@ impl CollectionCommand {
             Self::Commit => 13,
             Self::Reverse => 14,
             Self::BeginSort => 15,
+            Self::SortNatural => 16,
         }
     }
 
@@ -59,6 +61,40 @@ impl CollectionCommand {
             13 => Some(Self::Commit),
             14 => Some(Self::Reverse),
             15 => Some(Self::BeginSort),
+            16 => Some(Self::SortNatural),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum NaturalSortKind {
+    Integer,
+    Real,
+    Character,
+    Boolean,
+    String,
+}
+
+impl NaturalSortKind {
+    pub fn code(self) -> u32 {
+        match self {
+            Self::Integer => 0,
+            Self::Real => 1,
+            Self::Character => 2,
+            Self::Boolean => 3,
+            Self::String => 4,
+        }
+    }
+
+    pub fn from_code(code: u32) -> Option<Self> {
+        match code {
+            0 => Some(Self::Integer),
+            1 => Some(Self::Real),
+            2 => Some(Self::Character),
+            3 => Some(Self::Boolean),
+            4 => Some(Self::String),
             _ => None,
         }
     }

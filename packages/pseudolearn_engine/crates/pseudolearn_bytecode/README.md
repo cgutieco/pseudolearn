@@ -52,6 +52,8 @@ desde
   `RootMap`).
 - Los opcodes son código generado desde el corpus; no se editan a mano.
 - Sin `unsafe`; la salida es determinista.
+- `BytecodeFunction::natural_sort` registra la marca de ordenación natural reconocida por `natural_sort_target` durante
+  la compilación de funciones para que la VM despache directamente al núcleo del runtime.
 
 ## Comandos útiles
 

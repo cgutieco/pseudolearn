@@ -2,7 +2,7 @@ use crate::abi_signatures::Entry;
 use crate::error::CodegenError;
 use crate::lowering::Lowering;
 use crate::runtime_calls::{RuntimeCall, call_runtime};
-use cranelift_codegen::ir::{InstBuilder, types};
+use cranelift_codegen::ir::{InstBuilder, MemFlagsData, types};
 use pseudolearn_ir::Operation;
 
 pub(crate) fn enter(lowering: &mut Lowering<'_, '_>) -> Result<(), CodegenError> {
@@ -18,15 +18,13 @@ pub(crate) fn enter(lowering: &mut Lowering<'_, '_>) -> Result<(), CodegenError>
             )
         });
     if has_cells {
-        let word = call_runtime(
-            lowering,
-            &RuntimeCall {
-                target: Entry::CellMark,
-                code_name: "internalFault",
-                span: None,
-                operands: &[],
-            },
-        )?;
+        let offset = lowering.environment.layout.cells_length;
+        let word = lowering.builder.ins().load(
+            types::I64,
+            MemFlagsData::trusted(),
+            lowering.context,
+            offset,
+        );
         let mark = lowering.builder.ins().ireduce(types::I32, word);
         lowering.cell_frame = Some(mark);
         if lowering.variables.is_some() {

@@ -107,6 +107,9 @@ impl Entry<'_> {
         self.engine.publish_inline(self.context);
         self.context.cells_pointer = self.engine.cells.as_ptr().cast();
         self.context.cells_length = u64::try_from(self.engine.cells.len()).unwrap_or(0);
+        self.context.literal_slots_pointer = self.engine.literal_handles.as_mut_ptr();
+        self.context.literal_slots_length =
+            u64::try_from(self.engine.literal_handles.len()).unwrap_or(0);
     }
 
     pub(crate) fn allocation_roots(&self, cells: u64) -> Result<Vec<Handle>, Trap> {
@@ -134,6 +137,7 @@ impl Entry<'_> {
             .ok_or_else(|| Trap::named("internalFault"))?;
         let mut handles: Vec<Handle> = words.iter().copied().map(Handle).collect();
         handles.extend(rooted_handles(&self.engine.cells));
+        handles.extend(self.engine.retention_ledger.handles());
         if let Some(tasks) = self.engine.tasks.as_deref() {
             crate::task_roots::extend_roots(tasks, &mut handles);
         }

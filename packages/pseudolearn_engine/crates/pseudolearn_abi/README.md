@@ -48,6 +48,8 @@ Sin dependencias internas; la única externa es `serde_json`, que usa `build.rs`
 - Lo comparten el runtime, la VM, la línea temporal y el backend nativo; una disposición nueva se declara aquí y los
   consumidores la importan, no la redefinen.
 - La tabla de operaciones de efecto sale de `build.rs`; no se edita a mano.
+- `CollectionCommand::SortNatural` (código interno 16, no normativo), `NaturalSortKind`, `COLLECTION_SORTING_FLAG` y
+  `STRING_LENGTH_WORD_OFFSET` se declaran aquí para compartirlos entre runtime, VM y backend nativo sin duplicación.
 
 ## Comandos útiles
 
