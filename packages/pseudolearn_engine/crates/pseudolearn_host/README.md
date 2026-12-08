@@ -34,6 +34,7 @@ otras).
 | Pieza                                                                                | Responsabilidad                                                                                |
 |--------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
 | `PhysicalHost`                                                                       | `perform` despacha una solicitud por su nombre de operación y cancela con un indicador atómico |
+| `HostTransports`                                                                     | Inyecta los transportes opcionales de red y zona horaria local (`HostTransports::complete()` para anfitriones completos y vacíos por omisión para el runtime AOT) |
 | `HostWorker`                                                                         | Hilo propio con cola acotada a 32 solicitudes; `submit` envía y `poll` recoge respuestas       |
 | `physical_files`, `physical_directory_ops`, `physical_file_append`, `physical_paths` | Archivos y directorios, con rutas ambientales o confinadas                                     |
 | `physical_network*`, `NetworkPolicy`, `TlsConfiguration`                             | Resolución, transporte HTTP/1, cuerpos y verificación TLS                                      |
@@ -48,7 +49,7 @@ Flujo de datos de una solicitud, no dependencias.
 ```mermaid
 flowchart LR
     REQ["solicitud JSON"] --> PERF["PhysicalHost.perform"]
-    PERF -->|" network_send "| NET["red cancelable"]
+    PERF -->|" network_send "| NET["transporte de red cancelable"]
     PERF -->|" resto "| DIS["dispatch por operación"]
     DIS --> FS["archivos y directorios"]
     DIS --> SYS["consola, reloj, entorno, temporizador"]

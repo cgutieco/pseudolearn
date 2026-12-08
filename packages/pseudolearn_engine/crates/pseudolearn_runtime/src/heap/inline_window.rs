@@ -77,8 +77,7 @@ impl Heap {
         if self.words.len() >= wanted {
             return Ok(());
         }
-        let target = wanted.max(self.words.len().saturating_add(self.words.len() / 2));
-        let target = target.min(address_ceiling());
+        let target = wanted.min(address_ceiling());
         if target <= self.words.len() {
             return Ok(());
         }

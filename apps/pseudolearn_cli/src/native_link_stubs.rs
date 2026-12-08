@@ -1,10 +1,11 @@
-use object::read::archive::ArchiveFile;
 use object::{Object, ObjectSymbol};
 use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::io::{Error, Result};
 use std::path::{Path, PathBuf};
 
-const LIBRARIES: &[(&str, &[&str])] = &[
+pub(crate) const ENABLE_NETWORK_SYMBOL: &str = "rt_aot_enable_network";
+pub(crate) const LIBRARIES: &[(&str, &[&str])] = &[
     (
         "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
         &["_CF", "_kCF", "___CF"],
@@ -17,30 +18,69 @@ const LIBRARIES: &[(&str, &[&str])] = &[
 const SYSTEM_LIBRARY: &str = "/usr/lib/libSystem.B.dylib";
 const STUB_BINDER: &str = "dyld_stub_binder";
 
+pub(crate) struct MachOStubPlan {
+    pub(crate) files: Vec<PathBuf>,
+    pub(crate) extra_flags: Vec<OsString>,
+}
+
+pub(crate) fn object_references_symbol(object_bytes: &[u8], expected: &str) -> Result<bool> {
+    let file = object::File::parse(object_bytes).map_err(Error::other)?;
+    for symbol in file.symbols() {
+        if !symbol.is_undefined() {
+            continue;
+        }
+        if let Ok(name) = symbol.name()
+            && name.strip_prefix('_').unwrap_or(name) == expected
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub(crate) fn write_stubs(
-    (object_bytes, archive_bytes): (&[u8], &[u8]),
+    undefined_symbols: &[&str],
     architecture: &str,
     directory: &Path,
-) -> Result<Vec<PathBuf>> {
-    let undefined = undefined_symbols(object_bytes, archive_bytes)?;
-    let mut paths = Vec::new();
-    let mut remaining: BTreeSet<String> = undefined;
+    needs_frameworks: bool,
+) -> Result<MachOStubPlan> {
+    let mut files = Vec::new();
+    let mut extra_flags = Vec::new();
+    let mut remaining: BTreeSet<String> = undefined_symbols
+        .iter()
+        .map(|symbol| (*symbol).to_owned())
+        .collect();
     remaining.insert(STUB_BINDER.to_owned());
     for (index, (install_name, prefixes)) in LIBRARIES.iter().enumerate() {
-        let owned: BTreeSet<String> = remaining
-            .iter()
-            .filter(|symbol| prefixes.iter().any(|prefix| symbol.starts_with(prefix)))
-            .cloned()
-            .collect();
-        remaining.retain(|symbol| !owned.contains(symbol));
-        let path = directory.join(format!("framework{index}.tbd"));
-        std::fs::write(&path, stub(install_name, architecture, &owned))?;
-        paths.push(path);
+        let owned = partition_framework_symbols(&mut remaining, prefixes);
+        if needs_frameworks {
+            let path = directory.join(format!("framework{index}.tbd"));
+            std::fs::write(&path, stub(install_name, architecture, &owned))?;
+            files.push(path);
+        } else {
+            for symbol in owned {
+                extra_flags.push(OsString::from("-U"));
+                extra_flags.push(OsString::from(symbol));
+            }
+        }
     }
     let path = directory.join("system.tbd");
     std::fs::write(&path, stub(SYSTEM_LIBRARY, architecture, &remaining))?;
-    paths.push(path);
-    Ok(paths)
+    files.push(path);
+    Ok(MachOStubPlan { files, extra_flags })
+}
+
+pub(crate) fn partition_framework_symbols(
+    remaining: &mut BTreeSet<String>,
+    prefixes: &[&str],
+) -> BTreeSet<String> {
+    let owned: BTreeSet<String> = remaining
+        .iter()
+        .filter(|symbol| prefixes.iter().any(|prefix| symbol.starts_with(prefix)))
+        .cloned()
+        .collect();
+    remaining.retain(|symbol| !owned.contains(symbol));
+    owned
 }
 
 fn stub(install_name: &str, architecture: &str, symbols: &BTreeSet<String>) -> String {
@@ -51,33 +91,6 @@ fn stub(install_name: &str, architecture: &str, symbols: &BTreeSet<String>) -> S
     )
 }
 
-fn undefined_symbols(object_bytes: &[u8], archive_bytes: &[u8]) -> Result<BTreeSet<String>> {
-    let mut defined = BTreeSet::new();
-    let mut referenced = BTreeSet::new();
-    collect(object_bytes, (&mut defined, &mut referenced))?;
-    let archive = ArchiveFile::parse(archive_bytes).map_err(Error::other)?;
-    for member in archive.members() {
-        let member = member.map_err(Error::other)?;
-        let bytes = member.data(archive_bytes).map_err(Error::other)?;
-        if object::File::parse(bytes).is_ok() {
-            collect(bytes, (&mut defined, &mut referenced))?;
-        }
-    }
-    Ok(referenced.difference(&defined).cloned().collect())
-}
-
-fn collect(
-    bytes: &[u8],
-    (defined, referenced): (&mut BTreeSet<String>, &mut BTreeSet<String>),
-) -> Result<()> {
-    let file = object::File::parse(bytes).map_err(Error::other)?;
-    for symbol in file.symbols() {
-        let Ok(name) = symbol.name() else { continue };
-        if symbol.is_undefined() {
-            referenced.insert(name.to_owned());
-        } else if symbol.is_global() {
-            defined.insert(name.to_owned());
-        }
-    }
-    Ok(())
-}
+#[cfg(test)]
+#[path = "native_link_stubs_tests.rs"]
+mod native_link_stubs_tests;

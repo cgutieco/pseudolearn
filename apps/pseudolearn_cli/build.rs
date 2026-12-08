@@ -3,6 +3,8 @@ use std::fmt::Write;
 use std::path::Path;
 
 mod build_runtime_archive;
+mod build_runtime_profile;
+mod build_runtime_symbols;
 mod build_runtime_targets;
 mod build_windows_imports;
 

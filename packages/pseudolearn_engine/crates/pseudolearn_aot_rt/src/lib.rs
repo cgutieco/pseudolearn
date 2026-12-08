@@ -1,4 +1,5 @@
 mod access;
+mod capabilities;
 mod cell_frames;
 mod cells;
 mod collections;
@@ -101,6 +102,7 @@ pub use task_results::{rt_aot_task_outcome, rt_aot_task_scope_result, rt_aot_tas
 pub use task_state::TaskDispatcher;
 
 pub use access::{rt_aot_array_load, rt_aot_array_store, rt_aot_object_load, rt_aot_object_store};
+pub use capabilities::{installed_transports, rt_aot_enable_local_zone, rt_aot_enable_network};
 pub use cells::{
     CELL_SLOT_BYTES, CELL_SLOT_LOCAL_OFFSET, CELL_SLOT_READABLE_OFFSET, CELL_SLOT_WORD_OFFSET,
     rt_aot_cell_element, rt_aot_cell_field, rt_aot_cell_load, rt_aot_cell_local, rt_aot_cell_store,

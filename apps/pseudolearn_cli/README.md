@@ -148,6 +148,23 @@ Destinos de `compilar`: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-u
   - Lo que no se puede escribir en la salida de error se descarta.
   `tests/standard_streams.rs` lo verifica con una tubería sin lector, porque un caso `cli` del corpus no puede cerrar
   los flujos, y `tests/build_closed_streams.rs` hace lo mismo con el ejecutable compilado.
+- **Enlace nativo, perfil y frameworks**:
+  - El archivo estático `pseudolearn_aot_rt` se compila en `build.rs` con el perfil `aot-runtime` (`panic = "abort"` y
+    `opt-level = "s"` en dependencias de terceros, sin alterar el perfil `release` compartido que usa `catch_unwind`).
+  - Los ejecutables Mach-O se enlazan con `-x -S -exported_symbol _main` (exportan solo `_main`, sin símbolos locales
+    ni STABS, lo que reduce el tamaño y hace reproducible la salida). ELF usa `--strip-all --build-id=none` y COFF usa
+    `/Brepro /debug:none` (no medidos en Linux ni Windows).
+  - La tabla de símbolos indefinidos del archivo Mach-O se genera en `build.rs` y se embebe en el binario del CLI para
+    evitar analizar el archivo en cada compilación; no se edita a mano. En macOS no se aplica `strip -S` sobre el
+    archivo estático porque la herramienta de Apple elimina los sufijos `.llvm.<hash>` de los símbolos `private external`
+    de ThinLTO y provoca colisiones de símbolos duplicados en LLD; en Linux se mantiene `strip --strip-debug`.
+  - En macOS, los *stubs* de `Security` y `CoreFoundation` solo se enlazan si `program.o` referencia
+    `_rt_aot_enable_network`. Sin red, los símbolos de framework del archivo se pasan con `-U` (porque
+    `-dead_strip_dylibs` no evita que LLD fije dylibs al resolver) y tras el enlace se verifica el ejecutable con
+    `object`; si quedara alguna dependencia de framework o símbolo sin resolver de esos prefijos, se reenlaza con los
+    *stubs* completos.
+  - **Pendientes declarados:** Linux y Windows no están medidos para estas banderas de enlace; el respaldo con `cc`
+    frente a `RT.LINKING#R5` queda pendiente de resolución.
 - Las reglas `TOOL.DAP` están en `cumple` en `conformance.yaml`: sus casos se miden contra `pseudo dap`.
 - Solo se ejecutaron localmente los programas de aceptación en macOS arm64; Linux y Windows se verifican en sus propias
   máquinas.

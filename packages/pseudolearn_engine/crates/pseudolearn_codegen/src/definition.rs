@@ -12,6 +12,9 @@ pub(crate) enum Definition {
 }
 
 pub(crate) fn definition_of(lowering: &mut Lowering<'_, '_>, value: ValueId) -> Definition {
+    if lowering.defined_values.contains(&value) {
+        return Definition::Defined;
+    }
     if let Some(variable) = lowering.flag_variables.get(&value).copied() {
         return Definition::Flag(lowering.builder.use_var(variable));
     }

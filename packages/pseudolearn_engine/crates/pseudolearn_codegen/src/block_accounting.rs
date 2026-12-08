@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 
 use crate::error::CodegenError;
-use crate::lowering::{Lowering, guard_trap};
-use cranelift_codegen::ir::condcodes::IntCC;
+use crate::lowering::Lowering;
+use crate::statement_budget_register::charge_budget_units;
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, types};
 use pseudolearn_ir::{Block, IrSpan, Operation};
 
@@ -61,29 +61,7 @@ fn charge_units(
     units: u32,
     span: Option<IrSpan>,
 ) -> Result<(), CodegenError> {
-    if units == 0 {
-        return Ok(());
-    }
-    let offset = lowering.environment.layout.instruction_remaining;
-    let context = lowering.context;
-    let remaining =
-        lowering
-            .builder
-            .ins()
-            .load(types::I64, MemFlagsData::trusted(), context, offset);
-    let updated = lowering
-        .builder
-        .ins()
-        .iadd_imm_s(remaining, i64::from(units).saturating_neg());
-    lowering
-        .builder
-        .ins()
-        .store(MemFlagsData::trusted(), updated, context, offset);
-    let exhausted = lowering
-        .builder
-        .ins()
-        .icmp_imm_s(IntCC::SignedLessThan, updated, 0);
-    guard_trap(lowering, exhausted, "statementBudgetExhausted", span)
+    charge_budget_units(lowering, units, span)
 }
 
 fn first_statement_span(lowering: &Lowering<'_, '_>, block: &Block) -> Option<IrSpan> {

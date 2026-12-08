@@ -206,6 +206,7 @@ fn http_request(url: String) -> HostValue {
 
 #[test]
 fn an_http_request_to_a_loopback_server_returns_its_response() -> Result<(), String> {
+    pseudolearn_aot_rt::rt_aot_enable_network();
     let listener =
         TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(|error| error.to_string())?;
     let address = listener.local_addr().map_err(|error| error.to_string())?;

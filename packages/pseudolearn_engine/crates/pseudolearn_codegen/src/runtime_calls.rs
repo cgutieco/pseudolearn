@@ -25,7 +25,9 @@ pub(crate) fn call_runtime(
     let mut arguments = vec![lowering.context, site_value];
     arguments.extend_from_slice(call.operands);
     let target = lowering.environment.runtime.get(call.target)?;
+    crate::statement_budget_register::flush_budget(lowering);
     let instruction = lowering.builder.ins().call(target, &arguments);
+    crate::statement_budget_register::reload_budget(lowering);
     let status = lowering
         .builder
         .inst_results(instruction)

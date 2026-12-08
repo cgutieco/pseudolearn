@@ -161,6 +161,17 @@ El testigo (`task_baton.rs`) serializa el acceso al motor:
   (publicado en el contexto como `literal_slots_pointer` y `literal_slots_length` en cada `refresh`) almacena el asa de
   cada literal por ordinal; `rt_aot_text_literal_slot` la llena perezosamente en la primera evaluación sin añadir código
   `unsafe`. `rt_aot_text_format` formatea enteros en un búfer de pila `[u8; 20]` mediante `new_ascii_text`.
+- **Perfil `aot-runtime` e instaladores de capacidad** (`capabilities.rs`, `physical_provider.rs`, `physical_clock_reply.rs`):
+  el archivo estático se compila con el perfil `aot-runtime` (`panic = "abort"`, `opt-level = "s"` en crates de terceros;
+  el perfil `release` compartido conserva desenrollado porque `pseudolearn_api` usa `catch_unwind`, y fat LTO se descartó
+  por regresión en ordenación). `rt_aot_enable_network` y `rt_aot_enable_local_zone` fijan `OnceLock` globales con los
+  transportes reales de red y zona horaria (sin `unsafe`); el código generado los invoca antes de `pseudolearn_aot_main`
+  solo cuando el programa usa `network_send` o `clock_local_now`, permitiendo a LTO y `-dead_strip` descartar red, TLS y
+  `jiff` en programas que no los necesitan.
+- **Encogimiento de celdas** (`cell_frames.rs`): `rt_aot_cell_release` aplica `shrink_to(len.max(65_536))` cuando la
+  capacidad es al menos `65_536` y la longitud baja a un cuarto o menos de la capacidad (histéresis 4×), republicando
+  puntero y longitud en el contexto al salir de la entrada.
+- **Pendiente declarado:** la caché de asignaciones grandes de `malloc` en macOS permanece como residual del RSS pico.
 
 ## Comandos útiles
 

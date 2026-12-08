@@ -67,12 +67,19 @@ fn clock_local_now_offset_matches_json_route_at_same_instant() {
         assert!(json_reply.is_some());
         return;
     };
-    let typed = clock_local_reply_at(nanos);
+    let typed = clock_local_reply_at(nanos, Some(pseudolearn_host::local_offset_seconds));
     assert_eq!(
         typed,
         HostReply::Committed(HostValue::DateTime(DateTimeValue {
             nanos,
             offset_seconds,
         }))
+    );
+    assert_eq!(
+        clock_local_reply_at(nanos, None),
+        HostReply::Failed(HostFailure {
+            code: "interrumpido".to_owned(),
+            uncertain: false,
+        })
     );
 }

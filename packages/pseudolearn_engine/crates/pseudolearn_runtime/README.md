@@ -49,6 +49,15 @@ Importa `abi` y `diagnostics`; las externas son `serde`, `serde_json`, `sha2` y 
 - Dos características: `test-host` activa el anfitrión en memoria y `telemetry` expone `HeapStatistics`.
   `architecture.yaml` prohíbe `pseudolearn_runtime/test-host` en el grafo de `api` y `wasm` para `wasm32`.
 - Sin `unsafe`; la salida es determinista.
+- **Ajuste de recolección y retroceso del *bump*** (`heap/tuning.rs`, `heap/sweep.rs`, `heap/free_lists.rs`):
+  `HeapTuning` permite fijar un factor multiplicador saturante para `collection_threshold` (`collection_growth`, 1 por
+  omisión) y activar el retroceso del puntero `used` (`bump_retreat`, desactivado en VM/API y activo en AOT). Tras el
+  barrido, si `bump_retreat` está activo, las lápidas contiguas al final del registro se descartan, `used` retrocede al
+  fin del último bloque vivo, las listas libres se recortan por debajo de `used` y `words` se encoge con histéresis 4×
+  respetando `MINIMUM_SLACK_WORDS` y el suelo de `65_536` palabras.
+- **Margen fijo de la ventana en línea** (`heap/inline_window.rs`): `ensure_slack` extiende `words` únicamente hasta
+  `used + MINIMUM_SLACK_WORDS` y delega el crecimiento geométrico amortizado en `try_reserve`, evitando escribir ceros
+  en páginas no usadas que aumentarían la memoria residente.
 - **El registro de bloques conserva lápidas** (`heap/registry.rs`): un bloque liberado queda en su posición con
   `cells == RELEASED_CELLS` en lugar de salir del vector ordenado. Como los bloques no se parten ni se fusionan, toda
   dirección libre ya tiene su lápida: reutilizarla sobrescribe un registro (exige el mismo tamaño físico) y asignar

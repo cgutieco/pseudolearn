@@ -136,6 +136,7 @@ fn start_function<'func, 'program>(
         .first()
         .ok_or(CodegenError::InvalidModule("function without context"))?;
     let mut lowering = initial_state(builder, function, environment, (faults, context, types));
+    crate::statement_budget_register::initialize_budget(&mut lowering);
     crate::task_unwinding::prepare(&mut lowering);
     bind_parameters(&mut lowering, entry_values.get(1..).unwrap_or(&[]));
     declare_blocks(&mut lowering);
@@ -236,15 +237,17 @@ fn entry_block(lowering: &Lowering<'_, '_>) -> Result<cranelift_codegen::ir::Blo
         .ok_or(CodegenError::InvalidModule("function without blocks"))
 }
 
+type InitialInputs<'program> = (
+    &'program mut FaultTable,
+    cranelift_codegen::ir::Value,
+    HashMap<pseudolearn_ir::ValueId, IrType>,
+);
+
 fn initial_state<'func, 'program>(
     builder: FunctionBuilder<'func>,
     function: &'program Function,
     environment: &'program FunctionEnvironment<'program>,
-    (faults, context, types): (
-        &'program mut FaultTable,
-        cranelift_codegen::ir::Value,
-        HashMap<pseudolearn_ir::ValueId, IrType>,
-    ),
+    (faults, context, types): InitialInputs<'program>,
 ) -> Lowering<'func, 'program> {
     let origins = &environment.module.origins.entries;
     let roots = live_roots(function, &types, environment.parameter_roots, origins);
@@ -268,6 +271,7 @@ fn initial_state<'func, 'program>(
         variables: None,
         flag_variables: HashMap::new(),
         cell_frame_variable: None,
+        statement_budget: None,
         transport_cells: HashMap::new(),
         loop_cells: HashMap::new(),
         buffer_cells: crate::transport_cells::buffer_cell_values(function),

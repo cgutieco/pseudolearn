@@ -6,8 +6,8 @@ use crate::lowering::{Instruction, Lowering, bind_result, operand_value};
 use crate::runtime_calls::{RuntimeCall, call_runtime};
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
 use pseudolearn_aot_rt::{
-    MATH_ARC_COSINE, MATH_ARC_SINE, MATH_ARC_TANGENT2, MATH_CEILING, MATH_FLOOR, MATH_LOGARITHM2,
-    MATH_LOGARITHM10, MATH_REAL_MAXIMUM, MATH_REAL_MINIMUM, MATH_TANGENT,
+    MATH_ARC_COSINE, MATH_ARC_SINE, MATH_ARC_TANGENT2, MATH_LOGARITHM2, MATH_LOGARITHM10,
+    MATH_REAL_MAXIMUM, MATH_REAL_MINIMUM, MATH_TANGENT,
 };
 use pseudolearn_ir::Operation;
 
@@ -36,8 +36,9 @@ pub(crate) fn lower(
         Operation::MathAcos => lower_real_unary(lowering, instruction, MATH_ARC_COSINE),
         Operation::MathLog2 => lower_real_unary(lowering, instruction, MATH_LOGARITHM2),
         Operation::MathLog10 => lower_real_unary(lowering, instruction, MATH_LOGARITHM10),
-        Operation::RealFloor => lower_integer_rounding(lowering, instruction, MATH_FLOOR),
-        Operation::RealCeil => lower_integer_rounding(lowering, instruction, MATH_CEILING),
+        Operation::RealFloor | Operation::RealCeil => {
+            crate::inline_real_rounding::lower_real_to_integer(lowering, instruction)
+        }
         Operation::MathAtan2 => lower_real_binary(lowering, instruction, MATH_ARC_TANGENT2),
         Operation::RealMin => lower_real_binary(lowering, instruction, MATH_REAL_MINIMUM),
         Operation::RealMax => lower_real_binary(lowering, instruction, MATH_REAL_MAXIMUM),
@@ -86,16 +87,6 @@ fn lower_real_unary(
         .builder
         .ins()
         .bitcast(types::F64, MemFlagsData::new(), bits);
-    bind_result(lowering, instruction, result);
-    Ok(())
-}
-
-fn lower_integer_rounding(
-    lowering: &mut Lowering<'_, '_>,
-    instruction: &Instruction<'_>,
-    selector: u32,
-) -> Result<(), CodegenError> {
-    let result = unary_call(lowering, instruction, selector, "integerOverflow")?;
     bind_result(lowering, instruction, result);
     Ok(())
 }

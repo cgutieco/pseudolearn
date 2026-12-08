@@ -55,31 +55,14 @@ fn clock_resolution() -> Result<u64, String> {
 }
 
 fn source_hashes(tracked: &str) -> Result<serde_json::Map<String, Value>, String> {
-    use std::io::Write;
-    use std::process::Stdio;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
     let files: Vec<&str> = tracked
         .lines()
         .filter(|file| !file.contains("/results/") && root.join(file).is_file())
         .collect();
-    let mut child = Command::new("git")
-        .current_dir(&root)
-        .args(["hash-object", "--stdin-paths"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(|error| error.to_string())?;
-    if let Some(mut input) = child.stdin.take() {
-        for file in &files {
-            writeln!(input, "{file}").map_err(|error| error.to_string())?;
-        }
-    }
-    let output = child
-        .wait_with_output()
-        .map_err(|error| error.to_string())?;
-    let text = String::from_utf8(output.stdout).map_err(|error| error.to_string())?;
+    let text = hash_file_list(&root, &files)?;
     let hashes: Vec<&str> = text.lines().collect();
-    if !output.status.success() || hashes.len() != files.len() {
+    if hashes.len() != files.len() {
         return Err("Source hashing failed".to_owned());
     }
     Ok(files
@@ -87,4 +70,36 @@ fn source_hashes(tracked: &str) -> Result<serde_json::Map<String, Value>, String
         .zip(hashes)
         .map(|(file, hash)| (file.to_owned(), json!(hash)))
         .collect())
+}
+
+fn hash_file_list(root: &Path, files: &[&str]) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = Command::new("git")
+        .current_dir(root)
+        .args(["hash-object", "--stdin-paths"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    let writer = child.stdin.take();
+    let output = std::thread::scope(|scope| -> Result<std::process::Output, String> {
+        let handle = scope.spawn(move || -> Result<(), String> {
+            if let Some(mut input) = writer {
+                for file in files {
+                    writeln!(input, "{file}").map_err(|error| error.to_string())?;
+                }
+            }
+            Ok(())
+        });
+        let output = child.wait_with_output().map_err(|error| error.to_string());
+        handle
+            .join()
+            .map_err(|_| "Source hashing writer thread failed".to_owned())??;
+        output
+    })?;
+    if !output.status.success() {
+        return Err("Source hashing failed".to_owned());
+    }
+    String::from_utf8(output.stdout).map_err(|error| error.to_string())
 }

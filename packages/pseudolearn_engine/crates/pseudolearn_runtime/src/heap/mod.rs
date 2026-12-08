@@ -9,6 +9,7 @@ mod layouts;
 mod markset;
 mod registry;
 mod sweep;
+mod tuning;
 
 #[cfg(test)]
 mod allocate_tests;
@@ -24,6 +25,7 @@ mod registry_tests;
 pub(crate) use free_lists::FreeLists;
 pub use inline_window::{InlineBlock, InlineWindow};
 pub(crate) use registry::{BlockRecord, RELEASED_CELLS};
+pub use tuning::HeapTuning;
 
 use pseudolearn_abi::{
     ARRAY_KIND_STATUS_MASK, ARRAY_KIND_STATUS_SHIFT, ARRAY_RANK_STATUS_MASK,
@@ -83,12 +85,17 @@ pub struct Heap {
     pub(crate) arena: TextArena,
     pub(crate) ordinal: u64,
     pub(crate) options: MemoryOptions,
+    pub(crate) tuning: HeapTuning,
     pub(crate) allocated_cells: u64,
     pub(crate) live_cells: u64,
 }
 
 impl Heap {
     pub fn new(options: MemoryOptions) -> Self {
+        Self::from_options_and_tuning(options, HeapTuning::default())
+    }
+
+    pub(crate) fn from_options_and_tuning(options: MemoryOptions, tuning: HeapTuning) -> Self {
         Self {
             #[cfg(feature = "telemetry")]
             statistics: crate::statistics::StatisticsCell::default(),
@@ -100,6 +107,7 @@ impl Heap {
             arena: TextArena::default(),
             ordinal: 0,
             options,
+            tuning,
             allocated_cells: 0,
             live_cells: 0,
         }
@@ -110,7 +118,10 @@ impl Heap {
     }
 
     pub(crate) fn collection_threshold(&self) -> u64 {
-        self.live_cells.max(self.options.collection_minimum)
+        let factor = self.tuning.collection_growth.max(1);
+        self.live_cells
+            .saturating_mul(factor)
+            .max(self.options.collection_minimum)
     }
 
     pub fn needs_collection(&self, cells: u64) -> bool {

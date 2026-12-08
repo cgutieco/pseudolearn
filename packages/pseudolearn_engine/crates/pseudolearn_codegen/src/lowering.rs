@@ -59,6 +59,7 @@ pub(crate) struct Lowering<'func, 'program> {
     pub(crate) variables: Option<HashMap<ValueId, Variable>>,
     pub(crate) flag_variables: HashMap<ValueId, Variable>,
     pub(crate) cell_frame_variable: Option<Variable>,
+    pub(crate) statement_budget: Option<Variable>,
     pub(crate) transport_cells: HashMap<InstructionId, Value>,
     pub(crate) loop_cells: HashMap<InstructionId, Value>,
     pub(crate) buffer_cells: std::collections::HashSet<ValueId>,
@@ -185,6 +186,7 @@ pub(crate) fn propagate_if_failed(lowering: &mut Lowering<'_, '_>, status: Value
 }
 
 pub(crate) fn emit_return_zero(lowering: &mut Lowering<'_, '_>) {
+    crate::statement_budget_register::flush_budget(lowering);
     match clif_type(&lowering.function.return_type) {
         Some(value_type) => {
             let zero = zero_value(&mut lowering.builder, value_type);
@@ -215,6 +217,7 @@ pub(crate) fn finish_cold_blocks(lowering: &mut Lowering<'_, '_>) -> Result<(), 
         lowering.builder.ins().jump(shared, &[site_value.into()]);
     }
     lowering.builder.switch_to_block(shared);
+    crate::statement_budget_register::flush_budget(lowering);
     lowering
         .builder
         .ins()

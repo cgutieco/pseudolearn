@@ -15,25 +15,19 @@ pub(crate) fn lower(
 ) -> Result<(), CodegenError> {
     let target = call_target(instruction)?;
     let prototype = function_index(lowering, target.function_name)?;
-    let callee = callee_reference(lowering, prototype)?;
-    let signature = lowering
-        .builder
-        .func
-        .dfg
-        .ext_funcs
-        .get(callee)
-        .ok_or(CodegenError::InvalidModule("missing function signature"))?
-        .signature;
+    let signature = indirect_signature(lowering, prototype)?;
     let code = operand_value(lowering, instruction, 0)?;
     let pointer = pointer(lowering, instruction, (code, prototype))?;
     require_frame_available(lowering, instruction)?;
     require_arguments_defined(lowering, instruction, target.arguments)?;
     let arguments = call_arguments(lowering, target.arguments);
     let frame = crate::shadow_stack::push_roots(lowering, instruction)?;
+    crate::statement_budget_register::flush_budget(lowering);
     let call = lowering
         .builder
         .ins()
         .call_indirect(signature, pointer, &arguments);
+    crate::statement_budget_register::reload_budget(lowering);
     let result = lowering.builder.inst_results(call).first().copied();
     let status = lowering.builder.ins().load(
         types::I32,
@@ -47,6 +41,21 @@ pub(crate) fn lower(
         bind_result(lowering, instruction, value);
     }
     Ok(())
+}
+
+fn indirect_signature(
+    lowering: &Lowering<'_, '_>,
+    prototype: usize,
+) -> Result<cranelift_codegen::ir::SigRef, CodegenError> {
+    let callee = callee_reference(lowering, prototype)?;
+    Ok(lowering
+        .builder
+        .func
+        .dfg
+        .ext_funcs
+        .get(callee)
+        .ok_or(CodegenError::InvalidModule("missing function signature"))?
+        .signature)
 }
 
 fn pointer(

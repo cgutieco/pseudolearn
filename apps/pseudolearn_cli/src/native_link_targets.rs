@@ -12,6 +12,7 @@ pub(crate) struct LinkInputs<'paths> {
     pub(crate) object: &'paths Path,
     pub(crate) archive: &'paths Path,
     pub(crate) support: &'paths [PathBuf],
+    pub(crate) extra_flags: &'paths [OsString],
     pub(crate) output: &'paths Path,
 }
 
@@ -111,10 +112,15 @@ fn mach_o_arguments(target: &LinkTarget, inputs: &LinkInputs<'_>, arguments: &mu
         "11.0",
         "11.0",
         "-dead_strip",
-        "-o",
+        "-x",
+        "-S",
+        "-exported_symbol",
+        "_main",
     ] {
         arguments.push(flag.into());
     }
+    arguments.extend(inputs.extra_flags.iter().cloned());
+    arguments.push("-o".into());
     arguments.push(inputs.output.into());
     arguments.push(inputs.object.into());
     arguments.push(inputs.archive.into());
@@ -122,7 +128,15 @@ fn mach_o_arguments(target: &LinkTarget, inputs: &LinkInputs<'_>, arguments: &mu
 }
 
 fn elf_arguments(target: &LinkTarget, inputs: &LinkInputs<'_>, arguments: &mut Vec<OsString>) {
-    for flag in ["-m", target.architecture, "-static", "--gc-sections", "-o"] {
+    for flag in [
+        "-m",
+        target.architecture,
+        "-static",
+        "--gc-sections",
+        "--strip-all",
+        "--build-id=none",
+        "-o",
+    ] {
         arguments.push(flag.into());
     }
     arguments.push(inputs.output.into());
@@ -142,6 +156,8 @@ fn coff_arguments(target: &LinkTarget, inputs: &LinkInputs<'_>, arguments: &mut 
         "/entry:mainCRTStartup",
         "/nodefaultlib",
         "/opt:ref",
+        "/Brepro",
+        "/debug:none",
     ] {
         arguments.push(flag.into());
     }

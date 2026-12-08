@@ -100,6 +100,13 @@ impl FreeLists {
         self.large_classes = large_classes;
     }
 
+    pub(crate) fn truncate_above(&mut self, limit: usize) {
+        for addresses in self.classes.values_mut() {
+            addresses.retain(|address| *address < limit);
+        }
+        self.rebuild();
+    }
+
     fn note_class(&mut self, physical: usize) {
         if physical >= SHARED_SIZE_BIT {
             self.large_classes = self.large_classes.saturating_add(1);
