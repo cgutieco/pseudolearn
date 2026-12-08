@@ -18,7 +18,7 @@ impl Machine<'_> {
         let Some(site) = usize::try_from(site)
             .ok()
             .and_then(|site| self.current.effect_sites.get(site))
-            .filter(|site| site.operation == BYTES_AT)
+            .filter(|site| site.operation.identity == BYTES_AT)
         else {
             return;
         };

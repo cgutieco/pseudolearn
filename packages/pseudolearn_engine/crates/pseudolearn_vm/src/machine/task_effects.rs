@@ -14,8 +14,11 @@ impl Machine<'_> {
             .waiting()
             .for_effect(task, request.effect_seq)
             .map_err(super::tasks::task_fault)?;
+        self.tasks.sync_current_running();
         self.event_task_suspended("effect", request.effect_seq);
         self.tasks.pending_effects.insert(task, request);
+        self.tasks.effect_set_generation = self.tasks.effect_set_generation.wrapping_add(1);
+        self.boundary.hit = true;
         self.schedule_next(true, true)?;
         Ok(Flow::Continue)
     }

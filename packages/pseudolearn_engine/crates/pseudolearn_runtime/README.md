@@ -162,7 +162,9 @@ Importa `abi` y `diagnostics`; las externas son `serde`, `serde_json`, `sha2` y 
     cabría con la misma fórmula de presupuesto (`tape_accounting::requested_fits`) para conservar el punto exacto de
     sellado, añade una sola entrada resuelta y devuelve la respuesta tipada original sin redecodificarla. Los efectos
     asíncronos y las cancelaciones siguen usando `begin_host_effect` y registrando la entrada «requested».
-  - `TapeEntry` usa etiquetas estáticas o propias (`TapeLabel`), resúmenes binarios de 32 bytes (`TapeDigest`, con
+  - `RootSource` (`heap/root_source.rs`) difiere la recopilación de raíces vivas en asignación, texto, respuestas de anfitrión y ordenación natural (`vector_sort_natural_with_roots`) hasta el momento en que realmente va a ocurrir una recolección o se inspecciona memoria.
+- `TaskQuantum::expired` (`task_quantum.rs`) comprueba si el cuanto expiró antes de consultar la cola de tareas listas en la agenda.
+- `TapeEntry` usa etiquetas estáticas o propias (`TapeLabel`), resúmenes binarios de 32 bytes (`TapeDigest`, con
     respaldo textual para cadenas que no sean 64 dígitos hexadecimales en minúscula) y `Option<Box<str>>` para
     referencias de secretos, preservando bytes exportados y validación idénticos.
   - **Pendiente declarado:** `EffectSession::abort` llama a `mark_incomplete`, que sustituye `NonReproducibleTruncated`

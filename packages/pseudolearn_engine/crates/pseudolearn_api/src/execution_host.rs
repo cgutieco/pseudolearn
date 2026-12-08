@@ -102,7 +102,9 @@ impl ExecutionResource {
     }
 
     pub(super) fn sync_reservations(&mut self) -> Result<(), ApiError> {
-        pseudolearn_timeline::sync_effect_reservations(&mut self.effects, &self.machine)
+        self.hosts
+            .reservation_sync
+            .sync(&mut self.effects, &self.machine)
             .map_err(crate::tape_wire::replay_error_to_api)
     }
 
@@ -237,7 +239,6 @@ impl ExecutionResource {
     }
 
     fn deliver_effect_result(&mut self, arguments: &Value) -> Result<(), ApiError> {
-        self.settle_cancelled_suspension();
         let sequence = arguments
             .get("effect_seq")
             .and_then(Value::as_u64)
@@ -247,6 +248,15 @@ impl ExecutionResource {
             .ok_or_else(|| usage("missing effect result"))?;
         let reply: HostReply =
             serde_json::from_value(result.clone()).map_err(|error| usage(&error.to_string()))?;
+        self.deliver_parsed_effect_result(sequence, reply)
+    }
+
+    pub(super) fn deliver_parsed_effect_result(
+        &mut self,
+        sequence: u64,
+        reply: HostReply,
+    ) -> Result<(), ApiError> {
+        self.settle_cancelled_suspension();
         if self.hosts.pending_hosts.contains_key(&sequence) {
             if self.hosts.has_buffered_reply(sequence) {
                 return Err(usage("effect result was already supplied"));

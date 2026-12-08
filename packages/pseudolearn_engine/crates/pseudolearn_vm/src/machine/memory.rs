@@ -140,7 +140,7 @@ impl Machine<'_> {
     }
 
     pub(super) fn collection_roots(&mut self, cells: u64) -> Result<Vec<Handle>, Fault> {
-        if self.heap.needs_collection(cells) || self.options.inspect_memory {
+        if self.heap.may_collect_within(cells) || self.options.inspect_memory {
             self.memory_roots()
         } else {
             Ok(Vec::new())

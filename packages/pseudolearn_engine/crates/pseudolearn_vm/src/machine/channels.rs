@@ -231,6 +231,7 @@ impl Machine<'_> {
             .waiting()
             .for_channel(current, channel)
             .map_err(super::tasks::task_fault)?;
+        self.tasks.sync_current_running();
         self.event_task_suspended(cause, channel.0);
         self.schedule_next(true, true)?;
         Ok(Flow::Continue)

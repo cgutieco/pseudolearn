@@ -54,3 +54,15 @@ fn would_yield_is_false_before_any_task_runs() {
     let quantum = TaskQuantum::default();
     assert!(!quantum.would_yield(TaskId(0), true));
 }
+
+#[test]
+fn expired_resets_mass_only_when_current_task_reaches_quantum() {
+    let mut quantum = TaskQuantum::default();
+    assert!(!quantum.expired(TaskId(0)));
+    quantum.charge(TaskId(0), 1023);
+    assert!(!quantum.expired(TaskId(0)));
+    quantum.charge(TaskId(0), 1);
+    assert!(!quantum.expired(TaskId(1)));
+    assert!(quantum.expired(TaskId(0)));
+    assert!(!quantum.expired(TaskId(0)));
+}

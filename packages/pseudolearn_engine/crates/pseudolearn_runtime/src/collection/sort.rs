@@ -14,17 +14,36 @@ pub fn vector_sort_natural(
     kind: NaturalSortKind,
     roots: &[Handle],
 ) -> Result<(), MemoryError> {
+    let mut slice = roots;
+    vector_sort_natural_with_roots(heap, handle, kind, &mut slice)
+}
+
+pub fn vector_sort_natural_with_roots(
+    heap: &mut Heap,
+    handle: Handle,
+    kind: NaturalSortKind,
+    roots: &mut dyn crate::RootSource,
+) -> Result<(), MemoryError> {
     let layout = collection_layout(heap, handle)?;
     validate_layout(layout, kind)?;
     vector_begin_sort(heap, handle)?;
     let version = collection_version(heap, handle)?;
-    let mut retained = roots.to_vec();
-    retained.push(handle);
-    let source = vector_clone(heap, handle, &retained)?;
-    retained.push(source);
-    let scratch = vector_clone(heap, handle, &retained)?;
     let length =
         usize::try_from(collection_length(heap, handle)?).map_err(|_| MemoryError::Internal)?;
+    let length_u32 = u32::try_from(length).map_err(|_| MemoryError::CollectionLimit)?;
+    let needed = layout
+        .logical_cells(length_u32)
+        .unwrap_or(u64::MAX)
+        .saturating_add(1)
+        .saturating_mul(2);
+    let mut collected = Vec::new();
+    if heap.may_collect_within(needed) {
+        roots.collect_roots(&mut collected)?;
+    }
+    collected.push(handle);
+    let source = vector_clone(heap, handle, &collected)?;
+    collected.push(source);
+    let scratch = vector_clone(heap, handle, &collected)?;
     let (final_sorted, passes) = sort_passes(heap, (source, scratch), length, kind)?;
     let clone_version = collection_version(heap, source)?
         .checked_add(passes)

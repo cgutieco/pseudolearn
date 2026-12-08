@@ -109,6 +109,7 @@ impl Machine<'_> {
                 .restore(&mut inspection)
                 .map_err(|_| VmTrap::new("invalidTaskReference", None))?;
             inspection.tasks.current = TaskId(task);
+            inspection.tasks.sync_current_running();
         }
         Ok(inspection)
     }

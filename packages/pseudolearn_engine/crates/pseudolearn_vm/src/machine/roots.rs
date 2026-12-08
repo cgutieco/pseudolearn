@@ -1,27 +1,35 @@
-use super::{Machine, TaskContext, cells::Cell};
+use super::{ControlFrame, Machine, TaskContext, cells::Cell, tasks::VmTasks};
 use crate::load::LoadedFunction;
 use crate::{Fault, evaluate::INVALID_BYTECODE};
 use pseudolearn_runtime::{Handle, ValueKind};
 
-struct RootState<'banks, 'output> {
-    references: &'banks [u32],
-    cells: &'banks [Cell],
-    probed: bool,
-    roots: &'output mut Vec<Handle>,
+pub(super) struct RootState<'banks, 'output> {
+    pub(super) references: &'banks [u32],
+    pub(super) cells: &'banks [Cell],
+    pub(super) probed: bool,
+    pub(super) roots: &'output mut Vec<Handle>,
 }
 
 impl Machine<'_> {
     pub(super) fn memory_roots(&mut self) -> Result<Vec<Handle>, Fault> {
+        self.root_collections
+            .set(self.root_collections.get().saturating_add(1));
         let mut roots = Vec::new();
-        self.frame_roots(
+        let mut state = RootState {
+            references: &self.references,
+            cells: &self.cells,
+            probed: self.probed,
+            roots: &mut roots,
+        };
+        collect_frame_roots(
             self.current.as_ref(),
             (
                 self.cursor.program_counter.saturating_sub(1),
                 self.cursor.reference_base,
             ),
-            &mut roots,
+            &mut state,
         )?;
-        self.suspended_roots(&mut roots)?;
+        collect_suspended_roots(&self.frames, &self.tasks, &mut state)?;
         roots.extend(self.tasks.value_roots());
         if self.options.inspect_memory {
             let cells = self
@@ -36,67 +44,41 @@ impl Machine<'_> {
         }
         Ok(roots)
     }
-
-    fn suspended_roots(&self, roots: &mut Vec<Handle>) -> Result<(), Fault> {
-        let mut state = RootState {
-            references: &self.references,
-            cells: &self.cells,
-            probed: self.probed,
-            roots,
-        };
-        for frame in &self.frames {
-            let mut continuation = *frame
-                .function
-                .continuations
-                .get(frame.return_point)
-                .ok_or(INVALID_BYTECODE)?;
-            if self.probed {
-                continuation = *frame
-                    .function
-                    .fast_to_probed_returns
-                    .get(continuation)
-                    .ok_or(INVALID_BYTECODE)?;
-            }
-            append_frame_roots(
-                frame.function.as_ref(),
-                continuation.saturating_sub(1),
-                frame.reference_base,
-                &mut state,
-            )?;
-        }
-        for context in self.tasks.contexts() {
-            append_context_roots(context, &mut state)?;
-        }
-        Ok(())
-    }
-
-    fn frame_roots(
-        &self,
-        function: &LoadedFunction,
-        (position, base): (usize, usize),
-        roots: &mut Vec<Handle>,
-    ) -> Result<(), Fault> {
-        let mut state = RootState {
-            references: &self.references,
-            cells: &self.cells,
-            probed: self.probed,
-            roots,
-        };
-        append_frame_roots(function, position, base, &mut state)
-    }
 }
 
-fn append_context_roots(context: &TaskContext, state: &mut RootState<'_, '_>) -> Result<(), Fault> {
-    state
-        .roots
-        .extend(context.spills.iter().map(|frame| frame.handle));
+pub(super) fn collect_suspended_roots(
+    frames: &[ControlFrame],
+    tasks: &VmTasks,
+    state: &mut RootState<'_, '_>,
+) -> Result<(), Fault> {
+    for frame in frames {
+        let mut continuation = *frame
+            .function
+            .continuations
+            .get(frame.return_point)
+            .ok_or(INVALID_BYTECODE)?;
+        if state.probed {
+            continuation = *frame
+                .function
+                .fast_to_probed_returns
+                .get(continuation)
+                .ok_or(INVALID_BYTECODE)?;
+        }
+        collect_frame_roots(
+            frame.function.as_ref(),
+            (continuation.saturating_sub(1), frame.reference_base),
+            state,
+        )?;
+    }
+    for context in tasks.contexts() {
+        append_context_roots(context, state)?;
+    }
     Ok(())
 }
 
-fn append_frame_roots(
+pub(super) fn collect_frame_roots(
     function: &LoadedFunction,
-    position: usize,
-    base: usize,
+    (position, base): (usize, usize),
     state: &mut RootState<'_, '_>,
 ) -> Result<(), Fault> {
     let maps = if state.probed {
@@ -104,7 +86,7 @@ fn append_frame_roots(
     } else {
         &function.roots
     };
-    let slots = maps.get(&position).ok_or(INVALID_BYTECODE)?;
+    let slots = maps.get(position).ok_or(INVALID_BYTECODE)?;
     for (register, is_cell) in slots {
         let absolute = base
             .checked_add(usize::from(*register))
@@ -119,6 +101,13 @@ fn append_frame_roots(
             state.roots.push(Handle(bits));
         }
     }
+    Ok(())
+}
+
+fn append_context_roots(context: &TaskContext, state: &mut RootState<'_, '_>) -> Result<(), Fault> {
+    state
+        .roots
+        .extend(context.spills.iter().map(|frame| frame.handle));
     Ok(())
 }
 

@@ -5,7 +5,7 @@ mod collections;
 mod conversion;
 mod quoted_text;
 pub use collections::{CollectionRequest, collection_operation};
-pub use quoted_text::{quote_cells_bound, quote_text};
+pub use quoted_text::{quote_cells_bound, quote_text, quote_text_with_roots};
 mod bytes_operations;
 mod date_time_construction;
 mod date_time_format;

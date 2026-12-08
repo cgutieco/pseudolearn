@@ -29,6 +29,7 @@ impl Machine<'_> {
         .to_owned();
         self.emit_output(&text);
         self.output.push_str(&text);
+        self.boundary.hit = true;
         Ok(())
     }
 
@@ -47,12 +48,13 @@ impl Machine<'_> {
         operation: &EffectOperation,
         reply: &HostReply,
     ) -> Result<(), Fault> {
-        let roots = self.memory_roots()?;
-        let words = pseudolearn_runtime::host_reply_words(
+        self.prepare_inspect_memory()?;
+        let mut roots = lazy_roots!(self);
+        let words = pseudolearn_runtime::host_reply_words_with_roots(
             &mut self.heap,
             reply,
             (operation, site.result_class),
-            &roots,
+            &mut roots,
         )
         .map_err(super::memory::memory_fault)?;
         if words.len() != site.result_cells.len() {
@@ -67,17 +69,26 @@ impl Machine<'_> {
             self.store_cell(cell, word)?;
         }
         let committed = matches!(reply, HostReply::Committed(_));
-        if operation.identity == "console_write" && committed && !self.output_suppressed {
-            self.echo_console_text(site)?;
-        }
-        if operation.identity == "console_write_error" && committed && !self.output_suppressed {
-            self.echo_console_error(site)?;
-        }
-        if operation.identity == "console_set_exit_code" && committed {
-            self.store_requested_exit_code(site)?;
+        if committed {
+            self.record_committed_effect_side_effect(site, operation)?;
         }
         if let Some(destination) = site.destination {
             self.set_scalar(destination.index, 0)?;
+        }
+        Ok(())
+    }
+
+    fn record_committed_effect_side_effect(
+        &mut self,
+        site: &EffectSite,
+        operation: &EffectOperation,
+    ) -> Result<(), Fault> {
+        if operation.identity == "console_write" && !self.output_suppressed {
+            self.echo_console_text(site)?;
+        } else if operation.identity == "console_write_error" && !self.output_suppressed {
+            self.echo_console_error(site)?;
+        } else if operation.identity == "console_set_exit_code" {
+            self.store_requested_exit_code(site)?;
         }
         Ok(())
     }

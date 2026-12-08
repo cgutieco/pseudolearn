@@ -79,6 +79,7 @@ impl TaskContext {
         machine.cells = self.cells;
         machine.scalar_watermark = self.scalar_watermark;
         machine.reference_watermark = self.reference_watermark;
+        machine.recompute_visible_depth();
         Ok(())
     }
 }

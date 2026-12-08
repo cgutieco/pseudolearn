@@ -14,6 +14,25 @@ pub(super) struct AdvanceResponseInput<'borrow, 'program> {
     pub source: Option<crate::ApiSourceIdentity>,
 }
 
+pub(super) fn collect_diagnostics(
+    machine: &Machine<'_>,
+    terminal: Option<&RunExit>,
+    warnings: &[crate::ApiDiagnostic],
+    (profile, source): (&str, Option<crate::ApiSourceIdentity>),
+) -> Vec<crate::ApiDiagnostic> {
+    let mut diagnostics = warnings.to_vec();
+    diagnostics.extend(
+        machine
+            .execution_diagnostics()
+            .iter()
+            .map(|trap| crate::execution_wire::diagnostic(trap, profile, source)),
+    );
+    if let Some(RunExit::Trap(trap)) = terminal {
+        diagnostics.push(crate::execution_wire::diagnostic(trap, profile, source));
+    }
+    diagnostics
+}
+
 pub(super) fn advance_response(input: AdvanceResponseInput<'_, '_>) -> Value {
     let events = machine_events(input.machine)
         .get(input.start..)
@@ -24,26 +43,48 @@ pub(super) fn advance_response(input: AdvanceResponseInput<'_, '_>) -> Value {
     let termination = input
         .terminal
         .map(crate::execution_wire::termination)
-        .unwrap_or(json!({"kind":"running"}));
-    let mut diagnostics = input.warnings.to_vec();
-    diagnostics.extend(
-        input
-            .machine
-            .execution_diagnostics()
-            .iter()
-            .map(|trap| crate::execution_wire::diagnostic(trap, input.profile, input.source)),
+        .unwrap_or_else(|| json!({"kind":"running"}));
+    let diagnostics = collect_diagnostics(
+        input.machine,
+        input.terminal,
+        input.warnings,
+        (input.profile, input.source),
     );
-    if let Some(RunExit::Trap(trap)) = input.terminal {
-        diagnostics.push(crate::execution_wire::diagnostic(
-            trap,
-            input.profile,
-            input.source,
-        ));
-    }
-    json!({"events":events,"output":machine_output(input.machine),"termination":termination,
-        "exit_code":machine_exit_code(input.machine),
-        "error_ranges":machine_error_ranges(input.machine),
-        "inputs_consumed":input.machine.input_consumed_count(),"diagnostics":diagnostics})
+    let mut fields = serde_json::Map::with_capacity(7);
+    fields.insert("events".to_owned(), Value::Array(events));
+    fields.insert(
+        "output".to_owned(),
+        Value::String(machine_output(input.machine).to_owned()),
+    );
+    fields.insert("termination".to_owned(), termination);
+    insert_advance_metadata(&mut fields, input.machine, &diagnostics);
+    Value::Object(fields)
+}
+
+fn insert_advance_metadata(
+    fields: &mut serde_json::Map<String, Value>,
+    machine: &pseudolearn_vm::Machine<'_>,
+    diagnostics: &[crate::ApiDiagnostic],
+) {
+    let error_ranges = machine_error_ranges(machine)
+        .iter()
+        .map(|(start, end)| Value::Array(vec![Value::from(*start), Value::from(*end)]))
+        .collect();
+    let diagnostics_value = if diagnostics.is_empty() {
+        Value::Array(Vec::new())
+    } else {
+        serde_json::to_value(diagnostics).unwrap_or_else(|_| Value::Array(Vec::new()))
+    };
+    fields.insert(
+        "exit_code".to_owned(),
+        Value::from(machine_exit_code(machine)),
+    );
+    fields.insert("error_ranges".to_owned(), Value::Array(error_ranges));
+    fields.insert(
+        "inputs_consumed".to_owned(),
+        Value::from(machine.input_consumed_count()),
+    );
+    fields.insert("diagnostics".to_owned(), diagnostics_value);
 }
 
 impl ExecutionResource {

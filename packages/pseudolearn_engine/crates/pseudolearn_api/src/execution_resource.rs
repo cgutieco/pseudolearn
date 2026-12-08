@@ -4,7 +4,7 @@ use pseudolearn_timeline::CheckpointStore;
 use pseudolearn_vm::{
     LoadedProgram, Machine, RunExit, RunOptions, machine_event_count, take_machine_events,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::sync::{Arc, atomic::AtomicBool};
 
 pub(crate) use execution_queries::reject_task_alias;
@@ -13,10 +13,16 @@ pub(crate) use execution_queries::reject_task_alias;
 #[path = "execution_resource_tests.rs"]
 mod execution_resource_tests;
 
+#[path = "execution_bulk.rs"]
+mod execution_bulk;
+#[path = "execution_console.rs"]
+mod execution_console;
 #[path = "execution_debug.rs"]
 mod execution_debug;
 #[path = "execution_effects.rs"]
 mod execution_effects;
+#[path = "execution_history.rs"]
+mod execution_history;
 #[path = "execution_host.rs"]
 mod execution_host;
 #[path = "execution_host_batch.rs"]
@@ -46,6 +52,7 @@ const CHECKPOINT_STRIDE: usize = 256;
 
 use execution_host_batch::HostBookkeeping;
 pub(crate) use execution_input::{InputRequest, parse_input};
+pub(crate) use execution_setup::HistoryNeeds;
 
 pub(crate) struct ExecutionResource {
     resource_id: u64,
@@ -92,11 +99,25 @@ impl ExecutionResource {
         program: LoadedProgram,
         warnings: Vec<ApiDiagnostic>,
     ) -> Result<Self, ApiError> {
-        let (prepared, initialized) = execution_setup::prepare(request, program)?;
+        Self::from_loaded_with_needs(
+            request,
+            program,
+            warnings,
+            execution_setup::HistoryNeeds::required(),
+        )
+    }
+
+    pub(crate) fn from_loaded_with_needs(
+        request: &ExecuteRequest,
+        program: LoadedProgram,
+        warnings: Vec<ApiDiagnostic>,
+        needs: execution_setup::HistoryNeeds,
+    ) -> Result<Self, ApiError> {
+        let (prepared, initialized) = execution_setup::prepare(request, program, needs)?;
         Ok(Self::from_prepared(
             request,
             warnings,
-            prepared,
+            (prepared, needs.history),
             initialized,
         ))
     }
@@ -104,11 +125,11 @@ impl ExecutionResource {
     fn from_prepared(
         request: &ExecuteRequest,
         warnings: Vec<ApiDiagnostic>,
-        prepared: execution_setup::PreparedExecution,
+        (prepared, history_enabled): (execution_setup::PreparedExecution, bool),
         initialized: execution_setup::InitializedMachine,
     ) -> Self {
         Self {
-            hosts: HostBookkeeping::new(request, &prepared),
+            hosts: HostBookkeeping::new(request, &prepared, history_enabled),
             resource_id: 0,
             program: initialized.program,
             machine: initialized.machine,
@@ -193,7 +214,7 @@ impl ExecutionResource {
 
     fn settle_delivery(&mut self, response: &mut Value) -> Result<(), ApiError> {
         self.delivered = machine_event_count(&self.machine);
-        if !self.has_external_effects() {
+        if self.hosts.history_enabled && !self.has_external_effects() {
             self.machine
                 .set_effect_checkpoint(pseudolearn_runtime::capture_effect_checkpoint(
                     &self.effects,
@@ -202,85 +223,13 @@ impl ExecutionResource {
         }
         self.capture_debug_response(response)?;
         take_machine_events(&mut self.machine);
-        self.trim_history()?;
-        Ok(())
-    }
-
-    pub(crate) fn horizon(&self) -> Value {
-        let first = self.retained_start.max(self.store.stats().horizon);
-        json!({"first":first,"last":self.delivered.saturating_sub(1)})
-    }
-
-    pub(crate) fn configure_retention(&mut self, events: usize) -> Result<(), ApiError> {
-        if events == 0 {
-            return Err(usage("retention must be positive"));
+        if self.hosts.history_enabled {
+            self.trim_history()?;
         }
-        self.retained_events = events;
-        self.trim_history()
+        Ok(())
     }
 
     pub(crate) fn initial_state(&self) -> Result<Value, ApiError> {
         Ok(self.initial_state.clone())
-    }
-
-    fn record_checkpoint(&mut self) -> Result<(), ApiError> {
-        let event_count = machine_event_count(&self.machine);
-        if event_count
-            < self
-                .last_checkpoint_count
-                .saturating_add(self.checkpoint_stride)
-        {
-            return Ok(());
-        }
-        self.store
-            .record(&self.machine, event_count.saturating_sub(1))
-            .map_err(|error| ApiError::InternalFault(format!("{error:?}")))?;
-        self.last_checkpoint_count = event_count;
-        self.retained_start = self.retained_start.max(self.store.stats().horizon);
-        Ok(())
-    }
-
-    fn machine_at(&self, event: usize) -> Result<Machine<'_>, ApiError> {
-        if event >= self.delivered || event < self.retained_start.max(self.store.stats().horizon) {
-            return Err(usage("event outside retained horizon"));
-        }
-        if self.shadow_active() {
-            return self.shadow_machine(event);
-        }
-        let (image, _) = self
-            .store
-            .image_at(event)
-            .map_err(|_| usage("event outside retained horizon"))?;
-        let mut options = self.options.clone();
-        options.cancelled = None;
-        let machine = pseudolearn_timeline::replay_machine_with_effects(
-            &self.program,
-            image,
-            event,
-            (&options, self.effects.tape()),
-        )
-        .map_err(|_| usage("unreachable event"))?;
-        Ok(machine)
-    }
-
-    fn trim_history(&mut self) -> Result<(), ApiError> {
-        let first = self.delivered.saturating_sub(self.retained_events);
-        if first > self.retained_start {
-            let base = self.machine_at(first)?;
-            let mut store = checkpoint_store(&self.options);
-            store
-                .record(&base, first)
-                .map_err(|error| ApiError::InternalFault(format!("{error:?}")))?;
-            let latest = self.delivered.saturating_sub(1);
-            if latest > first {
-                store
-                    .record(&self.machine, latest)
-                    .map_err(|error| ApiError::InternalFault(format!("{error:?}")))?;
-            }
-            self.store = store;
-            self.retained_start = first;
-            self.last_checkpoint_count = self.delivered;
-        }
-        Ok(())
     }
 }

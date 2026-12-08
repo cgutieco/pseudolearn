@@ -58,6 +58,7 @@ flowchart LR
   una excepción.
 - El almacén tiene presupuesto finito y adelgaza puntos de control al superarlo; ese presupuesto es parámetro del motor
   (`StoreBudget`), no una cifra del corpus.
+- `ReservationSync` (`effect_reservations`) compara el contador de generación del conjunto de efectos pendientes de la VM antes de reconstruir el mapa de reservas de cinta entre pasos.
 - Sin `unsafe`; la salida es determinista.
 
 ## Comandos útiles

@@ -1,5 +1,9 @@
 use super::Machine;
 
+#[cfg(test)]
+#[path = "task_queries_tests.rs"]
+mod task_queries_tests;
+
 impl Machine<'_> {
     pub fn set_delivery_order(&mut self, order: Vec<u64>) {
         self.tasks.delivery_order = order;
@@ -27,5 +31,9 @@ impl Machine<'_> {
 
     pub fn abandoned_effect_requests(&self) -> Vec<crate::PendingEffectRequest> {
         self.tasks.abandoned_requests.clone()
+    }
+
+    pub fn effect_set_generation(&self) -> u64 {
+        self.tasks.effect_set_generation
     }
 }

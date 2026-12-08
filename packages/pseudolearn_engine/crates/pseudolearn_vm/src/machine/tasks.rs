@@ -16,6 +16,7 @@ pub struct VmTasks {
         BTreeMap<pseudolearn_runtime::TaskChannelId, pseudolearn_runtime::Handle>,
     pub(super) pending_effects: BTreeMap<TaskId, crate::PendingEffectRequest>,
     pub(super) abandoned_requests: Vec<crate::PendingEffectRequest>,
+    pub(super) effect_set_generation: u64,
     pub(super) delivery_order: Vec<u64>,
     pub(super) known_ready: Vec<TaskId>,
     pub(super) delivered_effects: u64,
@@ -34,6 +35,7 @@ pub struct VmTasks {
     pub(super) quantum: pseudolearn_runtime::TaskQuantum,
     pub(super) agenda: TaskAgenda,
     pub(super) current: TaskId,
+    pub(super) current_running: bool,
     pub(super) contexts: BTreeMap<TaskId, TaskContext>,
     pub(super) results: BTreeMap<TaskId, Option<RuntimeValue>>,
 }
@@ -50,6 +52,7 @@ impl Default for VmTasks {
             channel_storage: BTreeMap::new(),
             pending_effects: BTreeMap::new(),
             abandoned_requests: Vec::new(),
+            effect_set_generation: 0,
             delivery_order: Vec::new(),
             known_ready: Vec::new(),
             delivered_effects: 0,
@@ -66,6 +69,7 @@ impl Default for VmTasks {
             quantum: pseudolearn_runtime::TaskQuantum::default(),
             agenda: TaskAgenda::default(),
             current: TaskId(0),
+            current_running: false,
             contexts: BTreeMap::new(),
             results: BTreeMap::new(),
         }
@@ -73,10 +77,13 @@ impl Default for VmTasks {
 }
 
 impl VmTasks {
-    pub(super) fn abandon_pending_effect(&mut self, task: TaskId) {
+    pub(super) fn abandon_pending_effect(&mut self, task: TaskId) -> bool {
         if let Some(request) = self.pending_effects.remove(&task) {
             self.abandoned_requests.push(request);
+            self.effect_set_generation = self.effect_set_generation.wrapping_add(1);
+            return true;
         }
+        false
     }
 
     pub(super) fn delivery_rank(&self, sequence: u64) -> (usize, u64) {
@@ -97,9 +104,17 @@ impl VmTasks {
             let (agenda, current) = TaskAgenda::with_running_root();
             tasks.agenda = agenda;
             tasks.current = current;
+            tasks.sync_current_running();
         }
         tasks.agenda.set_task_limit(limit);
         tasks
+    }
+
+    pub(crate) fn sync_current_running(&mut self) {
+        self.current_running = self
+            .agenda
+            .state(self.current)
+            .is_some_and(|state| matches!(state, TaskState::Running | TaskState::Cleaning));
     }
 
     pub(super) fn contexts(&self) -> impl Iterator<Item = &TaskContext> {
@@ -118,9 +133,7 @@ impl VmTasks {
     }
 
     pub(crate) fn current_is_running(&self) -> bool {
-        self.agenda
-            .state(self.current)
-            .is_some_and(|state| matches!(state, TaskState::Running | TaskState::Cleaning))
+        self.current_running
     }
 }
 

@@ -69,6 +69,9 @@ impl<'program> Machine<'program> {
         callee_index: usize,
         callee_cursor: Cursor,
     ) {
+        if !callee.is_collection_helper {
+            self.visible_depth = self.visible_depth.saturating_add(1);
+        }
         self.current = Arc::clone(callee);
         self.current_function_index = callee_index;
         self.scalar_limit = self.scalar_limit.max(
@@ -100,7 +103,7 @@ impl<'program> Machine<'program> {
         let line = self.current_line();
         let depth = self.current_depth();
         let name = callee_name.trim_start_matches('@').to_owned();
-        self.events.push(TraceEvent {
+        self.push_event(TraceEvent {
             class: TraceClass::Call,
             line,
             depth,
@@ -207,6 +210,9 @@ impl<'program> Machine<'program> {
             .probed
             .then(|| self.current.name.trim_start_matches('@').to_owned());
         self.cells.truncate(frame.cell_count);
+        if !self.current.is_collection_helper {
+            self.visible_depth = self.visible_depth.saturating_sub(1);
+        }
         self.current = Arc::clone(&frame.function);
         self.current_function_index = frame.function_index;
         self.scalar_limit = frame.scalar_limit;
@@ -249,7 +255,7 @@ impl<'program> Machine<'program> {
         }
         let line = self.current_line();
         let depth = self.current_depth();
-        self.events.push(TraceEvent {
+        self.push_event(TraceEvent {
             class: TraceClass::Return,
             line,
             depth,

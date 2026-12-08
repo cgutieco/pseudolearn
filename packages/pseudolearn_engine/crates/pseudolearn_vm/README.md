@@ -89,9 +89,13 @@ máquina entre pausas.
 - **`task.cleanup_check`**: si la tarea está en limpieza y la cancelación se aplicó en este mismo marco
   (`cleanup_depths`), borra el punto del marco y salta a su destino; si no, continúa. Así una cancelación recibida
   dentro de un cuerpo de `Diferir` termina ese cuerpo y luego ejecuta las limpiezas exteriores.
-- **Ordenación natural marcada** (`machine/calls.rs`, `machine/collections.rs`): al invocar una función con
-  `natural_sort`, la VM ejecuta `vector_sort_natural` directamente con `memory_roots()` y avanza a la continuación del
-  llamador sin empujar marco ni emitir eventos de traza adicionales.
+- **Ordenación natural marcada y búfer fijo de colección** (`machine/calls.rs`, `machine/collections.rs`): al invocar una función con `natural_sort`, la VM ejecuta `vector_sort_natural_with_roots` con raíces perezosas y avanza a la continuación del llamador sin empujar marco ni emitir eventos adicionales; las operaciones de colección leen sus argumentos en un búfer de pila de hasta 8 palabras antes de recurrir a asignación dinámica.
+- **Raíces perezosas, frontera observable, profundidad visible O(1) y rutas rápidas** (`load/`, `machine/`):
+  - `RootTable` indexa rangos precalculados de vivacidad y `RootSource` (`machine/lazy_roots.rs`) solo materializa raíces cuando el montón anuncia recolección o `inspect_memory` está activo.
+  - `Machine::run_to_boundary` y `BoundaryState` (`machine/boundary.rs`) permiten avanzar varios pasos sin volver a la API hasta salida, entrada, efectos pendientes o el límite de eventos pedido.
+  - `LoadedFunction::is_collection_helper` y `Machine::visible_depth` (`machine/collection_frames.rs`) mantienen la profundidad visible en O(1) durante llamadas y retornos, recalculándola al restaurar imágenes o cambiar de tarea.
+  - Si un módulo no usa primitivas de concurrencia distintas de `task.yield_check`, ni `call.suspendible` ni `effect.await`, el cargador desactiva el runtime de tareas y sustituye `task.yield_check` por `CompactOp::ElidedYield`; cuando el runtime de tareas está activo, `VmTasks::current_running` mantiene en O(1) el estado de la tarea actual para `task_preflight` y `yield_task` comprueba `quantum.expired` antes de consultar `agenda.may_yield`.
+  - `apply_moves` y `pass_arguments` leen cada `Move` por índice sin clonar `Arc<LoadedFunction>`, y `EffectSite::operation` pre-resuelve la referencia `&'static EffectOperation` al cargar el programa.
 - Sin `unsafe`.
 
 ## Comandos útiles

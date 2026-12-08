@@ -35,7 +35,7 @@ otras).
 |--------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
 | `PhysicalHost`                                                                       | `perform` despacha una solicitud por su nombre de operación y cancela con un indicador atómico |
 | `HostTransports`                                                                     | Inyecta los transportes opcionales de red y zona horaria local (`HostTransports::complete()` para anfitriones completos y vacíos por omisión para el runtime AOT) |
-| `HostWorker`                                                                         | Hilo propio con cola acotada a 32 solicitudes; `submit` envía y `poll` recoge respuestas       |
+| `HostWorker`                                                                         | Hilo propio con cola acotada a 32 solicitudes; `submit` envía, `poll` recoge sin bloquear y `wait` bloquea hasta la siguiente respuesta |
 | `physical_files`, `physical_directory_ops`, `physical_file_append`, `physical_paths` | Archivos y directorios, con rutas ambientales o confinadas                                     |
 | `physical_network*`, `NetworkPolicy`, `TlsConfiguration`                             | Resolución, transporte HTTP/1, cuerpos y verificación TLS                                      |
 | `download_to_file`                                                                   | Descarga a archivo con `DownloadRequest` y `DownloadError`                                     |

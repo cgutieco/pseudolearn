@@ -25,6 +25,7 @@ pub(super) struct DecodeContext<'module> {
     pub function: &'module BytecodeFunction,
     pub definedness: &'module Definedness,
     pub literals: &'module [String],
+    pub uses_task_runtime: bool,
 }
 
 pub(super) fn decode_all(

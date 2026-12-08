@@ -1,4 +1,4 @@
-use super::{AllocationRequest, BlockRecord, Heap, Shape};
+use super::{AllocationRequest, BlockRecord, Heap, RootSource, Shape};
 use crate::{CollectionPolicy, MemoryError, ValueKind};
 use pseudolearn_abi::{
     ARRAY_KIND_STATUS_SHIFT, ARRAY_RANK_STATUS_SHIFT, COMMON_HEADER_WORDS, CommonHeader, Handle,
@@ -9,10 +9,18 @@ impl Heap {
     pub(crate) fn allocate(
         &mut self,
         request: AllocationRequest,
-        roots: &[Handle],
+        mut roots: &[Handle],
+    ) -> Result<Handle, MemoryError> {
+        self.allocate_with_roots(request, &mut roots)
+    }
+
+    pub(crate) fn allocate_with_roots(
+        &mut self,
+        request: AllocationRequest,
+        roots: &mut dyn RootSource,
     ) -> Result<Handle, MemoryError> {
         if !matches!(request.shape, Shape::Auxiliary) {
-            self.prepare(request.cells, roots)?;
+            self.prepare_with_roots(request.cells, roots)?;
         }
         self.allocate_admitted(request)
     }
@@ -123,7 +131,15 @@ impl Heap {
         Ok(())
     }
 
-    pub(crate) fn prepare(&mut self, cells: u64, roots: &[Handle]) -> Result<(), MemoryError> {
+    pub(crate) fn prepare(&mut self, cells: u64, mut roots: &[Handle]) -> Result<(), MemoryError> {
+        self.prepare_with_roots(cells, &mut roots)
+    }
+
+    pub(crate) fn prepare_with_roots(
+        &mut self,
+        cells: u64,
+        roots: &mut dyn RootSource,
+    ) -> Result<(), MemoryError> {
         let over_budget = self
             .live_cells
             .checked_add(self.allocated_cells)
@@ -137,7 +153,9 @@ impl Heap {
                 || over_budget
                 || self.allocated_cells >= threshold)
         {
-            let reachable = self.reachable(roots)?;
+            let mut collected = Vec::new();
+            roots.collect_roots(&mut collected)?;
+            let reachable = self.reachable(&collected)?;
             let live = self.marked_cells(&reachable)?;
             if live
                 .checked_add(cells)

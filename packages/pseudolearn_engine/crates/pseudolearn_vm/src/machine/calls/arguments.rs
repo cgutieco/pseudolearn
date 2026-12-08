@@ -11,13 +11,9 @@ impl Machine<'_> {
         caller: Cursor,
         callee: Cursor,
     ) -> Result<(), Fault> {
-        let function = std::sync::Arc::clone(&self.current);
-        let arguments = function
-            .moves
-            .get(site.arguments_start..site.arguments_end)
-            .ok_or(INVALID_BYTECODE)?;
-        for entry in arguments {
-            self.pass_argument(entry, caller, callee)?;
+        for index in site.arguments_start..site.arguments_end {
+            let entry = *self.current.moves.get(index).ok_or(INVALID_BYTECODE)?;
+            self.pass_argument(&entry, caller, callee)?;
         }
         Ok(())
     }

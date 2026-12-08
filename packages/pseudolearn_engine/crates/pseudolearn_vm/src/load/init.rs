@@ -15,8 +15,8 @@ struct CodeBuffers {
     probed_mask: usize,
     probed_spans: Vec<Option<SourceSpan>>,
     probed_origins: Vec<Origin>,
-    roots: std::collections::BTreeMap<usize, Vec<(u16, bool)>>,
-    probed_roots: std::collections::BTreeMap<usize, Vec<(u16, bool)>>,
+    roots: super::root_table::RootTable,
+    probed_roots: super::root_table::RootTable,
 }
 
 fn code_buffers(function: &BytecodeFunction) -> Result<CodeBuffers, VmTrap> {
@@ -76,6 +76,7 @@ fn create_skeleton(
     LoadedFunction {
         extended_scalars: Vec::new(),
         visibility: function.visibility.clone(),
+        is_collection_helper: function.name.starts_with("@__collection."),
         name: function.name.clone(),
         declaration_span: function.declaration_span,
         names: function.names.clone(),

@@ -72,8 +72,9 @@ impl Machine<'_> {
     }
 
     fn quote_text(&mut self, word: u64) -> Result<u64, Fault> {
-        let roots = self.memory_roots()?;
-        library::quote_text(&mut self.heap, handle(word)?, &roots)
+        self.prepare_inspect_memory()?;
+        let mut roots = lazy_roots!(self);
+        library::quote_text_with_roots(&mut self.heap, handle(word)?, &mut roots)
             .map(|handle| u64::from(handle.0))
             .map_err(memory_fault)
     }
@@ -112,8 +113,9 @@ impl Machine<'_> {
 
     fn format_text(&mut self, source: TypedSource) -> Result<u64, Fault> {
         let text = self.formatted(source)?;
-        let roots = self.memory_roots()?;
-        runtime::new_text(&mut self.heap, &text, false, &roots)
+        self.prepare_inspect_memory()?;
+        let mut roots = lazy_roots!(self);
+        runtime::new_text_with_roots(&mut self.heap, &text, false, &mut roots)
             .map(|handle| u64::from(handle.0))
             .map_err(memory_fault)
     }
@@ -132,8 +134,9 @@ impl Machine<'_> {
             }
         };
         let (left, right) = (part(left)?, part(right)?);
-        let roots = self.memory_roots()?;
-        runtime::concat_parts(&mut self.heap, left, right, &roots)
+        self.prepare_inspect_memory()?;
+        let mut roots = lazy_roots!(self);
+        runtime::concat_parts_with_roots(&mut self.heap, left, right, &mut roots)
             .map(|handle| u64::from(handle.0))
             .map_err(memory_fault)
     }
@@ -191,6 +194,7 @@ impl Machine<'_> {
                 .try_reserve(text.len())
                 .map_err(|_| crate::evaluate::RESOURCES_EXHAUSTED)?;
             self.output.push_str(&text);
+            self.boundary.hit = true;
         }
         Ok(Flow::Continue)
     }

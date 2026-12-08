@@ -18,7 +18,7 @@ pub(super) fn decode(
         Opcode::TaskSpawn => decode_task_spawn(context, loaded, instruction),
         Opcode::TaskAwait => decode_task_await(instruction),
         Opcode::TaskScopeJoin => decode_scope_join(instruction),
-        Opcode::TaskYieldCheck => decode_yield_check(instruction),
+        Opcode::TaskYieldCheck => decode_yield_check(context, instruction),
         _ => Err(invalid_bytecode()),
     }
 }
@@ -80,9 +80,16 @@ fn decode_scope_join(instruction: &Instruction) -> Result<Op, VmTrap> {
     Ok(Op::Task(TaskOp::ScopeJoin { scope: scope.index }))
 }
 
-fn decode_yield_check(instruction: &Instruction) -> Result<Op, VmTrap> {
+fn decode_yield_check(
+    context: &DecodeContext<'_>,
+    instruction: &Instruction,
+) -> Result<Op, VmTrap> {
     if instruction.operands.is_empty() && instruction.destination.is_none() {
-        Ok(Op::Task(TaskOp::YieldCheck))
+        if context.uses_task_runtime {
+            Ok(Op::Task(TaskOp::YieldCheck))
+        } else {
+            Ok(Op::ElidedYield)
+        }
     } else {
         Err(invalid_bytecode())
     }

@@ -38,4 +38,4 @@ pub use query_views::{capture_array_slice, capture_frame, capture_frame_window};
 mod effect_replay;
 mod effect_reservations;
 pub use effect_replay::{HistoricalEvent, replay_event_window, replay_machine_with_effects};
-pub use effect_reservations::{prepare_effect_delivery, sync_effect_reservations};
+pub use effect_reservations::{ReservationSync, prepare_effect_delivery, sync_effect_reservations};

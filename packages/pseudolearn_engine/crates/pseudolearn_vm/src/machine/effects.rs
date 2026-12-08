@@ -5,55 +5,62 @@ use pseudolearn_runtime::{EffectOperation, HostCapability, HostValue};
 
 impl Machine<'_> {
     pub(crate) fn effect_call(&mut self, site: u32) -> Result<Flow, Fault> {
-        let site = self.effect_site(site)?;
-        let operation = self.effect_operation(&site)?;
-        if let Some(reply) = self.effect_result.take() {
-            let delivered = self.tasks.pending_effects.remove(&self.tasks.current);
-            self.event_effect_delivered(delivered.map_or(0, |request| request.effect_seq));
-            self.complete_effect(&site, operation, &reply)?;
-            return Ok(Flow::Continue);
-        }
-        if !operation.effect
-            && let Some(value) = self.try_local_json_view(&site, operation)?
-        {
-            self.complete_local_view(&site, value)?;
-            return Ok(Flow::Continue);
-        }
-        if !operation.effect
-            && let Some(value) = self.try_local_json_build(&site, operation)?
-        {
-            self.complete_local_view(&site, value)?;
-            return Ok(Flow::Continue);
-        }
-        if !operation.effect
-            && let Some(value) = self.try_local_json_query(&site, operation)?
-        {
-            let reply = pseudolearn_runtime::HostReply::Committed(value);
-            self.complete_effect(&site, operation, &reply)?;
-            return Ok(Flow::Continue);
-        }
-        if let Some(value) = self.try_local_text_query(&site, operation)? {
-            let reply = pseudolearn_runtime::HostReply::Committed(value);
-            self.complete_effect(&site, operation, &reply)?;
-            return Ok(Flow::Continue);
-        }
-        let arguments = self.effect_arguments(&site, operation)?;
-        if !operation.effect {
-            return self.complete_local_effect(&site, operation, &arguments);
-        }
-        self.request_effect(site, operation, arguments)
-    }
-
-    fn effect_site(&self, site: u32) -> Result<EffectSite, Fault> {
-        self.current
+        let function = std::sync::Arc::clone(&self.current);
+        let site = function
             .effect_sites
             .get(usize::try_from(site).map_err(|_| INVALID_BYTECODE)?)
-            .cloned()
-            .ok_or(INVALID_BYTECODE)
+            .ok_or(INVALID_BYTECODE)?;
+        let operation = site.operation;
+        if let Some(reply) = self.effect_result.take() {
+            let delivered = self.tasks.pending_effects.remove(&self.tasks.current);
+            if delivered.is_some() {
+                self.tasks.effect_set_generation = self.tasks.effect_set_generation.wrapping_add(1);
+                self.boundary.hit = true;
+            }
+            self.event_effect_delivered(delivered.map_or(0, |request| request.effect_seq));
+            self.complete_effect(site, operation, &reply)?;
+            return Ok(Flow::Continue);
+        }
+        if self.try_local_effect_fast_path(site, operation)? {
+            return Ok(Flow::Continue);
+        }
+        let arguments = self.effect_arguments(site, operation)?;
+        if !operation.effect {
+            return self.complete_local_effect(site, operation, &arguments);
+        }
+        self.request_effect(site, arguments)
     }
 
-    fn effect_operation(&self, site: &EffectSite) -> Result<&'static EffectOperation, Fault> {
-        pseudolearn_runtime::effect_operation(&site.operation).ok_or(INVALID_BYTECODE)
+    fn try_local_effect_fast_path(
+        &mut self,
+        site: &EffectSite,
+        operation: &'static EffectOperation,
+    ) -> Result<bool, Fault> {
+        if !operation.effect
+            && let Some(value) = self.try_local_json_view(site, operation)?
+        {
+            self.complete_local_view(site, value)?;
+            return Ok(true);
+        }
+        if !operation.effect
+            && let Some(value) = self.try_local_json_build(site, operation)?
+        {
+            self.complete_local_view(site, value)?;
+            return Ok(true);
+        }
+        if !operation.effect
+            && let Some(value) = self.try_local_json_query(site, operation)?
+        {
+            let reply = pseudolearn_runtime::HostReply::Committed(value);
+            self.complete_effect(site, operation, &reply)?;
+            return Ok(true);
+        }
+        if let Some(value) = self.try_local_text_query(site, operation)? {
+            let reply = pseudolearn_runtime::HostReply::Committed(value);
+            self.complete_effect(site, operation, &reply)?;
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     fn effect_arguments(
@@ -99,18 +106,30 @@ impl Machine<'_> {
         site: &EffectSite,
         operation: &EffectOperation,
     ) -> Result<Option<u64>, Fault> {
+        if !pseudolearn_library::is_local_json_view(operation) {
+            return Ok(None);
+        }
         let receiver = pseudolearn_runtime::Handle(self.reference(site.capability)?);
         let words = self.effect_argument_words(site, operation)?;
-        let mut roots = self.memory_roots()?;
-        roots
-            .try_reserve(words.len().saturating_add(1))
-            .map_err(|_| super::memory::memory_fault(pseudolearn_runtime::MemoryError::Resource))?;
-        roots.push(receiver);
-        for (word, kind) in words.iter().zip(operation.parameters) {
-            if !EffectOperation::is_scalar(*kind) {
-                roots.push(pseudolearn_runtime::Handle(
-                    u32::try_from(*word).map_err(|_| INVALID_BYTECODE)?,
-                ));
+        let collect = self.heap.may_collect_within(1) || self.options.inspect_memory;
+        let mut roots = if collect {
+            self.memory_roots()?
+        } else {
+            Vec::new()
+        };
+        if collect {
+            roots
+                .try_reserve(words.len().saturating_add(1))
+                .map_err(|_| {
+                    super::memory::memory_fault(pseudolearn_runtime::MemoryError::Resource)
+                })?;
+            roots.push(receiver);
+            for (word, kind) in words.iter().zip(operation.parameters) {
+                if !EffectOperation::is_scalar(*kind) {
+                    roots.push(pseudolearn_runtime::Handle(
+                        u32::try_from(*word).map_err(|_| INVALID_BYTECODE)?,
+                    ));
+                }
             }
         }
         let call = pseudolearn_library::LocalJsonViewCall::new(receiver, operation, &words, &roots);
@@ -128,7 +147,12 @@ impl Machine<'_> {
         }
         let receiver = pseudolearn_runtime::Handle(self.reference(site.capability)?);
         let words = self.effect_argument_words(site, operation)?;
-        let roots = self.memory_roots()?;
+        let roots = match pseudolearn_library::local_json_build_cells(
+            &self.heap, receiver, operation, &words,
+        ) {
+            Some(cells) => self.collection_roots(cells)?,
+            None => self.memory_roots()?,
+        };
         let call =
             pseudolearn_library::LocalJsonBuildCall::new(receiver, operation, &words, &roots);
         pseudolearn_library::local_json_build(&mut self.heap, call)
@@ -187,11 +211,11 @@ impl Machine<'_> {
 
     fn request_effect(
         &mut self,
-        site: EffectSite,
-        operation: &'static EffectOperation,
+        site: &EffectSite,
         arguments: Vec<HostValue>,
     ) -> Result<Flow, Fault> {
-        let receiver = self.effect_receiver(&site, operation)?;
+        let operation = site.operation;
+        let receiver = self.effect_receiver(site, operation)?;
         self.cursor.program_counter = self
             .cursor
             .program_counter
@@ -201,7 +225,7 @@ impl Machine<'_> {
         let request = PendingEffectRequest {
             effect_seq: self.effect_seq,
             capability_kind: operation.capability_family().to_owned(),
-            operation: site.operation,
+            operation: operation.identity.to_owned(),
             arguments_summary: format!("{{\"count\":{}}}", arguments.len()),
             source_node_id: Some(site.source_node_id),
             task_id: self.tasks.current.0,

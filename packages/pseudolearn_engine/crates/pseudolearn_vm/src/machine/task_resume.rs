@@ -53,6 +53,7 @@ impl TaskResume {
         machine.scalar_limit = self.scalar_limit;
         machine.reference_limit = self.reference_limit;
         machine.frames.truncate(self.depth);
+        machine.recompute_visible_depth();
     }
 }
 
