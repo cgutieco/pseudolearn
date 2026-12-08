@@ -1,11 +1,10 @@
 import 'dart:io';
 import 'package:flutter/widgets.dart';
-import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:sqflite/sqflite.dart';
 import 'composition/cubit_scope.dart';
+import 'composition/local_adapters.dart';
 import 'composition/local_composition.dart';
-import 'data/index/index_schema.dart';
+import 'composition/local_database.dart';
 import 'data/index/metadata_index.dart';
 import 'data/platform/platform_database_factory.dart';
 import 'data/progress/sqlite_local_progress_store.dart';
@@ -14,20 +13,6 @@ import 'engine/rust/rust_transport.dart';
 
 Future<Directory> resolveDocumentsDirectory() async {
   return getApplicationDocumentsDirectory();
-}
-
-Future<Database> openLocalDatabase(Directory directory) async {
-  final dbPath = p.join(directory.path, 'pseudolearn_index.db');
-  return openDatabase(
-    dbPath,
-    version: IndexSchema.currentVersion,
-    onCreate: (db, version) async {
-      await IndexSchema.createAllTables(db);
-    },
-    onUpgrade: (db, oldVersion, newVersion) async {
-      await IndexSchema.migrate(db, oldVersion, newVersion);
-    },
-  );
 }
 
 Future<void> main() async {
@@ -50,6 +35,7 @@ Future<void> main() async {
           index: index,
           progressStore: progressStore,
           transport: transport,
+          adapters: platformAdapters(),
         ),
       ),
     );
