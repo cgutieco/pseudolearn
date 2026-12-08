@@ -32,7 +32,7 @@ Los vínculos no son dependencias de `pubspec.yaml`, que no declara ninguna por 
 
 ## Arquitectura
 
-Ocho capas bajo `lib/`, declaradas en `architecture.yaml`. Las flechas van de la dependencia a quien la usa.
+Nueve capas bajo `lib/`, declaradas en `architecture.yaml`. Las flechas van de la dependencia a quien la usa.
 
 ```mermaid
 flowchart BT
@@ -47,6 +47,7 @@ flowchart BT
     host --> composition
     application --> composition
     presentation --> composition
+    composition --> director["director"]
 ```
 
 El diagrama omite las aristas desde `model` hacia las demás capas y las de `composition` hacia `model` y `ports`.
@@ -61,6 +62,7 @@ El diagrama omite las aristas desde `model` hacia las demás capas y las de `com
 | `application`  | `lib/application`  | Cubits de estado de vista y casos de uso                                   |
 | `presentation` | `lib/presentation` | Widgets, tema, localización (`l10n`) y rutas con `go_router`               |
 | `composition`  | `lib/composition`  | Ensamblado de dependencias al arrancar                                     |
+| `director`     | `lib/director`     | Versión de demostración que se controla desde fuera (`lib/main_demo.dart`) |
 
 `native/` (crate `pseudolearn_bridge`, con su propio README) genera `lib/engine/bridge/` con `flutter_rust_bridge`, y
 `hook/build.dart` lo compila como activo nativo.
@@ -184,6 +186,26 @@ flowchart LR
 - Límites: 250 líneas por archivo, 40 por función, 30 por `build`, 3 parámetros posicionales, anidación 3 y 5 métodos
   públicos por clase. Sin comentarios; `lib/engine/bridge/` y `lib/presentation/l10n/generated/` son generados.
 
+## Versión de demostración controlable
+
+`lib/main_demo.dart` arranca la app real con datos propios y un **director** dentro, para que una persona, un guion o
+un agente la manejen sin coordenadas. `tool/director/director.dart` la compila, la abre en un simulador de iPhone o
+como app de macOS aparte, le envía operaciones y ofrece las mismas por MCP (`mcp`).
+
+- **No llega a las tiendas.** Nada importa `lib/director` fuera de `main_demo.dart`, así que `main.dart` no la
+  incluye.
+- **No usa servicios reales.** Los adaptadores de cuenta, compras, reseñas y reloj son de demostración, y se arranca
+  sin `dart_define.local.json`. Cada `reset` borra solo `Documents/director-demo` y deja la pantalla idéntica.
+- **El control es local.** Servidor HTTP en la interfaz de bucle con una clave nueva por arranque; sin clave no se
+  abre. En iOS los datos de arranque se escriben en el contenedor de la app porque no recibe variables de entorno.
+- **Se localiza por semántica.** Los controles de los tutoriales tienen identificadores estables
+  (`shell.settings`, `editor.code`, `execution.run`…); quitarlos o renombrarlos rompe los guiones.
+- **La entrada es sintética dentro de Flutter:** punteros, texto y teclas, sin teclado en pantalla y con el cursor de
+  texto quieto para que la pantalla llegue a reposar. Cada gesto devuelve sus instantes y la pista del puntero, que es
+  lo que permite dibujar el dedo o el cursor después.
+- **macOS usa una copia** (`com.pseudolearn.app.demo`, firmada ad hoc) en ventana de tamaño fijo y por encima, para
+  no tocar la app instalada.
+
 ## Comandos útiles
 
 | Para qué                                     | Comando                                                                                               |
@@ -191,6 +213,8 @@ flowchart LR
 | Instalar dependencias                        | `flutter pub get`                                                                                     |
 | Generar exportación, l10n y puente           | `bash tool/prepare_generated.sh`                                                                      |
 | Ejecutar en macOS                            | `flutter run -d macos --dart-define-from-file=dart_define.local.json`                                 |
+| Abrir la demostración controlable            | `dart tool/director/director.dart start <ios\|macos> --build`                                         |
+| Enviarle una operación o ver su pantalla     | `dart tool/director/director.dart send '<json>'`, `tree`, `screenshot <png>`, `operations`, `stop`    |
 | Ejecutar en un dispositivo Android           | `flutter run -d <id de adb> --dart-define-from-file=dart_define.local.json`                           |
 | Iconos y arranque de Android                 | `flutter test tool/generate_android_resources.dart`                                                   |
 | Archivos, HTTPS y zona horaria en un equipo | `flutter test integration_test/platform_host_smoke_test.dart -d <id>` (necesita Internet)             |
