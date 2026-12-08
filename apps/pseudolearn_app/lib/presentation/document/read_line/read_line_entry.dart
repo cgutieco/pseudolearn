@@ -40,6 +40,7 @@ final class ReadLineEntry extends StatelessWidget {
           label: l10n.readLineAssign,
           variant: AppButtonVariant.primary,
           icon: Icons.keyboard_return,
+          identifier: 'console.submit',
           onPressed: () => onSubmit(controller.text),
         ),
       ],
@@ -89,6 +90,7 @@ final class _ReadLineField extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = AppThemeExtension.of(context);
     return Semantics(
+      identifier: 'console.input',
       label: l10n.readLineFieldLabel(request?.designator ?? ''),
       textField: true,
       child: TextField(

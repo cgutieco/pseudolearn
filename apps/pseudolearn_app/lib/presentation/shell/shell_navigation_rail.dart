@@ -66,8 +66,8 @@ final class _RailDestinations extends StatelessWidget {
         labelType: NavigationRailLabelType.all,
         destinations: appDestinations
             .map((AppDestinationSpec d) => NavigationRailDestination(
-                  icon: Icon(d.icon),
-                  selectedIcon: Icon(d.selectedIcon),
+                  icon: Semantics(identifier: d.identifier, child: Icon(d.icon)),
+                  selectedIcon: Semantics(identifier: d.identifier, child: Icon(d.selectedIcon)),
                   label: Text(
                     d.label(l10n),
                     textAlign: TextAlign.center,

@@ -34,7 +34,7 @@ final class DocumentHeader extends StatelessWidget {
           ),
           child: Row(
             children: [
-              AppIconButton(icon: Icons.arrow_back, semanticLabel: 'Volver', variant: AppButtonVariant.tertiary, onPressed: onBack),
+              AppIconButton(icon: Icons.arrow_back, semanticLabel: 'Volver', variant: AppButtonVariant.tertiary, identifier: 'document.back', onPressed: onBack),
               const SizedBox(width: SpacingTokens.space2),
               Expanded(child: InlineTitleField(title: title, onTitleChanged: onTitleChanged)),
               if (state.isSaving)

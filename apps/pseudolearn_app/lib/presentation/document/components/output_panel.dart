@@ -102,6 +102,7 @@ final class _OutputPanelHeader extends StatelessWidget {
                 : Icons.keyboard_arrow_up,
             semanticLabel: isExpanded ? l10n.actionCollapse : l10n.actionExpand,
             variant: AppButtonVariant.tertiary,
+            identifier: 'console.toggle',
             onPressed: onToggle,
           ),
         ],

@@ -19,6 +19,7 @@ final class AppButton extends StatelessWidget {
   final bool destructive;
   final IconData? icon;
   final VoidCallback? onPressed;
+  final String? identifier;
 
   const AppButton({
     super.key,
@@ -27,6 +28,7 @@ final class AppButton extends StatelessWidget {
     this.destructive = false,
     this.icon,
     required this.onPressed,
+    this.identifier,
   });
 
   @override
@@ -46,10 +48,13 @@ final class AppButton extends StatelessWidget {
       minWidth: canvas.scaled(ButtonMetricsTokens.buttonMinWidth),
     ).copyWith(animationDuration: canvas.motion(MotionSpeed.fast));
 
-    return TextButton(
-      onPressed: onPressed,
-      style: style,
-      child: _ButtonContent(label: label, icon: icon, iconGap: canvas.scaled(SpacingTokens.space1)),
+    return Semantics(
+      identifier: identifier,
+      child: TextButton(
+        onPressed: onPressed,
+        style: style,
+        child: _ButtonContent(label: label, icon: icon, iconGap: canvas.scaled(SpacingTokens.space1)),
+      ),
     );
   }
 }

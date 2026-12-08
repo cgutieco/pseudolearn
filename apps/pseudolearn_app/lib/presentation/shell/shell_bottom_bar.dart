@@ -73,6 +73,7 @@ final class _ShellBottomBarItem extends StatelessWidget {
         isSelected ? theme.colors.text.link : theme.colors.text.secondary;
 
     return Semantics(
+      identifier: destination.identifier,
       button: true,
       selected: isSelected,
       label: destination.label(l10n),

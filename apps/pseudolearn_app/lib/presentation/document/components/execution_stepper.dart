@@ -149,6 +149,7 @@ final class _StopControl extends StatelessWidget {
         semanticLabel: l10n.actionStop,
         variant: AppButtonVariant.tertiary,
         destructive: isActive,
+        identifier: 'execution.stop',
         onPressed: isActive ? onStop : null,
       );
     }
@@ -157,6 +158,7 @@ final class _StopControl extends StatelessWidget {
       icon: Icons.stop,
       variant: AppButtonVariant.tertiary,
       destructive: isActive,
+      identifier: 'execution.stop',
       onPressed: isActive ? onStop : null,
     );
   }

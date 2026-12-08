@@ -23,6 +23,7 @@ final class DocumentTabs extends StatelessWidget {
       children: [
         for (final tab in DocumentTabKind.values)
           _DocumentTabItem(
+            identifier: 'document.tab.${tab.name}',
             label: _tabLabel(l10n, tab),
             isSelected: activeTab == tab,
             onTap: () => onTabSelected(tab),
@@ -36,8 +37,10 @@ final class _DocumentTabItem extends StatelessWidget {
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
+  final String identifier;
 
   const _DocumentTabItem({
+    required this.identifier,
     required this.label,
     required this.isSelected,
     required this.onTap,
@@ -45,9 +48,14 @@ final class _DocumentTabItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-    child: InkWell(
-      onTap: onTap,
-      child: _DocumentTabContent(label: label, isSelected: isSelected),
+    child: Semantics(
+      identifier: identifier,
+      button: true,
+      selected: isSelected,
+      child: InkWell(
+        onTap: onTap,
+        child: _DocumentTabContent(label: label, isSelected: isSelected),
+      ),
     ),
   );
 }

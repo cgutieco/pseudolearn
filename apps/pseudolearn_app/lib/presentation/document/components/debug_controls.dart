@@ -37,9 +37,8 @@ final class DebugControls extends StatelessWidget {
       includeOutOfBlock: deviceClass != DeviceClass.compact,
       includeGlobalEvent: deviceClass != DeviceClass.compact,
     );
-    final controls = deviceClass == DeviceClass.expanded
-        ? _LabeledDebugControls(specs: specs)
-        : _IconDebugControls(specs: specs);
+    final isExpanded = deviceClass == DeviceClass.expanded;
+    final controls = isExpanded ? _LabeledDebugControls(specs: specs) : _IconDebugControls(specs: specs);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -58,12 +57,14 @@ final class DebugControls extends StatelessWidget {
 }
 
 final class _PaceSpec {
+  final String identifier;
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
   final AppButtonVariant variant;
 
   const _PaceSpec({
+    required this.identifier,
     required this.icon,
     required this.label,
     required this.onPressed,
@@ -149,6 +150,7 @@ _PaceSpec _paceSpec({
   bool isEnabled = true,
   AppButtonVariant variant = AppButtonVariant.secondary,
 }) => _PaceSpec(
+  identifier: 'execution.${pace.name}',
   icon: icon,
   label: label,
   onPressed: onPace == null || !isEnabled ? null : () => onPace(pace),
@@ -213,6 +215,7 @@ final class _IconDebugControls extends StatelessWidget {
             icon: specs[index].icon,
             semanticLabel: specs[index].label,
             variant: specs[index].variant,
+            identifier: specs[index].identifier,
             onPressed: specs[index].onPressed,
           ),
         ],
@@ -236,6 +239,7 @@ final class _LabeledDebugControls extends StatelessWidget {
             label: specs[index].label,
             icon: specs[index].icon,
             variant: specs[index].variant,
+            identifier: specs[index].identifier,
             onPressed: specs[index].onPressed,
           ),
         ],

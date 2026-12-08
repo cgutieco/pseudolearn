@@ -146,9 +146,9 @@ final class _NewDocBody extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            AppButton(label: l10n.actionCancel, variant: AppButtonVariant.tertiary, onPressed: () => Navigator.of(context).pop()),
+            AppButton(label: l10n.actionCancel, variant: AppButtonVariant.tertiary, identifier: 'dialog.cancel', onPressed: () => Navigator.of(context).pop()),
             const SizedBox(width: SpacingTokens.space2),
-            AppButton(label: l10n.actionCreate, variant: AppButtonVariant.primary, onPressed: onSubmit),
+            AppButton(label: l10n.actionCreate, variant: AppButtonVariant.primary, identifier: 'dialog.confirm', onPressed: onSubmit),
           ],
         ),
       ],
@@ -178,7 +178,10 @@ final class _NewDocFields extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppTextField(controller: controller, label: l10n.dialogNewDocNameLabel, errorText: errorText, onChanged: onChanged),
+        Semantics(
+          identifier: 'dialog.name',
+          child: AppTextField(controller: controller, label: l10n.dialogNewDocNameLabel, errorText: errorText, onChanged: onChanged),
+        ),
         const SizedBox(height: SpacingTokens.space4),
         _ProfileSelector(selectedProfile: selectedProfile, onProfileChanged: onProfileChanged),
       ],
