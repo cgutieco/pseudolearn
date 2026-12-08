@@ -6,6 +6,7 @@ use pseudolearn_aot_rt::{
     CONTEXT_FAULT_STATUS_OFFSET, CONTEXT_FRAME_DEPTH_OFFSET, CONTEXT_FRAME_LIMIT_OFFSET,
     CONTEXT_FREE_SIZE_MASK_OFFSET, CONTEXT_HEAP_LIMIT_OFFSET, CONTEXT_HEAP_ORDINAL_OFFSET,
     CONTEXT_HEAP_USED_OFFSET, CONTEXT_HEAP_WORDS_OFFSET, CONTEXT_INSTRUCTION_REMAINING_OFFSET,
+    CONTEXT_LITERAL_SLOTS_LENGTH_OFFSET, CONTEXT_LITERAL_SLOTS_POINTER_OFFSET,
     CONTEXT_PENDING_CAPACITY_OFFSET, CONTEXT_PENDING_LENGTH_OFFSET, CONTEXT_PENDING_POINTER_OFFSET,
     CONTEXT_QUANTUM_MASS_OFFSET, CONTEXT_RESULT_WORD_OFFSET, CONTEXT_ROOM_CELLS_OFFSET,
     CONTEXT_ROOM_THRESHOLD_OFFSET, CONTEXT_ROOT_CAPACITY_OFFSET, CONTEXT_ROOT_TOP_OFFSET,
@@ -42,6 +43,8 @@ pub(crate) struct ContextLayout {
     pub(crate) quantum_mass: i32,
     pub(crate) unwind_depth: i32,
     pub(crate) caller_site: i32,
+    pub(crate) literal_slots_pointer: i32,
+    pub(crate) literal_slots_length: i32,
 }
 
 impl ContextLayout {
@@ -72,6 +75,8 @@ impl ContextLayout {
             quantum_mass: offset(CONTEXT_QUANTUM_MASS_OFFSET)?,
             unwind_depth: offset(CONTEXT_UNWIND_DEPTH_OFFSET)?,
             caller_site: offset(CONTEXT_CALLER_SITE_OFFSET)?,
+            literal_slots_pointer: offset(CONTEXT_LITERAL_SLOTS_POINTER_OFFSET)?,
+            literal_slots_length: offset(CONTEXT_LITERAL_SLOTS_LENGTH_OFFSET)?,
         })
     }
 }

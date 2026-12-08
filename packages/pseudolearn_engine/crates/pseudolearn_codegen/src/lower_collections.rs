@@ -34,6 +34,46 @@ pub(crate) fn lower(
 ) -> Result<(), CodegenError> {
     let command = collection_command(instruction.operation)
         .ok_or(CodegenError::InvalidModule("unknown collection command"))?;
+    match command {
+        CollectionCommand::Length => {
+            return crate::collection_fast_path::lower_length(lowering, instruction);
+        }
+        CollectionCommand::Version => {
+            return crate::collection_fast_path::lower_version(lowering, instruction);
+        }
+        CollectionCommand::Check => {
+            return crate::collection_fast_path::lower_check(lowering, instruction);
+        }
+        CollectionCommand::Load => {
+            if let Some((_, details)) = descriptor(lowering, instruction, command)? {
+                return crate::collection_fast_path::lower_load(lowering, instruction, &details);
+            }
+        }
+        CollectionCommand::Store => {
+            if let Some((_, details)) = descriptor(lowering, instruction, command)?
+                && details.key.is_none()
+            {
+                return crate::collection_store_fast_path::lower_vector_store(
+                    lowering,
+                    instruction,
+                    &details,
+                );
+            }
+        }
+        _ => {}
+    }
+    if let Some(value) = call_slow(lowering, instruction)? {
+        bind_result(lowering, instruction, value);
+    }
+    Ok(())
+}
+
+pub(crate) fn call_slow(
+    lowering: &mut Lowering<'_, '_>,
+    instruction: &Instruction<'_>,
+) -> Result<Option<Value>, CodegenError> {
+    let command = collection_command(instruction.operation)
+        .ok_or(CodegenError::InvalidModule("unknown collection command"))?;
     let descriptor = descriptor(lowering, instruction, command)?;
     let (mut packet, result_type) = header(lowering, instruction, command, descriptor)?;
     let arguments = arguments(lowering, instruction, command)?;
@@ -59,11 +99,9 @@ pub(crate) fn lower(
     };
     let word = call_runtime(lowering, &call)?;
     pop_roots(lowering, roots);
-    if let Some(kind) = result_type {
-        let value = crate::word_conversion::from_word(lowering, word, &kind)?;
-        bind_result(lowering, instruction, value);
-    }
-    Ok(())
+    result_type
+        .map(|kind| crate::word_conversion::from_word(lowering, word, &kind))
+        .transpose()
 }
 
 fn descriptor(

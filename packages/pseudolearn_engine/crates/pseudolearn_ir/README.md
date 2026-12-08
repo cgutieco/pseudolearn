@@ -56,6 +56,9 @@ Importa `abi` y `source`; la externa es `serde_json`. `build.rs` emite `generate
   valor al final de un bloque se tragaría la etiqueta `b<n>(…)` del bloque siguiente como operando y fallaría con
   `Unknown operation: mass`. La reducción produce ese texto cuando un aterrizaje de limpieza diferida queda antes de
   otros bloques, así que la reimpresión canónica no volvería a cargarse.
+- **Reconocimiento de ordenación natural** (`collection_types::natural_sort_target`): predicado compartido entre
+  `bytecode` y `codegen` que identifica funciones sintetizadas `@__collection.<clase>.Sort` sin comparador (un único
+  parámetro vector con una sola hoja escalar o `Cadena`) y devuelve su `NaturalSortKind`.
 
 ## Comandos útiles
 

@@ -17,6 +17,7 @@ pub struct AotEngine {
     pub(crate) sites: Vec<FaultSite>,
     pub(crate) roots: Vec<u32>,
     pub(crate) cells: Vec<CellSlot>,
+    pub(crate) retention_ledger: crate::retention_ledger::RetentionLedger,
     pub(crate) pending: Vec<u64>,
     pub(crate) boolean_words: BooleanWords,
     pub(crate) site_boolean_words: Vec<BooleanWords>,
@@ -25,6 +26,7 @@ pub struct AotEngine {
     pub(crate) tasks: Option<Box<crate::task_state::AotTasks>>,
     pub(crate) console_line: Vec<u8>,
     pub(crate) literal_texts: std::collections::HashMap<Box<[u8]>, pseudolearn_abi::Handle>,
+    pub(crate) literal_handles: Vec<u32>,
     pub(crate) last_output_site: Option<u32>,
     fault: Option<FaultRecord>,
     notices: Vec<FaultRecord>,
@@ -46,6 +48,7 @@ impl AotEngine {
             sites,
             roots: vec![0; capacity],
             cells: Vec::new(),
+            retention_ledger: crate::retention_ledger::RetentionLedger::default(),
             pending: vec![
                 0;
                 crate::inline_allocation::INLINE_PENDING_CAPACITY
@@ -58,6 +61,7 @@ impl AotEngine {
             tasks: None,
             console_line: Vec::new(),
             literal_texts: std::collections::HashMap::new(),
+            literal_handles: Vec::new(),
             last_output_site: None,
             fault: None,
             notices: Vec::new(),

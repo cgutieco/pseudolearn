@@ -39,13 +39,13 @@ pub(crate) struct Pass {
 
 fn sort(builder: &mut FunctionBuilder, plan: &SortPlan, initial: Pass) {
     let one = integer(builder, 1);
-    let width = local(builder, one);
     let header = builder.create_block();
+    let current = builder.next_value();
+    builder.add_block_parameter(header, current, IrType::I64);
     let body = builder.create_block();
     let done = builder.create_block();
-    jump(builder, header);
+    jump_with(builder, header, vec![one]);
     builder.set_current_block(header);
-    let current = read(builder, width);
     let more = compare(builder, PredicateKind::LessThan, (current, initial.length));
     branch(builder, more, (body, done));
     builder.set_current_block(body);
@@ -63,8 +63,7 @@ fn sort(builder: &mut FunctionBuilder, plan: &SortPlan, initial: Pass) {
         None,
     );
     let doubled = binary(builder, Operation::IntAdd, (current, current));
-    store(builder, width, doubled);
-    jump(builder, header);
+    jump_with(builder, header, vec![doubled]);
     builder.set_current_block(done);
     commit(builder, &initial);
 }

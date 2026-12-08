@@ -31,10 +31,10 @@ Importa `ir`, `diagnostics` y `aot_rt`; las externas son `cranelift-codegen`, `c
 | Puntos de entrada | `lib`, `object_emitter`, `target`, `entry_point`, `error`                                                           | `compile_module_to_object`, `compile_module_to_executable_object`, `compile_module_to_benchmark_object`, `TargetConfig` |
 | Bajada a código   | `function_compiler`, `lowering`, `lower_*`, `instruction_dispatch`                                                  | Una pieza por familia de instrucciones de la RI                                                                         |
 | Análisis previo   | `liveness`, `dominators`, `dominated_facts`, `block_*`, `defined_producers`                                         | Vida de valores, dominancia y orden de bloques                                                                          |
-| Memoria y raíces  | `shadow_stack`, `borrowed_roots`, `lexical_roots`, `memory_regions`, `inline_memory`, `object_*`, `array_fast_path` | Asignación en línea, raíces y accesos                                                                                   |
-| Celdas            | `cell_frames`, `transport_cells`, `snapshot_cells`, `lower_cells`                                                   | Marco de celdas por llamada, celdas de transporte reutilizadas y celdas de instantánea liberadas tras leerse            |
+| Memoria y raíces  | `shadow_stack`, `borrowed_roots`, `lexical_roots`, `memory_regions`, `inline_memory`, `object_*`, `array_fast_path`, `collection_fast_path`, `collection_store_fast_path` | Asignación en línea, raíces y accesos rápidos a arreglos, objetos y colecciones |
+| Celdas            | `cell_frames`, `transport_cells`, `result_cells`, `loop_cells`, `snapshot_cells`, `lower_cells`                     | Marco de celdas por llamada, celdas reutilizadas de transporte/resultado/bucle y celdas de instantánea liberadas tras leerse |
 | Tareas            | `task_dispatch`, `task_unwinding`, `lower_yield`, `lower_cleanup_check`                                             | Suspensión, cesión por cuanto, desenrollado de tareas y comprobación de cancelación diferida al cerrar limpiezas        |
-| ABI y destino     | `abi_signatures`, `context_layout`, `type_mapping`, `windows_startup`                                               | Símbolos, firmas, disposición del contexto y arranque por plataforma                                                    |
+| ABI y destino     | `abi_signatures`, `abi_table`, `context_layout`, `type_mapping`, `windows_startup`                                  | Símbolos, firmas, disposición del contexto y arranque por plataforma                                                    |
 
 ## Flujo principal
 
@@ -55,16 +55,24 @@ flowchart LR
 - Rechaza una RI que no pase `verify_module` (`CodegenError::InvalidModule`) antes de emitir.
 - `compile_module_to_benchmark_object` emite el objeto sin punto de entrada que `api` usa para las mediciones nativas.
 - Sin `unsafe` (`unsafe_allowed: false`); la salida es determinista.
-- **Celdas de transporte**: el runtime libera las celdas solo al salir de la función (`cell_frames`). Una
-  `cell.local` que solo usan `effect_call` (sus celdas de salida) y `cell.load_raw` se crea una vez al entrar a la
-  función y se reutiliza (`transport_cells`). Sin eso, cada efecto dentro de un bucle añadía celdas que vivían
-  hasta el retorno, y cada operación que construye raíces (texto, JSON, efectos) recorría una lista que crecía con
-  cada iteración. No se aplica a funciones suspendibles ni a celdas que pasan por parámetros de bloque, `call`,
-  `cell.store` o `cell.load`. Cuando además la celda almacena un tipo escalar, la escribe una sola `effect_call` (nunca
-  `effect.await`) y solo la leen `cell.load_raw` posteriores del mismo bloque, `lower_effects` escribe `0` en su
-  posición del búfer de pila, no emite `cell.local` y `lower_cells` baja `cell.load_raw` a `stack_load` de esa ranura
-  (funciona también en funciones suspendibles porque `effect_call` no suspende). Las celdas de referencia siguen siendo
-  ranuras de `engine.cells` para mantener su condición de raíces.
+- **Celdas de transporte, resultado y bucle**: el runtime libera las celdas al salir de la función (`cell_frames`),
+  leyendo el inicio del marco en línea desde `context.cells_length` (siempre refrescado al salir de cada entrada del
+  runtime y tras cambios o aterrizajes de tarea). Una `cell.local` que solo usan `effect_call` y `cell.load_raw` se
+  publica una vez a la entrada con `rt_aot_cell_transport` y se reutiliza (`transport_cells`), también en funciones
+  suspendibles y `@main` (porque cada tarea guarda y restaura sus celdas junto con su libro de retenciones); sigue
+  excluida solo en funciones con aterrizajes de desenrollado (`variables.is_some()`, donde `rt_aot_task_land` trunca
+  celdas). Cuando la celda es escalar, la escribe una sola `effect_call` y solo la leen `cell.load_raw` del mismo
+  bloque, se devuelve directamente por el búfer de pila sin ocupar celda. Además, las celdas escalares de retorno
+  compuesto (`result_cells`) y los locales escalares por referencia (`loop_cells`, que reinician `word` y `readable` en
+  línea en su punto original) se publican una sola vez al entrar. Las celdas de referencia reutilizadas conservan el
+  mismo conjunto de raíces mediante el libro de retenciones del runtime.
+- **Rutas rápidas de colecciones, texto y ordenación natural** (`collection_fast_path`, `collection_store_fast_path`,
+  `lower_text`, `literals`, `function_compiler`): `collection.length`, `collection.version`, `collection.check`,
+  `collection.load` (vector y diccionario tras `lookup`), `collection.store` (vector verificando la bandera de
+  ordenación), `text.length` y los literales de texto en caché por ranura se emiten en línea, derivando al camino lento
+  del runtime con el mismo sitio ante cualquier condición fuera del caso común. Las funciones sintetizadas reconocidas
+  por `natural_sort_target` conservan su envoltorio de llamada (mismo marco de profundidad y tabla de fallos del
+  llamador) y despachan su cuerpo a `CollectionCommand::SortNatural`.
 - **Entrada separada para operaciones puras** (`lower_effects`, `abi_signatures`): según la clasificación de
   `LIB.MODEL#D2` (`effect_operation_is_pure`), `effect_call` selecciona `rt_aot_library_call` para operaciones puras y
   `rt_aot_effect_call` solo para efectos de anfitrión; si ningún `effect_call` del módulo usa efectos de anfitrión,

@@ -22,6 +22,7 @@ pub(crate) struct SuspendedFrames {
     pub(crate) roots: Vec<u32>,
     pub(crate) root_top: u32,
     pub(crate) cells: Vec<CellSlot>,
+    pub(crate) retention_ledger: crate::retention_ledger::RetentionLedger,
     pub(crate) site: u32,
 }
 

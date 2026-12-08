@@ -50,7 +50,11 @@ pub(crate) fn compare(
 }
 
 pub(crate) fn jump(builder: &mut FunctionBuilder, block: BlockId) {
-    builder.emit_void(Operation::Jump, vec![target(block)], None);
+    builder.emit_void(Operation::Jump, vec![target(block, Vec::new())], None);
+}
+
+pub(crate) fn jump_with(builder: &mut FunctionBuilder, block: BlockId, arguments: Vec<ValueId>) {
+    builder.emit_void(Operation::Jump, vec![target(block, arguments)], None);
 }
 
 pub(crate) fn branch(
@@ -58,21 +62,47 @@ pub(crate) fn branch(
     condition: ValueId,
     blocks: (BlockId, BlockId),
 ) {
+    branch_with(
+        builder,
+        condition,
+        ((blocks.0, Vec::new()), (blocks.1, Vec::new())),
+    );
+}
+
+pub(crate) fn branch_with(
+    builder: &mut FunctionBuilder,
+    condition: ValueId,
+    targets: ((BlockId, Vec<ValueId>), (BlockId, Vec<ValueId>)),
+) {
     builder.emit_void(
         Operation::Branch,
         vec![
             Operand::Value(condition),
-            target(blocks.0),
-            target(blocks.1),
+            target(targets.0.0, targets.0.1),
+            target(targets.1.0, targets.1.1),
         ],
         None,
     );
 }
 
-fn target(block: BlockId) -> Operand {
+pub(crate) fn block_parameters(
+    builder: &mut FunctionBuilder,
+    block: BlockId,
+    kinds: &[IrType],
+) -> Vec<ValueId> {
+    let mut values = Vec::with_capacity(kinds.len());
+    for kind in kinds {
+        let value = builder.next_value();
+        builder.add_block_parameter(block, value, kind.clone());
+        values.push(value);
+    }
+    values
+}
+
+fn target(block: BlockId, arguments: Vec<ValueId>) -> Operand {
     Operand::BlockTarget {
         target_block: block,
-        arguments: Vec::new(),
+        arguments,
     }
 }
 

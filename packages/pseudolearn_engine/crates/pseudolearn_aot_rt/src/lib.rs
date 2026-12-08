@@ -2,8 +2,14 @@ mod access;
 mod cell_frames;
 mod cells;
 mod collections;
-pub use cell_frames::{rt_aot_cell_mark, rt_aot_cell_release};
+pub use cell_frames::{rt_aot_cell_mark, rt_aot_cell_release, rt_aot_cell_transport};
 pub use collections::{COLLECTION_PACKET_WORDS, rt_aot_collection};
+pub use pseudolearn_abi::dictionary_layout::{DICTIONARY_OCCUPIED_OFFSET, DICTIONARY_USED_OFFSET};
+pub use pseudolearn_abi::string_layout::STRING_LENGTH_WORD_OFFSET;
+pub use pseudolearn_abi::vector_layout::{
+    COLLECTION_BUFFER_OFFSET, COLLECTION_LENGTH_OFFSET, COLLECTION_REFERENCES_OFFSET,
+    COLLECTION_SCALARS_OFFSET, COLLECTION_SORTING_FLAG, COLLECTION_VERSION_OFFSET,
+};
 pub use pseudolearn_abi::{CollectionCommand, DictionaryKeyKind};
 mod class_layout;
 mod config;
@@ -47,6 +53,7 @@ mod process_options;
 mod process_report;
 mod quoted_text;
 mod random;
+mod retention_ledger;
 mod session;
 mod signal_disposition;
 #[cfg(test)]
@@ -106,6 +113,7 @@ pub use context::{
     CONTEXT_FRAME_DEPTH_OFFSET, CONTEXT_FRAME_LIMIT_OFFSET, CONTEXT_FREE_SIZE_MASK_OFFSET,
     CONTEXT_HEAP_LIMIT_OFFSET, CONTEXT_HEAP_ORDINAL_OFFSET, CONTEXT_HEAP_USED_OFFSET,
     CONTEXT_HEAP_WORDS_OFFSET, CONTEXT_INSTRUCTION_REMAINING_OFFSET,
+    CONTEXT_LITERAL_SLOTS_LENGTH_OFFSET, CONTEXT_LITERAL_SLOTS_POINTER_OFFSET,
     CONTEXT_PENDING_CAPACITY_OFFSET, CONTEXT_PENDING_LENGTH_OFFSET, CONTEXT_PENDING_POINTER_OFFSET,
     CONTEXT_QUANTUM_MASS_OFFSET, CONTEXT_RESULT_WORD_OFFSET, CONTEXT_ROOM_CELLS_OFFSET,
     CONTEXT_ROOM_THRESHOLD_OFFSET, CONTEXT_ROOT_CAPACITY_OFFSET, CONTEXT_ROOT_TOP_OFFSET,
@@ -153,7 +161,8 @@ pub use session::{AotSession, settle_session};
 pub use snapshot::rt_aot_snapshot_copy;
 pub use text::{
     TEXT_LENGTH, TEXT_TO_INTEGER, TEXT_TO_REAL, rt_aot_text_character, rt_aot_text_compare,
-    rt_aot_text_concat, rt_aot_text_format, rt_aot_text_literal, rt_aot_text_query,
+    rt_aot_text_concat, rt_aot_text_format, rt_aot_text_literal, rt_aot_text_literal_slot,
+    rt_aot_text_query,
 };
 pub use trap::rt_aot_fault;
 

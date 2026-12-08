@@ -37,6 +37,7 @@ fn complete(entry: &mut Entry<'_>) -> Result<(), Trap> {
     tasks.task_storage.remove(&task);
     entry.engine.roots = Vec::new();
     entry.engine.cells = Vec::new();
+    entry.engine.retention_ledger.clear();
     let next = crate::task_scheduler::schedule_next(entry)?;
     crate::task_threads::hand_to(entry, next)
 }

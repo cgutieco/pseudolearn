@@ -115,6 +115,7 @@ pub struct BytecodeFunction {
     pub fast: CodeVariant,
     pub probed: CodeVariant,
     pub return_points: Vec<ReturnPoint>,
+    pub natural_sort: Option<u32>,
 }
 
 impl BytecodeFunction {

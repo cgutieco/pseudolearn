@@ -1,5 +1,5 @@
-use crate::{ClassDeclaration, IrType, Operation, ValueClass};
-pub use pseudolearn_abi::CollectionCommand;
+use crate::{ClassDeclaration, Function, IrType, Module, Operation, ValueClass};
+pub use pseudolearn_abi::{CollectionCommand, NaturalSortKind};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CollectionType {
@@ -95,3 +95,36 @@ fn validate(dictionary: bool, key: &Option<IrType>, leaves: &[IrType]) -> Option
     }
     Some(())
 }
+
+pub fn natural_sort_target(function: &Function, module: &Module) -> Option<NaturalSortKind> {
+    if !function.name.starts_with("@__collection.")
+        || !function.name.ends_with(".Sort")
+        || function.parameters.len() != 1
+        || function.return_type != IrType::Unit
+    {
+        return None;
+    }
+    let (_, IrType::Object(class_name)) = function.parameters.first()? else {
+        return None;
+    };
+    let class = module
+        .classes
+        .iter()
+        .find(|candidate| candidate.name == *class_name)?;
+    let descriptor = collection_type(class)?;
+    if descriptor.key.is_some() || descriptor.leaves.len() != 1 {
+        return None;
+    }
+    match descriptor.leaves.first()? {
+        IrType::I64 => Some(NaturalSortKind::Integer),
+        IrType::F64 => Some(NaturalSortKind::Real),
+        IrType::Char => Some(NaturalSortKind::Character),
+        IrType::Bool => Some(NaturalSortKind::Boolean),
+        IrType::Str => Some(NaturalSortKind::String),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+#[path = "collection_types_tests.rs"]
+mod tests;

@@ -1,5 +1,5 @@
 use crate::collection::{
-    self, CollectionWords, collection_layout, collection_length, read_value, write_value,
+    self, CollectionWords, bulk, collection_layout, collection_length, read_value, write_value,
 };
 use crate::{Handle, Heap, MemoryError};
 use pseudolearn_abi::vector_layout::{
@@ -22,10 +22,41 @@ pub fn vector_set(
     write_value(heap, handle, index, &target.1)
 }
 
+pub fn vector_set_words(
+    heap: &mut Heap,
+    handle: Handle,
+    index: i64,
+    payload: (&[u64], &[u64]),
+) -> Result<(), MemoryError> {
+    crate::collection::reorder::check_sorting(heap, handle)?;
+    let index = position(heap, handle, index, false)?;
+    collection::write_word_slices(heap, handle, index, payload)
+}
+
 pub fn vector_insert(
     heap: &mut Heap,
     handle: Handle,
     target: (i64, CollectionWords),
+    roots: &[Handle],
+) -> Result<(), MemoryError> {
+    let references: Vec<u64> = target
+        .1
+        .references
+        .iter()
+        .map(|reference| u64::from(reference.0))
+        .collect();
+    vector_insert_words(
+        heap,
+        handle,
+        (target.0, (&target.1.scalars, &references)),
+        roots,
+    )
+}
+
+pub fn vector_insert_words(
+    heap: &mut Heap,
+    handle: Handle,
+    target: (i64, (&[u64], &[u64])),
     roots: &[Handle],
 ) -> Result<(), MemoryError> {
     crate::collection::reorder::check_sorting(heap, handle)?;
@@ -33,29 +64,21 @@ pub fn vector_insert(
     let length = collection_length(heap, handle)?;
     let next = length.checked_add(1).ok_or(MemoryError::CollectionLimit)?;
     let layout = collection_layout(heap, handle)?;
-    collection::value_matches(layout, &target.1)?;
+    collection::slices_match(layout, target.1.0, target.1.1)?;
     let version = collection::next_version(heap, handle)?;
     let cells = layout
         .logical_cells(next)
         .ok_or(MemoryError::CollectionLimit)?;
-    let retained = collection::retained(roots, handle, &target.1);
-    heap.prepare(
-        cells
-            .checked_sub(layout.logical_cells(length).ok_or(MemoryError::Internal)?)
-            .ok_or(MemoryError::Internal)?,
-        &retained,
-    )?;
-    grow(heap, handle, next)?;
-    for source in (index..length).rev() {
-        let value = read_value(heap, handle, source)?;
-        write_value(
-            heap,
-            handle,
-            source.checked_add(1).ok_or(MemoryError::Internal)?,
-            &value,
-        )?;
+    let delta = cells
+        .checked_sub(layout.logical_cells(length).ok_or(MemoryError::Internal)?)
+        .ok_or(MemoryError::Internal)?;
+    if heap.needs_collection(delta) {
+        let retained = collection::retained_words(roots, handle, target.1.1)?;
+        heap.prepare(delta, &retained)?;
     }
-    write_value(heap, handle, index, &target.1)?;
+    grow(heap, handle, next)?;
+    shift_right(heap, handle, (index, length), layout)?;
+    collection::write_word_slices(heap, handle, index, target.1)?;
     heap.store(handle, COLLECTION_LENGTH_OFFSET, u64::from(next))?;
     heap.store(handle, COLLECTION_VERSION_OFFSET, u64::from(version))?;
     collection::cells(heap, handle, cells)
@@ -66,19 +89,68 @@ pub fn vector_remove(heap: &mut Heap, handle: Handle, index: i64) -> Result<(), 
     let index = position(heap, handle, index, false)?;
     let length = collection_length(heap, handle)?;
     let version = collection::next_version(heap, handle)?;
-    for destination in index..length.saturating_sub(1) {
-        let source = destination.checked_add(1).ok_or(MemoryError::Internal)?;
-        let value = read_value(heap, handle, source)?;
-        write_value(heap, handle, destination, &value)?;
-    }
+    let layout = collection_layout(heap, handle)?;
+    shift_left(heap, handle, (index, length), layout)?;
     let next = length.checked_sub(1).ok_or(MemoryError::Internal)?;
     collection::clear_value(heap, handle, next)?;
     heap.store(handle, COLLECTION_LENGTH_OFFSET, u64::from(next))?;
     heap.store(handle, COLLECTION_VERSION_OFFSET, u64::from(version))?;
-    let cells = collection_layout(heap, handle)?
-        .logical_cells(next)
-        .ok_or(MemoryError::Internal)?;
+    let cells = layout.logical_cells(next).ok_or(MemoryError::Internal)?;
     collection::cells(heap, handle, cells)
+}
+
+fn shift_right(
+    heap: &mut Heap,
+    handle: Handle,
+    bounds: (u32, u32),
+    layout: pseudolearn_abi::VectorLayout,
+) -> Result<(), MemoryError> {
+    let count = bounds.1.saturating_sub(bounds.0);
+    if count == 0 {
+        return Ok(());
+    }
+    let destination = bounds.0.checked_add(1).ok_or(MemoryError::Internal)?;
+    let scalars = collection::buffer(heap, handle, COLLECTION_SCALARS_OFFSET)?;
+    let references = collection::buffer(heap, handle, COLLECTION_REFERENCES_OFFSET)?;
+    bulk::copy_elements(
+        heap,
+        (scalars, bounds.0),
+        (scalars, destination),
+        (count, layout.scalar_words),
+    )?;
+    bulk::copy_elements(
+        heap,
+        (references, bounds.0),
+        (references, destination),
+        (count, layout.reference_words),
+    )
+}
+
+fn shift_left(
+    heap: &mut Heap,
+    handle: Handle,
+    bounds: (u32, u32),
+    layout: pseudolearn_abi::VectorLayout,
+) -> Result<(), MemoryError> {
+    let source = bounds.0.checked_add(1).ok_or(MemoryError::Internal)?;
+    let count = bounds.1.saturating_sub(source);
+    if count == 0 {
+        return Ok(());
+    }
+    let scalars = collection::buffer(heap, handle, COLLECTION_SCALARS_OFFSET)?;
+    let references = collection::buffer(heap, handle, COLLECTION_REFERENCES_OFFSET)?;
+    bulk::copy_elements(
+        heap,
+        (scalars, source),
+        (scalars, bounds.0),
+        (count, layout.scalar_words),
+    )?;
+    bulk::copy_elements(
+        heap,
+        (references, source),
+        (references, bounds.0),
+        (count, layout.reference_words),
+    )
 }
 
 fn position(heap: &Heap, handle: Handle, index: i64, insertion: bool) -> Result<u32, MemoryError> {
@@ -105,10 +177,21 @@ fn grow(heap: &mut Heap, handle: Handle, needed: u32) -> Result<(), MemoryError>
     }
     let capacity = next_capacity(heap, layout, current)?;
     let buffers = collection::reserve_buffers(heap, layout, capacity)?;
-    for index in 0..collection_length(heap, handle)? {
-        let value = read_value(heap, handle, index)?;
-        crate::collection::storage::write_buffers(heap, buffers, index, (layout, &value))?;
-    }
+    let length = collection_length(heap, handle)?;
+    let old_scalars = collection::buffer(heap, handle, COLLECTION_SCALARS_OFFSET)?;
+    let old_references = collection::buffer(heap, handle, COLLECTION_REFERENCES_OFFSET)?;
+    bulk::copy_elements(
+        heap,
+        (old_scalars, 0),
+        (buffers.0, 0),
+        (length, layout.scalar_words),
+    )?;
+    bulk::copy_elements(
+        heap,
+        (old_references, 0),
+        (buffers.1, 0),
+        (length, layout.reference_words),
+    )?;
     for (offset, fresh) in [
         (COLLECTION_SCALARS_OFFSET, buffers.0),
         (COLLECTION_REFERENCES_OFFSET, buffers.1),

@@ -39,7 +39,7 @@ archivos se agrupan por dominio.
 |-----------------|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
 | Entrada         | `entry`, `process`, `process_options`, `metadata`, `metadata_codec`                                | `pseudolearn_aot_main`, opciones (`--semilla`, `--effects-in`, `--effects-out`) y metadatos incrustados |
 | Estado          | `session`, `engine`, `context`, `config`, `guard`                                                  | `AotSession`, `AotEngine`, `AotConfig` y la conversión de punteros                                      |
-| Memoria y datos | `memory`, `access`, `cells`, `cell_frames`, `collections`, `text`, `snapshot`, `inline_allocation` | Asignación, acceso a campos y elementos, celdas, texto y colecciones                                    |
+| Memoria y datos | `memory`, `access`, `cells`, `cell_frames`, `retention_ledger`, `collections`, `text`, `snapshot`, `inline_allocation` | Asignación, acceso a campos y elementos, celdas, libro de retenciones, texto (incluidas ranuras de literales y formato directo de enteros) y colecciones |
 | Numérico        | `math`, `random`, `format`, `quoted_text`, `input`, `output`                                       | Matemática, aleatoriedad sembrada, formato y E/S                                                        |
 | Tareas          | `task_*`                                                                                           | Planificador, canales, bloqueo, interbloqueo y aterrizaje                                               |
 | Efectos         | `effect*`, `library_calls`, `physical_provider`, `physical_clock_reply`                            | `EffectChannel`, `AotHostProvider`, operaciones puras de biblioteca y el proveedor físico sobre `host`  |
@@ -152,6 +152,15 @@ El testigo (`task_baton.rs`) serializa el acceso al motor:
   `serde_json::Value`, conservando la cancelación prioritaria y la traducción a fallo tipado.
 - `Escribir` formatea los operandos directamente sobre `console_line` sin cadenas intermedias y graba la salida en la
   cinta sin copias adicionales; cuando la cinta está sellada reutiliza la capacidad de `console_line`.
+- **Libro de retenciones** (`retention_ledger.rs`, `cells.rs`): `rt_aot_cell_transport` marca las celdas de referencia
+  reutilizadas con `retains = true`; al sobrescribirlas en `store_word`, el asa anterior distinta de cero y del nuevo
+  valor se registra en `retention_ledger` asociada a su ranura dueña, se incluye en `roots()` y se guarda con las tareas
+  suspendidas. `rt_aot_cell_release` y `rt_aot_task_land` purgan las entradas con dueño `>= base`, preservando el mismo
+  conjunto de raíces que una celda nueva por evaluación con 8 B por entrada retenida en vez de 48 B.
+- **Ranuras de literales y formato directo de enteros** (`text.rs`, `context.rs`): `literal_handles` en `AotEngine`
+  (publicado en el contexto como `literal_slots_pointer` y `literal_slots_length` en cada `refresh`) almacena el asa de
+  cada literal por ordinal; `rt_aot_text_literal_slot` la llena perezosamente en la primera evaluación sin añadir código
+  `unsafe`. `rt_aot_text_format` formatea enteros en un búfer de pila `[u8; 20]` mediante `new_ascii_text`.
 
 ## Comandos útiles
 

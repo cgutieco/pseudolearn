@@ -87,6 +87,7 @@ fn create_skeleton(
         probed_to_fast_returns: mappings.probed_to_fast_returns,
         scalar_window: windows.0,
         reference_window: windows.1,
+        natural_sort: function.natural_sort,
         ..Default::default()
     }
 }

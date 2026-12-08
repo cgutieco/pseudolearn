@@ -62,6 +62,7 @@ pub extern "C" fn rt_aot_task_land(context: *mut AotRuntimeContext, site: u32) -
         entry.context.root_top = landing.root_top;
         entry.context.fault_status = STATUS_CONTINUE;
         entry.context.unwind_depth = 0;
+        entry.engine.retention_ledger.release_from(landing.cells);
         entry.engine.cells.truncate(landing.cells);
         Ok(u64::from(landing.index))
     })

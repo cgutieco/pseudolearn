@@ -14,7 +14,7 @@ pub use bytes_layout::{
     BYTES_DATA_OFFSET, BYTES_HEADER_WORDS, BYTES_LENGTH_OFFSET, BYTES_SHAPE_TAG, bytes_cell_count,
 };
 pub use capability_layout::{CAPABILITY_HEADER_WORDS, CAPABILITY_SHAPE_TAG, CapabilityKind};
-pub use collection_command::CollectionCommand;
+pub use collection_command::{CollectionCommand, NaturalSortKind};
 pub use date_time_layout::{
     DATE_TIME_INSTANT_BYTES, DATE_TIME_OFFSET_BYTES, DATE_TIME_PREFIX, DATE_TIME_PREFIX_BYTES,
     DATE_TIME_TOTAL_BYTES,

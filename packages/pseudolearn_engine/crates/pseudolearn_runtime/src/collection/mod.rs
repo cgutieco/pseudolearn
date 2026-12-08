@@ -1,6 +1,10 @@
 mod access;
+pub(crate) mod bulk;
 pub(crate) mod reorder;
+mod sort;
+mod sort_strings;
 pub use reorder::{vector_begin_sort, vector_clone, vector_commit, vector_reverse};
+pub use sort::vector_sort_natural;
 pub(crate) mod storage;
 pub use access::{collection_is_dictionary, collection_key, collection_load_word};
 pub(crate) use storage::{buffer, clear_value, read_value, reserve_buffers, write_value};
@@ -139,11 +143,57 @@ pub(crate) fn limit(heap: &Heap, length: u32, words: u64) -> Result<(), MemoryEr
     Ok(())
 }
 
-pub(crate) fn retained(roots: &[Handle], handle: Handle, value: &CollectionWords) -> Vec<Handle> {
+pub(crate) fn retained_words(
+    roots: &[Handle],
+    handle: Handle,
+    references: &[u64],
+) -> Result<Vec<Handle>, MemoryError> {
     let mut retained = roots.to_vec();
     retained.push(handle);
-    retained.extend_from_slice(&value.references);
-    retained
+    for word in references {
+        retained.push(Handle(
+            u32::try_from(*word).map_err(|_| MemoryError::Internal)?,
+        ));
+    }
+    Ok(retained)
+}
+
+pub(crate) fn slices_match(
+    layout: VectorLayout,
+    scalars: &[u64],
+    references: &[u64],
+) -> Result<(), MemoryError> {
+    if usize::try_from(layout.scalar_words).ok() != Some(scalars.len())
+        || usize::try_from(layout.reference_words).ok() != Some(references.len())
+    {
+        return Err(MemoryError::Internal);
+    }
+    for word in references {
+        u32::try_from(*word).map_err(|_| MemoryError::Internal)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn write_word_slices(
+    heap: &mut Heap,
+    handle: Handle,
+    index: u32,
+    payload: (&[u64], &[u64]),
+) -> Result<(), MemoryError> {
+    let layout = collection_layout(heap, handle)?;
+    slices_match(layout, payload.0, payload.1)?;
+    let scalars = buffer(
+        heap,
+        handle,
+        pseudolearn_abi::vector_layout::COLLECTION_SCALARS_OFFSET,
+    )?;
+    let references = buffer(
+        heap,
+        handle,
+        pseudolearn_abi::vector_layout::COLLECTION_REFERENCES_OFFSET,
+    )?;
+    bulk::write_element_slice(heap, scalars, index, payload.0)?;
+    bulk::write_element_slice(heap, references, index, payload.1)
 }
 
 pub(crate) fn cells(heap: &mut Heap, handle: Handle, next: u64) -> Result<(), MemoryError> {

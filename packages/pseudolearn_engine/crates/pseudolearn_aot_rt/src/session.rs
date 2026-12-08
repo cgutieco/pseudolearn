@@ -42,6 +42,8 @@ impl AotSession {
             unwind_depth: 0,
             task_identity: 0,
             caller_site: crate::context::NO_CALLER_SITE,
+            literal_slots_pointer: std::ptr::null_mut(),
+            literal_slots_length: 0,
         });
         let mut session = Self { engine, context };
         session.engine.publish_inline(&mut session.context);

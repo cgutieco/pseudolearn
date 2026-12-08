@@ -11,6 +11,26 @@ pub fn new_text(
     roots: &[Handle],
 ) -> Result<Handle, MemoryError> {
     let points = u64::try_from(text.chars().count()).map_err(|_| MemoryError::Resource)?;
+    store_text(heap, text, (points, literal), roots)
+}
+
+pub fn new_ascii_text(
+    heap: &mut Heap,
+    text: &str,
+    literal: bool,
+    roots: &[Handle],
+) -> Result<Handle, MemoryError> {
+    let points = u64::try_from(text.len()).map_err(|_| MemoryError::Resource)?;
+    store_text(heap, text, (points, literal), roots)
+}
+
+fn store_text(
+    heap: &mut Heap,
+    text: &str,
+    options: (u64, bool),
+    roots: &[Handle],
+) -> Result<Handle, MemoryError> {
+    let (points, literal) = options;
     let handle = header(heap, points, literal, roots)?;
     let offset = heap.arena.text.len();
     heap.arena

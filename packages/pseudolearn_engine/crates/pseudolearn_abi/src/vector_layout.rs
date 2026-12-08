@@ -9,6 +9,7 @@ pub const COLLECTION_REFERENCES_OFFSET: usize = 8;
 pub const COLLECTION_TYPE_OFFSET: usize = 9;
 pub const VECTOR_HEADER_WORDS: usize = 10;
 pub const COLLECTION_BUFFER_OFFSET: usize = 2;
+pub const COLLECTION_SORTING_FLAG: u64 = 1_u64 << 32;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct VectorLayout {

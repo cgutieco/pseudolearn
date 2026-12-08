@@ -77,3 +77,43 @@ fn incompatible_commit_leaves_the_receiver_unchanged() -> Result<(), MemoryError
     assert_eq!(vector_get(&heap, original, 0)?.scalars, vec![0]);
     Ok(())
 }
+
+#[test]
+fn clone_preserves_version_equal_to_length_and_respects_empty_vector() -> Result<(), MemoryError> {
+    let mut heap = Heap::new(MemoryOptions::default());
+    let empty = new_vector(
+        &mut heap,
+        VectorLayout {
+            scalar_words: 1,
+            reference_words: 0,
+            type_identity: 0,
+        },
+        &[],
+    )?;
+    let empty_clone = vector_clone(&mut heap, empty, &[empty])?;
+    assert_eq!(collection_version(&heap, empty_clone)?, 0);
+    let filled = vector(&mut heap)?;
+    let filled_clone = vector_clone(&mut heap, filled, &[filled])?;
+    assert_eq!(collection_version(&heap, filled_clone)?, 3);
+    Ok(())
+}
+
+#[test]
+fn clone_respects_exact_cell_limit_threshold() -> Result<(), MemoryError> {
+    let mut exact_heap = Heap::new(MemoryOptions {
+        cells: 8,
+        ..MemoryOptions::default()
+    });
+    let original = vector(&mut exact_heap)?;
+    let _cloned = vector_clone(&mut exact_heap, original, &[original])?;
+    let mut tight_heap = Heap::new(MemoryOptions {
+        cells: 7,
+        ..MemoryOptions::default()
+    });
+    let tight_original = vector(&mut tight_heap)?;
+    assert_eq!(
+        vector_clone(&mut tight_heap, tight_original, &[tight_original]),
+        Err(MemoryError::CellLimit)
+    );
+    Ok(())
+}

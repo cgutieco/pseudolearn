@@ -164,15 +164,27 @@ fn position(index: u32, width: u32, offset: u32) -> Result<u64, MemoryError> {
 
 pub(crate) fn clear_value(heap: &mut Heap, handle: Handle, index: u32) -> Result<(), MemoryError> {
     let layout = collection_layout(heap, handle)?;
-    let value = CollectionWords {
-        scalars: vec![0; usize::try_from(layout.scalar_words).map_err(|_| MemoryError::Internal)?],
-        references: vec![
-            Handle(0);
-            usize::try_from(layout.reference_words)
-                .map_err(|_| MemoryError::Internal)?
-        ],
-    };
-    write_value(heap, handle, index, &value)
+    clear_bank(
+        heap,
+        buffer(heap, handle, COLLECTION_SCALARS_OFFSET)?,
+        index,
+        layout.scalar_words,
+    )?;
+    clear_bank(
+        heap,
+        buffer(heap, handle, COLLECTION_REFERENCES_OFFSET)?,
+        index,
+        layout.reference_words,
+    )
+}
+
+fn clear_bank(heap: &mut Heap, bank: Handle, index: u32, width: u32) -> Result<(), MemoryError> {
+    if width == 0 {
+        return Ok(());
+    }
+    let start = index.checked_mul(width).ok_or(MemoryError::Internal)?;
+    let end = start.checked_add(width).ok_or(MemoryError::Internal)?;
+    super::bulk::fill_words(heap, bank, (start, end), 0)
 }
 
 pub(crate) fn references(

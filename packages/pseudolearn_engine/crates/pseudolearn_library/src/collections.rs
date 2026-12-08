@@ -1,6 +1,6 @@
 use pseudolearn_runtime::{
-    self as runtime, CollectionCommand, CollectionWords, DictionaryKeyKind, DictionaryLayout,
-    Handle, Heap, MemoryError, VectorLayout,
+    self as runtime, CollectionCommand, DictionaryKeyKind, DictionaryLayout, Handle, Heap,
+    MemoryError, VectorLayout,
 };
 
 #[derive(Clone, Debug)]
@@ -27,6 +27,7 @@ pub fn collection_operation(
             | CollectionCommand::Commit
             | CollectionCommand::Reverse
             | CollectionCommand::BeginSort
+            | CollectionCommand::SortNatural
     ) {
         return reorder(heap, request, handle, roots);
     }
@@ -63,21 +64,28 @@ fn modify(
         }
         return Ok(0);
     }
-    let value = payload(request)?;
+    let (scalars, references) = payload_slices(request)?;
     match request.command {
-        CollectionCommand::Insert => {
-            runtime::vector_insert(heap, handle, (integer(key), value), roots)?
-        }
+        CollectionCommand::Insert => runtime::vector_insert_words(
+            heap,
+            handle,
+            (integer(key), (scalars, references)),
+            roots,
+        )?,
         CollectionCommand::Store if runtime::collection_is_dictionary(heap, handle)? => {
-            runtime::dictionary_set(heap, handle, (key, value), roots)?
+            runtime::dictionary_set_words(heap, handle, (key, (scalars, references)), roots)?
         }
-        CollectionCommand::Store => runtime::vector_set(heap, handle, (integer(key), value))?,
+        CollectionCommand::Store => {
+            runtime::vector_set_words(heap, handle, integer(key), (scalars, references))?
+        }
         _ => return Err(MemoryError::Internal),
     }
     Ok(0)
 }
 
-fn payload(request: &CollectionRequest<'_>) -> Result<CollectionWords, MemoryError> {
+fn payload_slices<'arguments>(
+    request: &CollectionRequest<'arguments>,
+) -> Result<(&'arguments [u64], &'arguments [u64]), MemoryError> {
     let scalar_end = usize::try_from(request.layout.scalar_words)
         .ok()
         .and_then(|count| count.checked_add(2))
@@ -93,23 +101,12 @@ fn payload(request: &CollectionRequest<'_>) -> Result<CollectionWords, MemoryErr
     let scalars = request
         .arguments
         .get(2..scalar_end)
-        .ok_or(MemoryError::Internal)?
-        .to_vec();
+        .ok_or(MemoryError::Internal)?;
     let references = request
         .arguments
         .get(scalar_end..)
-        .ok_or(MemoryError::Internal)?
-        .iter()
-        .map(|word| {
-            u32::try_from(*word)
-                .map(Handle)
-                .map_err(|_| MemoryError::Internal)
-        })
-        .collect::<Result<_, _>>()?;
-    Ok(CollectionWords {
-        scalars,
-        references,
-    })
+        .ok_or(MemoryError::Internal)?;
+    Ok((scalars, references))
 }
 
 fn word(request: &CollectionRequest<'_>, index: usize) -> Result<u64, MemoryError> {
@@ -182,6 +179,12 @@ fn reorder(
         }
         CollectionCommand::Reverse => {
             runtime::vector_reverse(heap, handle)?;
+            Ok(0)
+        }
+        CollectionCommand::SortNatural => {
+            let kind =
+                runtime::NaturalSortKind::from_code(request.leaf).ok_or(MemoryError::Internal)?;
+            runtime::vector_sort_natural(heap, handle, kind, roots)?;
             Ok(0)
         }
         _ => Err(MemoryError::Internal),

@@ -75,6 +75,9 @@ fn lower_local(
         bind_result(lowering, instruction, cell);
         return Ok(());
     }
+    if let Some(cell) = lowering.loop_cells.get(&instruction.identifier).copied() {
+        return crate::loop_cells::reset_cell(lowering, instruction, cell);
+    }
     let Some(Operand::Type(stored)) = instruction.operands.first() else {
         return Err(CodegenError::InvalidModule("cell.local without type"));
     };

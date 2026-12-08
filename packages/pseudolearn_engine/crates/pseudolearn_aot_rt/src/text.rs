@@ -5,8 +5,8 @@ use crate::kinds::{CHARACTER_OPERAND_FLAG, kind_code, kind_from_code, profile_in
 use crate::trap::Trap;
 use pseudolearn_library::{parse_integer, parse_real};
 use pseudolearn_runtime::{
-    TextPart, compare_text, concat_cells, concat_parts, new_text, text_cells, text_character,
-    text_content, text_length,
+    TextPart, ValueKind, compare_text, concat_cells, concat_parts, new_ascii_text, new_text,
+    text_cells, text_character, text_content, text_length,
 };
 use std::cmp::Ordering;
 
@@ -23,6 +23,38 @@ pub extern "C" fn rt_aot_text_literal(
 ) -> u32 {
     let content = borrow_slice(bytes, length);
     run_entry(context, site, |entry| text_literal(entry, content))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_aot_text_literal_slot(
+    context: *mut AotRuntimeContext,
+    site: u32,
+    bytes: *const u8,
+    ordinal_and_length: u64,
+) -> u32 {
+    let length = usize::try_from(ordinal_and_length & 0xffff_ffff).unwrap_or(usize::MAX);
+    let ordinal = usize::try_from(ordinal_and_length >> 32).unwrap_or(usize::MAX);
+    let content = borrow_slice(bytes, length);
+    run_entry(context, site, |entry| {
+        let handle_word = text_literal(entry, content)?;
+        let handle = u32::try_from(handle_word).map_err(|_| Trap::named("internalFault"))?;
+        let needed = ordinal
+            .checked_add(1)
+            .ok_or_else(|| Trap::named("internalFault"))?;
+        if entry.engine.literal_handles.len() < needed {
+            let growth = needed.saturating_sub(entry.engine.literal_handles.len());
+            entry
+                .engine
+                .literal_handles
+                .try_reserve(growth)
+                .map_err(|_| pseudolearn_runtime::MemoryError::Resource)?;
+            entry.engine.literal_handles.resize(needed, 0);
+        }
+        if let Some(slot) = entry.engine.literal_handles.get_mut(ordinal) {
+            *slot = handle;
+        }
+        Ok(handle_word)
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -142,10 +174,48 @@ fn text_concat(entry: &mut Entry<'_>, left: u64, right: u64) -> Result<u64, Trap
 
 fn text_format(entry: &mut Entry<'_>, word: u64, descriptor: u32) -> Result<u64, Trap> {
     let kind = kind_from_code(kind_code(descriptor))?;
+    if kind == ValueKind::Integer {
+        return format_integer_text(entry, i64::from_ne_bytes(word.to_ne_bytes()));
+    }
     let text = format_word(entry.engine, word, (kind, profile_index(descriptor)))?;
     let points = u64::try_from(text.chars().count()).unwrap_or(u64::MAX);
     let roots = entry.allocation_roots(text_cells(points)?)?;
     let handle = new_text(&mut entry.engine.heap, &text, false, &roots)?;
+    Ok(u64::from(handle.0))
+}
+
+fn format_integer_text(entry: &mut Entry<'_>, value: i64) -> Result<u64, Trap> {
+    let mut digits = [0_u8; 20];
+    let mut cursor = digits.len();
+    let mut remaining = value.unsigned_abs();
+    loop {
+        cursor = cursor
+            .checked_sub(1)
+            .ok_or_else(|| Trap::named("internalFault"))?;
+        let digit = u8::try_from(remaining % 10).map_err(|_| Trap::named("internalFault"))?;
+        if let Some(slot) = digits.get_mut(cursor) {
+            *slot = b'0'.saturating_add(digit);
+        }
+        remaining /= 10;
+        if remaining == 0 {
+            break;
+        }
+    }
+    if value < 0 {
+        cursor = cursor
+            .checked_sub(1)
+            .ok_or_else(|| Trap::named("internalFault"))?;
+        if let Some(slot) = digits.get_mut(cursor) {
+            *slot = b'-';
+        }
+    }
+    let slice = digits
+        .get(cursor..)
+        .ok_or_else(|| Trap::named("internalFault"))?;
+    let text = std::str::from_utf8(slice).map_err(|_| Trap::named("internalFault"))?;
+    let points = u64::try_from(text.len()).map_err(|_| Trap::named("internalFault"))?;
+    let roots = entry.allocation_roots(text_cells(points)?)?;
+    let handle = new_ascii_text(&mut entry.engine.heap, text, false, &roots)?;
     Ok(u64::from(handle.0))
 }
 

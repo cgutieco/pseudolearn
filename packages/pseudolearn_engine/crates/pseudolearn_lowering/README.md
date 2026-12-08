@@ -88,6 +88,10 @@ flowchart LR
   dominancia.
 - La VM registra el punto de un puente solo cuando la cesión va a ocurrir (`vm`, cancelación guardada); el backend
   nativo lo aplaza a la rama fría en la que de verdad cede (`codegen`, `lower_yield`).
+- **Ordenación sintetizada en SSA** (`collection_sort`, `collection_merge`): los contadores de anchura, inicio,
+  izquierda, derecha y destino se transportan como parámetros de bloque en lugar de `cell.local`, y los valores cargados
+  para la comparación se pasan directamente al bloque de escritura para evitar una tercera carga por elemento. Se
+  conserva el `collection.commit` por pasada para mantener el mismo consumo observable de versiones.
 
 ## Comandos útiles
 

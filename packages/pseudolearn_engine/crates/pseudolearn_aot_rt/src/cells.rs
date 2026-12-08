@@ -16,6 +16,7 @@ pub(crate) enum CellTarget {
         word: u64,
         defined: bool,
         origin_site: u32,
+        retains: bool,
     },
     Managed {
         cell: MemoryCell,
@@ -63,12 +64,16 @@ impl CellSlot {
     fn resolved(&self) -> CellTarget {
         match self.target {
             CellTarget::Local {
-                kind, origin_site, ..
+                kind,
+                origin_site,
+                retains,
+                ..
             } => CellTarget::Local {
                 kind,
                 word: self.word,
                 defined: self.readable == 1,
                 origin_site,
+                retains,
             },
             managed => managed,
         }
@@ -78,17 +83,27 @@ impl CellSlot {
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_aot_cell_local(context: *mut AotRuntimeContext, site: u32, kind: u32) -> u32 {
     run_entry(context, site, |entry| {
-        let kind = kind_from_code(kind)?;
-        publish(
-            entry,
-            CellTarget::Local {
-                kind,
-                word: kind.absent(),
-                defined: false,
-                origin_site: site,
-            },
-        )
+        publish_local(entry, site, kind, false)
     })
+}
+
+pub(crate) fn publish_local(
+    entry: &mut Entry<'_>,
+    site: u32,
+    kind: u32,
+    transport: bool,
+) -> Result<u64, Trap> {
+    let kind = kind_from_code(kind)?;
+    publish(
+        entry,
+        CellTarget::Local {
+            kind,
+            word: kind.absent(),
+            defined: false,
+            origin_site: site,
+            retains: transport && kind == ValueKind::Reference,
+        },
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -148,6 +163,7 @@ pub extern "C" fn rt_aot_cell_load(context: *mut AotRuntimeContext, site: u32, c
                 word,
                 defined,
                 origin_site,
+                ..
             } => local_value(kind, word, defined)
                 .map_err(|trap| named_cell_trap(entry, origin_site, trap)),
         }
@@ -178,13 +194,29 @@ pub(crate) fn store_word(entry: &mut Entry<'_>, cell: u32, word: u64) -> Result<
             write_memory_cell(&mut entry.engine.heap, cell, word)?;
         }
         CellTarget::Local {
-            kind, origin_site, ..
+            kind,
+            word: previous,
+            origin_site,
+            retains,
+            ..
         } => {
+            if retains && kind == ValueKind::Reference {
+                let previous_handle = u32::try_from(previous).unwrap_or(0);
+                let next_handle = u32::try_from(word).unwrap_or(0);
+                if previous_handle != 0 && previous_handle != next_handle {
+                    let owner = u32::try_from(slot).map_err(|_| Trap::named("internalFault"))?;
+                    entry
+                        .engine
+                        .retention_ledger
+                        .retain(owner, previous_handle)?;
+                }
+            }
             let stored = CellTarget::Local {
                 kind,
                 word,
                 defined: true,
                 origin_site,
+                retains,
             };
             *entry
                 .engine

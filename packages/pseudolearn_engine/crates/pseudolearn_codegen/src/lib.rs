@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod abi_signatures;
+mod abi_table;
 mod array_fast_path;
 mod block_accounting;
 mod block_order;
@@ -8,6 +9,8 @@ mod block_parameters;
 mod borrowed_roots;
 mod cell_frames;
 mod class_table;
+mod collection_fast_path;
+mod collection_store_fast_path;
 mod constant_folding;
 mod constant_overflow;
 mod context_layout;
@@ -29,6 +32,7 @@ mod lexical_roots;
 mod lexical_roots_tests;
 mod literals;
 mod liveness;
+mod loop_cells;
 mod lower_arithmetic;
 mod lower_arrays;
 mod lower_calls;
@@ -56,6 +60,7 @@ mod memory_regions;
 mod object_allocation;
 mod object_emitter;
 mod object_fast_path;
+mod result_cells;
 mod runtime_calls;
 mod shadow_stack;
 mod snapshot_cells;

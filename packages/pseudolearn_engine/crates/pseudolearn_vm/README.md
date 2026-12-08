@@ -89,6 +89,9 @@ máquina entre pausas.
 - **`task.cleanup_check`**: si la tarea está en limpieza y la cancelación se aplicó en este mismo marco
   (`cleanup_depths`), borra el punto del marco y salta a su destino; si no, continúa. Así una cancelación recibida
   dentro de un cuerpo de `Diferir` termina ese cuerpo y luego ejecuta las limpiezas exteriores.
+- **Ordenación natural marcada** (`machine/calls.rs`, `machine/collections.rs`): al invocar una función con
+  `natural_sort`, la VM ejecuta `vector_sort_natural` directamente con `memory_roots()` y avanza a la continuación del
+  llamador sin empujar marco ni emitir eventos de traza adicionales.
 - Sin `unsafe`.
 
 ## Comandos útiles

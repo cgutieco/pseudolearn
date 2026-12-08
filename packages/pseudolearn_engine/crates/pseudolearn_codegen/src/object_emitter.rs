@@ -19,7 +19,6 @@ use pseudolearn_aot_rt::{
     ClassDescriptor, ExecutableMetadata, ExecutableSettings, FaultSite, encode_metadata,
 };
 use pseudolearn_ir::Module;
-use std::collections::HashMap;
 
 const ENTRY_FUNCTION_NAME: &str = "main";
 
@@ -283,13 +282,7 @@ fn function_environment<'program>(
             .iter()
             .map(|callee| object.declare_func_in_func(*callee, clif))
             .collect(),
-        literals: declarations
-            .literals
-            .iter()
-            .map(|(content, storage)| {
-                (content.clone(), object.declare_data_in_func(*storage, clif))
-            })
-            .collect::<HashMap<_, _>>(),
+        literals: crate::literals::import_literals(object, clif, declarations.literals),
         classes: declarations.classes,
         charging: declarations.charging,
         task_runtime: declarations.task_runtime,

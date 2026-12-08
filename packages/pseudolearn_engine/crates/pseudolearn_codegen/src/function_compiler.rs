@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use crate::abi_signatures::Entry;
 use crate::block_accounting::charge_block_mass;
 use crate::block_order::reverse_postorder;
 use crate::definition::Definition;
@@ -8,9 +9,12 @@ use crate::fault_table::FaultTable;
 use crate::instruction_dispatch::lower_instruction;
 use crate::liveness::live_roots;
 use crate::lowering::{FunctionEnvironment, Instruction, Lowering, finish_cold_blocks};
+use crate::runtime_calls::{RuntimeCall, call_runtime};
 use crate::type_mapping::clif_type;
 use cranelift_codegen::ir::{Function as ClifFunction, InstBuilder, MemFlagsData, types};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+use pseudolearn_aot_rt::CollectionCommand;
+use pseudolearn_ir::collection_types::{NaturalSortKind, natural_sort_target};
 use pseudolearn_ir::{BlockId, Function, IrType};
 use std::collections::HashMap;
 
@@ -20,6 +24,9 @@ pub(crate) fn compile_function<'program>(
     clif: &mut ClifFunction,
     faults: &'program mut FaultTable,
 ) -> Result<(), CodegenError> {
+    if let Some(kind) = natural_sort_target(function, environment.module) {
+        return compile_natural_sort(function, environment, (clif, faults), kind);
+    }
     let mut builder_context = FunctionBuilderContext::new();
     let builder = FunctionBuilder::new(clif, &mut builder_context);
     let mut lowering = start_function(builder, function, environment, faults)?;
@@ -30,6 +37,88 @@ pub(crate) fn compile_function<'program>(
     lowering.builder.seal_all_blocks();
     lowering.builder.finalize(environment.frontend);
     Ok(())
+}
+
+fn compile_natural_sort<'program>(
+    function: &'program Function,
+    environment: &'program FunctionEnvironment<'program>,
+    output: (&mut ClifFunction, &'program mut FaultTable),
+    kind: NaturalSortKind,
+) -> Result<(), CodegenError> {
+    let (clif, faults) = output;
+    let mut builder_context = FunctionBuilderContext::new();
+    let mut builder = FunctionBuilder::new(clif, &mut builder_context);
+    let entry = builder.create_block();
+    builder.append_block_params_for_function_params(entry);
+    builder.switch_to_block(entry);
+    let entry_values = builder.block_params(entry).to_vec();
+    let context = *entry_values
+        .first()
+        .ok_or(CodegenError::InvalidModule("sort without context"))?;
+    let handle = *entry_values
+        .get(1)
+        .ok_or(CodegenError::InvalidModule("sort without receiver"))?;
+    let mut lowering = initial_state(
+        builder,
+        function,
+        environment,
+        (faults, context, HashMap::new()),
+    );
+    enter_frame(&mut lowering);
+    emit_natural_sort_call(&mut lowering, handle, kind)?;
+    leave_frame(&mut lowering);
+    crate::lowering::emit_return_zero(&mut lowering);
+    finish_cold_blocks(&mut lowering)?;
+    lowering.builder.seal_all_blocks();
+    lowering.builder.finalize(environment.frontend);
+    Ok(())
+}
+
+fn emit_natural_sort_call(
+    lowering: &mut Lowering<'_, '_>,
+    handle: cranelift_codegen::ir::Value,
+    kind: NaturalSortKind,
+) -> Result<(), CodegenError> {
+    let one = lowering.builder.ins().iconst(types::I64, 1);
+    let zero = lowering.builder.ins().iconst(types::I64, 0);
+    let absent_key = lowering
+        .builder
+        .ins()
+        .iconst(types::I64, i64::from(u32::MAX));
+    let kind_word = lowering
+        .builder
+        .ins()
+        .iconst(types::I64, i64::from(kind.code()));
+    let receiver = lowering.builder.ins().uextend(types::I64, handle);
+    let packet = [one, zero, zero, zero, absent_key, kind_word, receiver];
+    let buffer = crate::inline_memory::spill_words(lowering, &packet)?;
+    let command = lowering
+        .builder
+        .ins()
+        .iconst(types::I32, i64::from(CollectionCommand::SortNatural.code()));
+    let operands = [command, buffer];
+    let call = RuntimeCall {
+        target: Entry::Collection,
+        code_name: "collectionLimitExceeded",
+        span: lowering.function.declaration_span,
+        operands: &operands,
+    };
+    let _ = call_runtime(lowering, &call)?;
+    Ok(())
+}
+
+fn leave_frame(lowering: &mut Lowering<'_, '_>) {
+    let offset = lowering.environment.layout.frame_depth;
+    let context = lowering.context;
+    let depth = lowering
+        .builder
+        .ins()
+        .load(types::I32, MemFlagsData::trusted(), context, offset);
+    let released = lowering.builder.ins().iadd_imm_s(depth, -1);
+    lowering
+        .builder
+        .ins()
+        .store(MemFlagsData::trusted(), released, context, offset);
 }
 
 fn start_function<'func, 'program>(
@@ -180,6 +269,7 @@ fn initial_state<'func, 'program>(
         flag_variables: HashMap::new(),
         cell_frame_variable: None,
         transport_cells: HashMap::new(),
+        loop_cells: HashMap::new(),
         buffer_cells: crate::transport_cells::buffer_cell_values(function),
         buffer_cell_slots: HashMap::new(),
         snapshot_cells: crate::snapshot_cells::release_points(function),

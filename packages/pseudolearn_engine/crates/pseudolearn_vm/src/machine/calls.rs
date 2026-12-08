@@ -22,6 +22,9 @@ impl<'program> Machine<'program> {
             .copied()
             .ok_or(INVALID_BYTECODE)?;
         let (callee, callee_index) = self.resolve_callee(&site)?;
+        if let Some(kind_code) = callee.natural_sort {
+            return self.call_natural_sort(&site, kind_code);
+        }
         if self.frames.len().saturating_add(1) >= self.options.depth
             && !callee.name.starts_with("@__collection.")
             && usize::try_from(self.current_depth()).unwrap_or(usize::MAX) >= self.options.depth

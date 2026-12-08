@@ -88,6 +88,22 @@ Importa `abi` y `diagnostics`; las externas son `serde`, `serde_json`, `sha2` y 
   `usize` en wasm32 da el mismo `cellLimitExceeded` que en 64 bits. Los contadores que solo deciden si recolectar
   (`asignadas`, la suma de vivas) saturan: desbordarlos obliga a recolectar, y la comparación final de `vivas +
   celdas` contra el presupuesto se hace con suma comprobada.
+- **Operaciones en bloque de colecciones** (`collection/bulk.rs`, `collection/reorder.rs`, `vector.rs`, `dictionary/rebuild.rs`):
+  `vector_commit`, `vector_reverse`, `grow`, los desplazamientos de `vector_insert`/`vector_remove` y `copy_entry` copian
+  o intercambian rangos de palabras directamente en `heap.words` sin construir `Vec<u64>` por elemento. `vector_clone`
+  reserva una sola vez el total de celdas del búfer (`prepare(n·w')` tras la cabecera, equivalente a la reserva
+  incremental porque las celdas lógicas crecen de forma monótona) y copia los bancos en bloque dejando versión y
+  capacidad en `n`. `dictionary_remove` omite la lectura del valor descartado y compacta in situ en los búferes
+  existentes cuando la capacidad es mayor que cero, poniendo a cero la cola `[destino, used)` para no retener raíces
+  muertas y reconstruyendo el índice con la misma capacidad.
+- **Ordenación natural nativa** (`collection/sort.rs`): `vector_sort_natural` reproduce el protocolo `begin_sort`,
+  dos clones reales (mismas celdas y umbral de presupuesto), fusión ascendente estable con el mismo predicado `<=` por
+  tipo (incluido `0.0 <= -0.0`), avance de versión del clon por número de pasadas, `check` y `commit` final, alternando
+  origen y destino entre ambos clones sin copiar de vuelta en cada pasada.
+- **Texto sin copias ni decodificación redundante** (`text/parts.rs`, `text/create.rs`, `text/mod.rs`): `concat_parts`
+  comprueba el rango en `arena.text` y copia con `extend_from_within` sin revalidar UTF-8; `new_ascii_text` crea textos
+  ASCII usando directamente su longitud en bytes; `compare_text` compara bytes UTF-8 directamente porque para UTF-8
+  válido el orden lexicográfico de bytes coincide con el orden de puntos de código.
 - **JSON sin recursión del anfitrión y operaciones directas sobre el bloque** (`json_document/reader.rs`, `flat.rs`, `render.rs`, `scalar.rs`, `splice.rs`, `subtree_builder.rs`, `query.rs`, `text_words.rs`): el documento compacto se
   aplana con una pila explícita de contenedores y se vuelve a escribir con otra en una sola pasada sobre `Vec<u8>` (`json_document_text_into`), sin tope de profundidad propio. La
   profundidad la acota `max_json_depth` al analizar, con un máximo efectivo de 4096 (`MAXIMUM_JSON_DEPTH`) que la

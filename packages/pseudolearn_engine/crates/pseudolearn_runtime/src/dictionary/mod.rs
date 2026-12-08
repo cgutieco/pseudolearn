@@ -7,7 +7,6 @@ mod rebuild;
 use crate::collection::storage::{read_word, write_word};
 use crate::collection::{
     self, CollectionWords, buffer, collection_layout, collection_length, number, read_value,
-    write_value,
 };
 use crate::{Handle, Heap, MemoryError};
 use pseudolearn_abi::dictionary_layout::{
@@ -50,10 +49,30 @@ pub fn dictionary_set(
     target: (u64, CollectionWords),
     roots: &[Handle],
 ) -> Result<(), MemoryError> {
+    let references: Vec<u64> = target
+        .1
+        .references
+        .iter()
+        .map(|reference| u64::from(reference.0))
+        .collect();
+    dictionary_set_words(
+        heap,
+        handle,
+        (target.0, (&target.1.scalars, &references)),
+        roots,
+    )
+}
+
+pub fn dictionary_set_words(
+    heap: &mut Heap,
+    handle: Handle,
+    target: (u64, (&[u64], &[u64])),
+    roots: &[Handle],
+) -> Result<(), MemoryError> {
     let layout = layout(heap, handle)?;
-    collection::value_matches(layout.value, &target.1)?;
+    collection::slices_match(layout.value, target.1.0, target.1.1)?;
     if let Some((position, _)) = index::find(heap, handle, target.0)? {
-        return write_value(heap, handle, position, &target.1);
+        return collection::write_word_slices(heap, handle, position, target.1);
     }
     let length = collection_length(heap, handle)?;
     let next = length.checked_add(1).ok_or(MemoryError::CollectionLimit)?;
@@ -61,20 +80,20 @@ pub fn dictionary_set(
     let cells = layout
         .logical_cells(next)
         .ok_or(MemoryError::CollectionLimit)?;
-    let mut retained = collection::retained(roots, handle, &target.1);
-    if layout.key == DictionaryKeyKind::String {
-        retained.push(Handle(
-            u32::try_from(target.0).map_err(|_| MemoryError::Internal)?,
-        ));
+    let delta = cells
+        .checked_sub(layout.logical_cells(length).ok_or(MemoryError::Internal)?)
+        .ok_or(MemoryError::Internal)?;
+    if heap.needs_collection(delta) {
+        let mut retained = collection::retained_words(roots, handle, target.1.1)?;
+        if layout.key == DictionaryKeyKind::String {
+            retained.push(Handle(
+                u32::try_from(target.0).map_err(|_| MemoryError::Internal)?,
+            ));
+        }
+        heap.prepare(delta, &retained)?;
     }
-    heap.prepare(
-        cells
-            .checked_sub(layout.logical_cells(length).ok_or(MemoryError::Internal)?)
-            .ok_or(MemoryError::Internal)?,
-        &retained,
-    )?;
     rebuild::grow(heap, handle, next)?;
-    write_entry(heap, handle, (next, version), &target)?;
+    write_entry(heap, handle, (next, version), target)?;
     collection::cells(heap, handle, cells)
 }
 
@@ -82,11 +101,10 @@ pub fn dictionary_remove(
     heap: &mut Heap,
     handle: Handle,
     key: u64,
-) -> Result<Option<CollectionWords>, MemoryError> {
+) -> Result<Option<()>, MemoryError> {
     let Some((position, slot)) = index::find(heap, handle, key)? else {
         return Ok(None);
     };
-    let value = read_value(heap, handle, position)?;
     let version = collection::next_version(heap, handle)?;
     let length = collection_length(heap, handle)?
         .checked_sub(1)
@@ -109,7 +127,7 @@ pub fn dictionary_remove(
         .logical_cells(length)
         .ok_or(MemoryError::Internal)?;
     collection::cells(heap, handle, cells)?;
-    Ok(Some(value))
+    Ok(Some(()))
 }
 
 pub fn dictionary_entry(
@@ -176,13 +194,13 @@ fn write_entry(
     heap: &mut Heap,
     handle: Handle,
     counters: (u32, u32),
-    target: &(u64, CollectionWords),
+    target: (u64, (&[u64], &[u64])),
 ) -> Result<(), MemoryError> {
     let (next, version) = counters;
     let layout = layout(heap, handle)?;
     let position = number(heap, handle, DICTIONARY_USED_OFFSET)?;
     let hash = index::hash(heap, layout.key, target.0)?;
-    write_value(heap, handle, position, &target.1)?;
+    collection::write_word_slices(heap, handle, position, target.1)?;
     for (offset, value) in [
         (DICTIONARY_KEYS_OFFSET, target.0),
         (DICTIONARY_HASHES_OFFSET, hash),
