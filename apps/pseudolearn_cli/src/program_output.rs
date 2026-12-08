@@ -1,6 +1,6 @@
 use crate::messages;
 use crate::options::CliOptions;
-use crate::output_streams::{error_ranges, segments};
+use crate::output_streams::{error_ranges, pending_error_ranges, segments};
 use crate::standard_streams::{write_error, write_program_output};
 use pseudolearn_api::{ApiDiagnostic, ApiPosition, ApiSpan};
 use serde_json::Value;
@@ -23,7 +23,7 @@ fn present_batch(
     }
     let output = response.get("output").and_then(Value::as_str).unwrap_or("");
     let errors = error_ranges(response);
-    for (stream, text) in segments(output, *printed, &errors) {
+    for (stream, text) in segments(output, *printed, pending_error_ranges(&errors, *printed)) {
         if write_program_output(stream, text).is_err() {
             return Presented::Lost;
         }

@@ -16,6 +16,9 @@ pub fn execute_run(options: &CliOptions) -> Result<i32, CliError> {
     if options.execution.native {
         return crate::native_run_command::execute_native(options, path, request);
     }
+    if !options.json_output && !options.execution.trace && !options.execution.editor {
+        return crate::console_run::execute(options, path, &request);
+    }
     let mut session = ApiSession::default();
     crate::physical_session::declare_network_capabilities(&mut session)?;
     let analysis = result(session.call("create_analysis", &json!(request)))?;
@@ -52,34 +55,69 @@ fn stream_execution(
     source: (&str, &str),
 ) -> Result<i32, CliError> {
     let mut output_bytes = 0;
+    let mut window = crate::tape_window::TapeWindow::new();
     loop {
-        let response =
-            result(session.call("advance", &json!({"resource":resource,"batch_size":4096})))?;
+        let mut response = advance_with_window(session, resource, &mut window)?;
         if let Some(code) =
             crate::program_output::show_batch(options, source, &response, &mut output_bytes)
         {
             return Ok(code);
         }
-        match response
-            .pointer("/termination/kind")
-            .and_then(Value::as_str)
-        {
-            Some("running") => {}
-            Some("awaiting_effect") if host.is_some() => {
-                if let Some(physical) = host.as_deref_mut() {
-                    crate::physical_session::resolve_effect(
-                        session, resource, &response, physical,
-                    )?;
-                }
-            }
-            Some("awaiting_input") => {
-                if !feed_input(session, resource, &response)? {
-                    return finish(options, source.0, &response);
-                }
-            }
-            _ => return conclude(options, source.0, &response),
+        if let Some(code) = finish_stream_step(
+            (session, resource, host.as_deref_mut()),
+            (&mut response, &mut window),
+            options,
+            source.0,
+        )? {
+            return Ok(code);
         }
     }
+}
+
+fn finish_stream_step(
+    (session, resource, host): (
+        &mut ApiSession,
+        &Value,
+        Option<&mut crate::dap_effects::EffectHost>,
+    ),
+    (response, window): (&mut Value, &mut crate::tape_window::TapeWindow),
+    options: &CliOptions,
+    path: &str,
+) -> Result<Option<i32>, CliError> {
+    match response
+        .pointer("/termination/kind")
+        .and_then(Value::as_str)
+    {
+        Some("running") => Ok(None),
+        Some("awaiting_effect") if host.is_some() => {
+            if let Some(physical) = host {
+                crate::physical_session::resolve_effect(session, resource, response, physical)?;
+            }
+            Ok(None)
+        }
+        Some("awaiting_input") if feed_input(session, resource, response)? => Ok(None),
+        Some("awaiting_input") => {
+            window.splice(response);
+            finish(options, path, response).map(Some)
+        }
+        _ => {
+            window.splice(response);
+            conclude(options, path, response).map(Some)
+        }
+    }
+}
+
+fn advance_with_window(
+    session: &mut ApiSession,
+    resource: &Value,
+    window: &mut crate::tape_window::TapeWindow,
+) -> Result<Value, CliError> {
+    let mut response = result(session.call(
+        "advance",
+        &json!({"resource":resource,"batch_size":4096,"effect_tape_from":window.request_start()}),
+    ))?;
+    window.absorb(&mut response)?;
+    Ok(response)
 }
 
 fn conclude(options: &CliOptions, path: &str, response: &Value) -> Result<i32, CliError> {
@@ -147,7 +185,7 @@ fn process_exit_code(response: &Value) -> i32 {
         .unwrap_or(0)
 }
 
-fn render_rejected(
+pub(crate) fn render_rejected(
     options: &CliOptions,
     path: &str,
     request: &ExecuteRequest,
@@ -175,10 +213,13 @@ pub(crate) fn render_diagnostics(options: &CliOptions, path: &str, diagnostics: 
 }
 
 fn result(response: Value) -> Result<Value, CliError> {
-    response
-        .get("value")
-        .cloned()
-        .ok_or_else(|| operational(response))
+    if let Value::Object(mut fields) = response {
+        if let Some(value) = fields.remove("value") {
+            return Ok(value);
+        }
+        return Err(operational(Value::Object(fields)));
+    }
+    Err(operational(response))
 }
 
 fn operational(error: impl std::fmt::Display) -> CliError {

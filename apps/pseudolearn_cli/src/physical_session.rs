@@ -51,21 +51,19 @@ pub(crate) fn resolve_effect(
     response: &Value,
     host: &mut crate::dap_effects::EffectHost,
 ) -> Result<(), CliError> {
-    let effects = response
-        .get("pending_effects")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_else(|| {
-            response
-                .get("pending_effect")
-                .cloned()
-                .into_iter()
-                .collect()
-        });
-    for effect in effects {
-        host.submit(effect).map_err(CliError::Operational)?;
+    let mut submitted = false;
+    if let Some(effects) = response.get("pending_effects").and_then(Value::as_array) {
+        for effect in effects {
+            submitted |= host.submit(effect.clone()).map_err(CliError::Operational)?;
+        }
+    } else if let Some(effect) = response.get("pending_effect") {
+        submitted |= host.submit(effect.clone()).map_err(CliError::Operational)?;
     }
-    for (request, reply) in host.completed() {
+    let completed = host.wait_completed();
+    if (submitted || host.is_pending()) && completed.is_empty() {
+        return Err(CliError::Operational("host worker closed".to_owned()));
+    }
+    for (request, reply) in completed {
         let answer = session.call(
             "effect_result",
             &json!({"resource":resource,
@@ -75,6 +73,5 @@ pub(crate) fn resolve_effect(
             return Err(CliError::Operational(answer.to_string()));
         }
     }
-    std::thread::sleep(std::time::Duration::from_millis(1));
     Ok(())
 }

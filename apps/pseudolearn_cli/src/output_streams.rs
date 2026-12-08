@@ -24,6 +24,11 @@ pub(crate) fn error_ranges(response: &Value) -> Vec<(usize, usize)> {
         .unwrap_or_default()
 }
 
+pub(crate) fn pending_error_ranges(errors: &[(usize, usize)], printed: usize) -> &[(usize, usize)] {
+    let start = errors.partition_point(|(_, end)| *end <= printed);
+    errors.get(start..).unwrap_or_default()
+}
+
 pub(crate) fn segments<'text>(
     output: &'text str,
     printed: usize,
@@ -52,7 +57,7 @@ pub(crate) fn segments<'text>(
 
 #[cfg(test)]
 mod tests {
-    use super::{Stream, segments};
+    use super::{Stream, pending_error_ranges, segments};
 
     #[test]
     fn splits_output_around_error_ranges_in_program_order() {
@@ -83,5 +88,15 @@ mod tests {
     fn without_ranges_everything_is_plain_output() {
         assert_eq!(segments("abc", 1, &[]), vec![(Stream::Output, "bc")]);
         assert_eq!(segments("abc", 3, &[]), Vec::new());
+    }
+
+    #[test]
+    fn pending_error_ranges_filters_by_printed_cursor() {
+        let ranges = [(0, 3), (4, 8), (10, 14)];
+        assert_eq!(pending_error_ranges(&ranges, 0), &ranges);
+        assert_eq!(pending_error_ranges(&ranges, 3), &ranges[1..]);
+        assert_eq!(pending_error_ranges(&ranges, 6), &ranges[1..]);
+        assert_eq!(pending_error_ranges(&ranges, 14), &[]);
+        assert_eq!(pending_error_ranges(&[], 5), &[]);
     }
 }

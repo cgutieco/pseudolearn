@@ -8,6 +8,7 @@ mod aot_project_adapter;
 mod build_command;
 mod check_command;
 mod confined_sources;
+mod console_run;
 mod dap_api;
 mod dap_breakpoints;
 mod dap_control;
@@ -76,6 +77,7 @@ mod run_command;
 mod runtime_archive;
 mod standard_streams;
 mod tape_files;
+mod tape_window;
 mod trace_output;
 mod translate_command;
 
