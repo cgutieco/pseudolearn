@@ -78,10 +78,9 @@ impl Machine<'_> {
     }
 
     fn apply_moves(&mut self, start: usize, end: usize) -> Result<(), Fault> {
-        let function = std::sync::Arc::clone(&self.current);
-        let moves = function.moves.get(start..end).ok_or(INVALID_BYTECODE)?;
-        for entry in moves {
-            self.move_within(entry)?;
+        for index in start..end {
+            let entry = *self.current.moves.get(index).ok_or(INVALID_BYTECODE)?;
+            self.move_within(&entry)?;
         }
         Ok(())
     }

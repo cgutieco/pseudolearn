@@ -112,6 +112,7 @@ impl Machine<'_> {
             .waiting()
             .for_scope(current, scope)
             .map_err(task_fault)?;
+        self.tasks.sync_current_running();
         self.event_task_suspended("join", scope.0);
         self.schedule_next(true, true)?;
         Ok(Flow::Continue)
@@ -119,8 +120,7 @@ impl Machine<'_> {
 
     pub(crate) fn yield_task(&mut self) -> Result<Flow, Fault> {
         let current = self.tasks.current;
-        let may_yield = self.tasks.agenda.may_yield(current);
-        if !self.tasks.quantum.at_backedge(current, may_yield) {
+        if !self.tasks.quantum.expired(current) || !self.tasks.agenda.may_yield(current) {
             return Ok(Flow::Continue);
         }
         self.tasks
@@ -128,6 +128,7 @@ impl Machine<'_> {
             .execution()
             .yield_task(current)
             .map_err(task_fault)?;
+        self.tasks.sync_current_running();
         self.sync_ready_events("yield");
         self.schedule_next(true, false)?;
         Ok(Flow::Continue)

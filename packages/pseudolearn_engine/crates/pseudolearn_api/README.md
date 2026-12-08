@@ -92,6 +92,11 @@ flowchart LR
   por dentro, así que paginar una colección visible no depende de su tamaño. El peor caso es O(marcos + referencias
   publicadas). Una colección solo se recorre si su clave o su valor puede ser un objeto, y un arreglo, si su elemento es
   una referencia.
+- **Despacho directo, avance por lotes e historial opcional** (`resources`, `execution_response`, `event_payload_wire`, `execution_setup`, `execution_bulk`, `execution_host_batch`, `console_execution`):
+  - `ApiSession::call`, `advance_response` y `event_payload_wire` construyen `serde_json::Value` y mapas ordenados directamente sin rondas intermedias de serialización y análisis.
+  - `execution_setup` analiza el historial requerido (`HistoryNeeds`): cuando no hace falta consultar estados pasados (solo salida, traza en vivo o ejecución directa), desactiva la línea temporal y los puntos de control; además usa el gemelo `Fast` de la VM cuando no se piden eventos ni límites de sondeo.
+  - `drive_bulk` avanza mediante `Machine::run_to_boundary` entre fronteras observables (salida, entrada, efectos pendientes, fin o límite de eventos) y `ReservationSync` sincroniza reservas solo cuando cambia la generación de efectos pendientes de la VM (`effect_set_generation`).
+  - `ConsoleExecution` expone pasos tipados (`ConsoleStep` y `ConsoleTermination`) para consumidores de consola que no necesitan JSON por paso.
 - Sin `unsafe`; la salida es determinista.
 
 ## Comandos útiles

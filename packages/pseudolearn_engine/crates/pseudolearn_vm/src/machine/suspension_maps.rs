@@ -55,8 +55,8 @@ fn maps(function: &LoadedFunction, position: usize, probed: bool) -> Result<Live
         &function.reference_live
     };
     let reference_map = maps
-        .get(&position)
-        .or_else(|| live.get(position))
+        .get(position)
+        .or_else(|| live.get(position).map(Vec::as_slice))
         .ok_or(INVALID_BYTECODE)?;
     Ok((scalar_map, reference_map))
 }

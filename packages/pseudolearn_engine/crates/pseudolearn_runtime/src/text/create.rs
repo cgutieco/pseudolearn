@@ -1,4 +1,4 @@
-use crate::heap::{AllocationRequest, Shape};
+use crate::heap::{AllocationRequest, RootSource, Shape};
 use crate::{Heap, MemoryError};
 use pseudolearn_abi::{
     CommonHeader, Handle, LITERAL_STATUS_MASK, STRING_FIXED_WORDS_COUNT, TEXT_ASCII_STATUS_MASK,
@@ -8,30 +8,39 @@ pub fn new_text(
     heap: &mut Heap,
     text: &str,
     literal: bool,
-    roots: &[Handle],
+    mut roots: &[Handle],
+) -> Result<Handle, MemoryError> {
+    new_text_with_roots(heap, text, literal, &mut roots)
+}
+
+pub fn new_text_with_roots(
+    heap: &mut Heap,
+    text: &str,
+    literal: bool,
+    roots: &mut dyn RootSource,
 ) -> Result<Handle, MemoryError> {
     let points = u64::try_from(text.chars().count()).map_err(|_| MemoryError::Resource)?;
-    store_text(heap, text, (points, literal), roots)
+    store_text_with_roots(heap, text, (points, literal), roots)
 }
 
 pub fn new_ascii_text(
     heap: &mut Heap,
     text: &str,
     literal: bool,
-    roots: &[Handle],
+    mut roots: &[Handle],
 ) -> Result<Handle, MemoryError> {
     let points = u64::try_from(text.len()).map_err(|_| MemoryError::Resource)?;
-    store_text(heap, text, (points, literal), roots)
+    store_text_with_roots(heap, text, (points, literal), &mut roots)
 }
 
-fn store_text(
+fn store_text_with_roots(
     heap: &mut Heap,
     text: &str,
     options: (u64, bool),
-    roots: &[Handle],
+    roots: &mut dyn RootSource,
 ) -> Result<Handle, MemoryError> {
     let (points, literal) = options;
-    let handle = header(heap, points, literal, roots)?;
+    let handle = header_with_roots(heap, points, literal, roots)?;
     let offset = heap.arena.text.len();
     heap.arena
         .text
@@ -60,14 +69,14 @@ pub fn concat_text(
     )
 }
 
-pub(super) fn header(
+pub(super) fn header_with_roots(
     heap: &mut Heap,
     points: u64,
     literal: bool,
-    roots: &[Handle],
+    roots: &mut dyn RootSource,
 ) -> Result<Handle, MemoryError> {
     let cells = if literal { 0 } else { text_cells(points)? };
-    heap.allocate(
+    heap.allocate_with_roots(
         AllocationRequest {
             shape: Shape::Text,
             payload: STRING_FIXED_WORDS_COUNT,

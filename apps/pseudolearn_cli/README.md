@@ -53,9 +53,9 @@ flowchart BT
 |-----------------------------|-----------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
 | Opciones, idioma y mensajes | `options`, `locale_resolution`, `messages`, `preferences_command`                                                                 | Argumentos con alias es/en, idioma de interfaz y catálogo generado por `build.rs`           |
 | Flujos estándar             | `standard_streams`, `program_output`, `output_streams`                                                                            | Escriben en stdout y stderr sin pánico y deciden qué hacer si el lector cerró el flujo      |
-| Comandos                    | `check_command`, `run_command`, `build_command`, `format_command`, `translate_command`, `ir_command`, `lock_command`, `project_*` | Una orden por módulo; las de proyecto usan `--proyecto`                                     |
+| Comandos                    | `check_command`, `run_command`, `console_run`, `build_command`, `format_command`, `translate_command`, `ir_command`, `lock_command`, `project_*` | Una orden por módulo; las de proyecto usan `--proyecto`, y `console_run` atiende la vía directa de consola sin trazas ni JSON |
 | Lectura confinada           | `confined_sources`, `project_files`                                                                                               | Abre cada raíz con `cap-std` y entrega los bytes a la API                                   |
-| E/S física                  | `physical_host`, `physical_session`, `tape_files`                                                                                 | Atiende los efectos pendientes con `pseudolearn_host`; lee y escribe cintas                 |
+| E/S física                  | `physical_host`, `physical_session`, `tape_files`, `tape_window`                                                                  | Atiende los efectos pendientes con `pseudolearn_host`; lee, escribe y recorta tramos de cintas |
 | Servidores de protocolo     | `lsp_*`, `dap_*`, `mcp_*`, `editor_*`                                                                                             | LSP, DAP, MCP y el modo `ejecutar --editor`, cada uno por stdio                             |
 | Compilación nativa          | `native_*`, `linker_*`, `runtime_archive`                                                                                         | Enlaza con LLD, que descarga a la caché del usuario, y el runtime incrustado por `build.rs` |
 | Adaptadores SEE             | `adapter`, `aot_adapter`, `aot_project_adapter`                                                                                   | `pseudo --see-adapter [aot]` para la conformidad                                            |
@@ -166,6 +166,10 @@ Destinos de `compilar`: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-u
   - **Pendientes declarados:** Linux y Windows no están medidos para estas banderas de enlace; el respaldo con `cc`
     frente a `RT.LINKING#R5` queda pendiente de resolución.
 - Las reglas `TOOL.DAP` están en `cumple` en `conformance.yaml`: sus casos se miden contra `pseudo dap`.
+- **Ejecución VM de consola y cinta incremental** (`run_command`, `console_run`, `physical_session`, `tape_window`):
+  - Cuando `ejecutar` corre en VM sin `--json`, `--traza`, `--editor` ni `--nativo`, usa la sesión tipada `ConsoleExecution` de la API para recibir salida y errores sin serializar respuestas ni construir objetos JSON intermedios.
+  - Al resolver efectos físicos fuera de `--editor`, el bucle espera el resultado del trabajador bloqueándose en `HostWorker::wait` (expuesto vía `EffectHost::wait_completed`) en lugar de sondear con `sleep`.
+  - Con `--grabar-cinta`, cada paso solicita solo las entradas nuevas mediante `effect_tape_from` y reconstruye la cinta en memoria con `TapeWindow` usando el hash prefijo de cada entrada para emitir el mismo archivo final.
 - Solo se ejecutaron localmente los programas de aceptación en macOS arm64; Linux y Windows se verifican en sus propias
   máquinas.
 

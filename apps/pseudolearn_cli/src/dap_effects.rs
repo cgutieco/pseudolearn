@@ -30,8 +30,17 @@ impl EffectHost {
     }
 
     pub(crate) fn completed(&mut self) -> Vec<(Value, Value)> {
-        self.worker
-            .poll()
+        let replies = self.worker.poll();
+        self.pair_completed(replies)
+    }
+
+    pub(crate) fn wait_completed(&mut self) -> Vec<(Value, Value)> {
+        let replies = self.worker.wait();
+        self.pair_completed(replies)
+    }
+
+    fn pair_completed(&mut self, replies: Vec<Value>) -> Vec<(Value, Value)> {
+        replies
             .into_iter()
             .filter_map(|reply| {
                 let sequence = reply.get("effect_seq")?.as_u64()?;

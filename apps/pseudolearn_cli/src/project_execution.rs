@@ -25,39 +25,66 @@ pub(crate) fn run(options: &CliOptions, arguments: &Value) -> Result<Value, CliE
     let Some(resource) = started.get("resource") else {
         return Ok(started);
     };
-    let mut host = crate::physical_session::open_host(&options.execution)?
-        .map(crate::dap_effects::EffectHost::new)
-        .transpose()
-        .map_err(CliError::Operational)?;
+    let mut host = open_project_host(options)?;
+    let mut window = crate::tape_window::TapeWindow::new();
     loop {
-        let response =
-            value(session.call("advance", &json!({"resource":resource,"batch_size":4096})))?;
+        let mut response = advance_with_window(&mut session, resource, &mut window)?;
         match response
             .pointer("/termination/kind")
             .and_then(Value::as_str)
         {
             Some("running") => (),
             Some("awaiting_effect") => {
-                let host = host
+                let physical = host
                     .as_mut()
                     .ok_or_else(|| operational("missing physical host"))?;
-                crate::physical_session::resolve_effect(&mut session, resource, &response, host)?;
+                crate::physical_session::resolve_effect(
+                    &mut session,
+                    resource,
+                    &response,
+                    physical,
+                )?;
             }
-            Some("awaiting_input") => {
-                if !crate::run_command::feed_input(&mut session, resource, &response)? {
-                    return Ok(response);
-                }
+            Some("awaiting_input")
+                if crate::run_command::feed_input(&mut session, resource, &response)? => {}
+            _ => {
+                window.splice(&mut response);
+                return Ok(response);
             }
-            _ => return Ok(response),
         }
     }
 }
 
+fn open_project_host(
+    options: &CliOptions,
+) -> Result<Option<crate::dap_effects::EffectHost>, CliError> {
+    crate::physical_session::open_host(&options.execution)?
+        .map(crate::dap_effects::EffectHost::new)
+        .transpose()
+        .map_err(CliError::Operational)
+}
+
+fn advance_with_window(
+    session: &mut ApiSession,
+    resource: &Value,
+    window: &mut crate::tape_window::TapeWindow,
+) -> Result<Value, CliError> {
+    let mut response = value(session.call(
+        "advance",
+        &json!({"resource":resource,"batch_size":4096,"effect_tape_from":window.request_start()}),
+    ))?;
+    window.absorb(&mut response)?;
+    Ok(response)
+}
+
 fn value(response: Value) -> Result<Value, CliError> {
-    response
-        .get("value")
-        .cloned()
-        .ok_or_else(|| operational(response))
+    if let Value::Object(mut fields) = response {
+        if let Some(value) = fields.remove("value") {
+            return Ok(value);
+        }
+        return Err(operational(Value::Object(fields)));
+    }
+    Err(operational(response))
 }
 
 fn operational(error: impl std::fmt::Display) -> CliError {

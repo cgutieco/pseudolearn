@@ -163,7 +163,10 @@ impl<'program> Machine<'program> {
     }
 
     pub fn restore_machine_state(&mut self, record: &MachineStateRecord) {
+        let previous_generation = self.tasks.effect_set_generation;
         self.tasks = record.tasks.clone();
+        self.tasks.sync_current_running();
+        self.tasks.effect_set_generation = previous_generation.wrapping_add(1);
         self.effect_checkpoint = record.effect_checkpoint.clone();
         self.effect_seq = record.effect_seq;
         self.effect_result = record.effect_result.clone();
@@ -182,6 +185,7 @@ impl<'program> Machine<'program> {
             self.current = Arc::clone(function);
         }
         self.restore_frames_from_record(&record.frames);
+        self.recompute_visible_depth();
         self.restore_banks_from_record(record);
         self.cells = record.cells.clone();
         self.random = record.random;

@@ -14,6 +14,7 @@ impl Machine<'_> {
         if !self.output_suppressed {
             self.emit_output(&text);
             self.output.push_str(&text);
+            self.boundary.hit = true;
         }
         Ok(Flow::Continue)
     }
@@ -31,7 +32,7 @@ impl Machine<'_> {
         if self.probed {
             let line = self.current_line();
             let depth = self.current_depth();
-            self.events.push(TraceEvent {
+            self.push_event(TraceEvent {
                 class: TraceClass::Output,
                 line,
                 depth,

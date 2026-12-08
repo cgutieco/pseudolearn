@@ -11,6 +11,7 @@ pub(crate) mod memory;
 mod metadata;
 mod operands;
 mod parallel_copy;
+mod root_table;
 
 #[cfg(test)]
 mod parallel_copy_tests;
@@ -39,16 +40,17 @@ pub fn load(program: &VerifiedBytecode) -> Result<LoadedProgram, VmTrap> {
         .position(|function| function.name.trim_start_matches('@') == "main")
         .ok_or_else(|| VmTrap::new("missingEntryPoint", None))?;
     let literals = metadata::literals(module);
+    let runtime_needed = uses_task_runtime(module);
     let functions = module
         .functions
         .iter()
-        .map(|function| load_function(module, function, &literals).map(Arc::new))
+        .map(|function| load_function(module, function, &literals, runtime_needed).map(Arc::new))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(LoadedProgram::new(model::LoadedProgramInner {
         name: module.name.clone(),
         functions,
         entry,
-        uses_task_runtime: uses_task_runtime(module),
+        uses_task_runtime: runtime_needed,
         literals,
         classes: module.classes.clone(),
         vocabulary: module.vocabulary.clone(),
@@ -66,7 +68,8 @@ fn uses_task_runtime(module: &BytecodeModule) -> bool {
             .chain(function.probed.instructions.iter())
             .any(|instruction| {
                 let opcode = instruction.opcode.as_name();
-                opcode.starts_with("task.") || matches!(opcode, "call.suspendible" | "effect.await")
+                (opcode.starts_with("task.") && opcode != "task.yield_check")
+                    || matches!(opcode, "call.suspendible" | "effect.await")
             })
     })
 }
@@ -79,6 +82,7 @@ fn load_function(
     module: &BytecodeModule,
     function: &BytecodeFunction,
     literals: &[String],
+    uses_task_runtime: bool,
 ) -> Result<LoadedFunction, VmTrap> {
     let definedness = Definedness::analyze(function);
     let mut loaded = init::init_loaded_function(function)?;
@@ -87,6 +91,7 @@ fn load_function(
         function,
         definedness: &definedness,
         literals,
+        uses_task_runtime,
     };
     instructions::decode_all(&context, &mut loaded)?;
     reserve_outgoing(&mut loaded, function)?;

@@ -1,5 +1,5 @@
 use crate::{Heap, HostReply, HostValue, JsonResultValue, MemoryError};
-use pseudolearn_abi::{EffectOperation, EffectValueKind, Handle, VectorLayout};
+use pseudolearn_abi::{EffectOperation, EffectValueKind, Handle};
 
 pub fn decode_host_value(
     heap: &Heap,
@@ -23,7 +23,10 @@ pub fn decode_host_value(
             crate::json_document::json_document_text(heap, handle(word)?)?,
         )),
         EffectValueKind::Bytes => Ok(HostValue::Bytes(crate::bytes_content(heap, handle(word)?)?)),
-        EffectValueKind::TextList => Ok(HostValue::TextList(text_list(heap, handle(word)?)?)),
+        EffectValueKind::TextList => Ok(HostValue::TextList(crate::host_text_lists::text_list(
+            heap,
+            handle(word)?,
+        )?)),
         EffectValueKind::HttpRequest => Ok(HostValue::HttpRequest(
             crate::http_values::decode_request(heap, handle(word)?)?,
         )),
@@ -43,35 +46,92 @@ pub fn host_reply_words(
     heap: &mut Heap,
     reply: &HostReply,
     signature: (&EffectOperation, u32),
-    roots: &[Handle],
+    mut roots: &[Handle],
+) -> Result<Vec<u64>, MemoryError> {
+    host_reply_words_with_roots(heap, reply, signature, &mut roots)
+}
+
+pub fn host_reply_words_with_roots(
+    heap: &mut Heap,
+    reply: &HostReply,
+    signature: (&EffectOperation, u32),
+    roots: &mut dyn crate::RootSource,
 ) -> Result<Vec<u64>, MemoryError> {
     let (operation, type_identity) = signature;
     match reply {
         HostReply::Committed(value) => {
-            if let Some(words) = encode_variant(heap, value, (operation, roots))? {
-                return Ok(words);
-            }
-            let word = encode_value(heap, value, (roots, type_identity))?;
-            if !operation.fallible {
-                return Ok(vec![word]);
-            }
-            let reference = !matches!(
-                operation.result,
-                EffectValueKind::Integer | EffectValueKind::Boolean
-            );
-            Ok(if reference {
-                vec![0, 0, word]
-            } else {
-                vec![0, word, 0]
-            })
+            committed_host_reply_words(heap, value, (operation, type_identity), roots)
         }
         HostReply::Failed(error) | HostReply::Uncertain(error) => {
             if !operation.fallible || error.error().is_none() {
                 return Err(MemoryError::Internal);
             }
-            let handle = crate::new_text(heap, &error.code, false, roots)?;
+            let handle = crate::new_text_with_roots(heap, &error.code, false, roots)?;
             Ok(vec![1, u64::from(error.uncertain), u64::from(handle.0)])
         }
+    }
+}
+
+fn committed_host_reply_words(
+    heap: &mut Heap,
+    value: &HostValue,
+    signature: (&EffectOperation, u32),
+    roots: &mut dyn crate::RootSource,
+) -> Result<Vec<u64>, MemoryError> {
+    let (operation, type_identity) = signature;
+    if is_scalar_host_value(value) {
+        if let Some(words) = encode_variant(heap, value, (operation, &[]))? {
+            return Ok(words);
+        }
+        let word = encode_value(heap, value, (&[], type_identity))?;
+        return Ok(wrap_committed_word(operation, word));
+    }
+    if let HostValue::Text(text) = value {
+        let handle = crate::new_text_with_roots(heap, text, false, roots)?;
+        return Ok(if operation.fallible {
+            vec![0, 0, u64::from(handle.0)]
+        } else {
+            vec![u64::from(handle.0)]
+        });
+    }
+    let mut collected = Vec::new();
+    roots.collect_roots(&mut collected)?;
+    if let Some(words) = encode_variant(heap, value, (operation, &collected))? {
+        return Ok(words);
+    }
+    let word = encode_value(heap, value, (&collected, type_identity))?;
+    Ok(wrap_committed_word(operation, word))
+}
+
+fn is_scalar_host_value(value: &HostValue) -> bool {
+    matches!(
+        value,
+        HostValue::Integer(_)
+            | HostValue::Real(_)
+            | HostValue::Boolean(_)
+            | HostValue::HttpMethod(_)
+            | HostValue::JsonKind(_)
+            | HostValue::OptionalBoolean(_)
+            | HostValue::OptionalInteger(_)
+            | HostValue::OptionalReal(_)
+            | HostValue::OptionalText(None)
+            | HostValue::OptionalJsonValue(None)
+            | HostValue::OptionalDateTime(None)
+    )
+}
+
+fn wrap_committed_word(operation: &EffectOperation, word: u64) -> Vec<u64> {
+    if !operation.fallible {
+        return vec![word];
+    }
+    let reference = !matches!(
+        operation.result,
+        EffectValueKind::Integer | EffectValueKind::Boolean
+    );
+    if reference {
+        vec![0, 0, word]
+    } else {
+        vec![0, word, 0]
     }
 }
 
@@ -182,14 +242,8 @@ fn encode_value(
         HostValue::Text(text) => crate::new_text(heap, text, false, roots)?,
         HostValue::JsonValue(text) => crate::json_document::new_json_document(heap, text, roots)?,
         HostValue::Bytes(bytes) => crate::new_bytes(heap, bytes, roots)?,
-        HostValue::HttpRequest(request) => {
-            let bytes = crate::http_values::request_bytes(request)?;
-            crate::new_bytes(heap, &bytes, roots)?
-        }
-        HostValue::HttpResponse(response) => {
-            let bytes = crate::http_values::response_bytes(response)?;
-            crate::new_bytes(heap, &bytes, roots)?
-        }
+        HostValue::HttpRequest(request) => encode_http_request(heap, request, roots)?,
+        HostValue::HttpResponse(response) => encode_http_response(heap, response, roots)?,
         HostValue::DateTime(value) => crate::date_time_values::new_date_time(heap, value, roots)?,
         HostValue::JsonResult(_)
         | HostValue::OptionalBoolean(_)
@@ -203,75 +257,29 @@ fn encode_value(
             token.token().map_err(|_| MemoryError::Internal)?,
             roots,
         )?,
-        HostValue::TextList(values) => text_vector(heap, values, (roots, type_identity))?,
+        HostValue::TextList(values) => {
+            crate::host_text_lists::text_vector(heap, values, (roots, type_identity))?
+        }
     };
     Ok(u64::from(value.0))
 }
 
-fn text_list(heap: &Heap, handle: Handle) -> Result<Vec<String>, MemoryError> {
-    let layout = crate::collection_layout(heap, handle)?;
-    if layout.scalar_words != 0 || layout.reference_words != 1 {
-        return Err(MemoryError::Internal);
-    }
-    let length = crate::collection_length(heap, handle)?;
-    let texts = (0..length)
-        .map(|index| {
-            let value = crate::vector_get(heap, handle, i64::from(index))?;
-            let text = value
-                .references
-                .first()
-                .copied()
-                .ok_or(MemoryError::Internal)?;
-            crate::text_content(heap, text)
-        })
-        .collect::<Result<Vec<&str>, MemoryError>>()?;
-    ensure_within_text_budget(heap, &texts)?;
-    Ok(texts.into_iter().map(str::to_owned).collect())
-}
-
-fn ensure_within_text_budget(heap: &Heap, texts: &[&str]) -> Result<(), MemoryError> {
-    let maximum = crate::maximum_text_points(heap);
-    let mut total = 0_u64;
-    for text in texts {
-        let points = u64::try_from(text.chars().count()).map_err(|_| MemoryError::Resource)?;
-        total = total.checked_add(points).ok_or(MemoryError::CellLimit)?;
-        if total > maximum {
-            return Err(MemoryError::CellLimit);
-        }
-    }
-    Ok(())
-}
-
-fn text_vector(
+fn encode_http_request(
     heap: &mut Heap,
-    texts: &[String],
-    allocation: (&[Handle], u32),
+    request: &crate::HttpRequestValue,
+    roots: &[Handle],
 ) -> Result<Handle, MemoryError> {
-    let (roots, type_identity) = allocation;
-    let layout = VectorLayout {
-        scalar_words: 0,
-        reference_words: 1,
-        type_identity,
-    };
-    let vector = crate::new_vector(heap, layout, roots)?;
-    let mut retained = roots.to_vec();
-    retained.push(vector);
-    for (index, text) in texts.iter().enumerate() {
-        let text = crate::new_text(heap, text, false, &retained)?;
-        crate::vector_insert(
-            heap,
-            vector,
-            (
-                i64::try_from(index).map_err(|_| MemoryError::Resource)?,
-                crate::CollectionWords {
-                    scalars: Vec::new(),
-                    references: vec![text],
-                },
-            ),
-            &retained,
-        )?;
-    }
-    Ok(vector)
+    let bytes = crate::http_values::request_bytes(request)?;
+    crate::new_bytes(heap, &bytes, roots)
+}
+
+fn encode_http_response(
+    heap: &mut Heap,
+    response: &crate::HttpResponseValue,
+    roots: &[Handle],
+) -> Result<Handle, MemoryError> {
+    let bytes = crate::http_values::response_bytes(response)?;
+    crate::new_bytes(heap, &bytes, roots)
 }
 
 fn handle(word: u64) -> Result<Handle, MemoryError> {

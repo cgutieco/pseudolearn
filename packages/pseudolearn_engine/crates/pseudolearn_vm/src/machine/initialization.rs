@@ -15,6 +15,7 @@ macro_rules! machine_instance {
     ($program:ident, $current:ident, $function_index:ident, $fuel:ident, $options:ident, $probed:ident, $inputs:ident, $task_limit:ident, $task_runtime_enabled:ident) => {
         Machine {
             program: $program,
+            visible_depth: u32::from(!$current.is_collection_helper),
             current: $current,
             current_function_index: $function_index,
             program_lifetime: PhantomData,
@@ -57,6 +58,8 @@ macro_rules! machine_instance {
             effect_checkpoint: None,
             effect_seq: 0,
             tasks: super::tasks::VmTasks::with_task_limit($task_limit, $task_runtime_enabled),
+            boundary: super::boundary::BoundaryState::default(),
+            root_collections: std::cell::Cell::new(0),
         }
     };
 }
@@ -88,7 +91,22 @@ pub(super) fn execute_with<Observer: OpcodeObserver>(
             };
             machine.finish(exit, fuel)
         }
-        Err(trap) => super::trapped(trap),
+        Err(trap) => trapped(trap),
+    }
+}
+
+pub(super) fn trapped(trap: VmTrap) -> RunResult {
+    RunResult {
+        exit: RunExit::Trap(trap),
+        output: String::new(),
+        exit_code: 0,
+        error_ranges: Vec::new(),
+        consumed_statements: 0,
+        consumed_probes: 0,
+        memory_counts: Vec::new(),
+        events: Vec::new(),
+        inputs_consumed: 0,
+        diagnostics: Vec::new(),
     }
 }
 

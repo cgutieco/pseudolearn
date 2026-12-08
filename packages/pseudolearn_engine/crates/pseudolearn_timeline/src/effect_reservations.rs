@@ -1,6 +1,35 @@
 use pseudolearn_runtime::{EffectSession, ReplayError};
 use pseudolearn_vm::{Machine, PendingEffectRequest};
 
+#[cfg(test)]
+#[path = "effect_reservations_tests.rs"]
+mod effect_reservations_tests;
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ReservationSync {
+    last_generation: Option<u64>,
+}
+
+impl ReservationSync {
+    pub fn sync(
+        &mut self,
+        session: &mut EffectSession,
+        machine: &Machine<'_>,
+    ) -> Result<(), ReplayError> {
+        let generation = machine.effect_set_generation();
+        if self.last_generation == Some(generation) {
+            return Ok(());
+        }
+        sync_effect_reservations(session, machine)?;
+        self.last_generation = Some(generation);
+        Ok(())
+    }
+
+    pub fn invalidate(&mut self) {
+        self.last_generation = None;
+    }
+}
+
 pub fn sync_effect_reservations(
     session: &mut EffectSession,
     machine: &Machine<'_>,

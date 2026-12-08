@@ -30,8 +30,15 @@ fn run(
     warnings: &[ApiDiagnostic],
     request: &ExecuteRequest,
 ) -> Result<ExecuteResponse, ApiError> {
-    let mut execution =
-        ExecutionResource::from_loaded(request, program.clone(), warnings.to_vec())?;
+    let needs = crate::execution_resource::HistoryNeeds {
+        history: request.state_at.is_some() || request.state_page.is_some(),
+    };
+    let mut execution = ExecutionResource::from_loaded_with_needs(
+        request,
+        program.clone(),
+        warnings.to_vec(),
+        needs,
+    )?;
     let mut events = Vec::new();
     loop {
         let mut response = execution.advance(4096)?;

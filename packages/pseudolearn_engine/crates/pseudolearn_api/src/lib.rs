@@ -35,6 +35,7 @@ pub use wire::{deserialize_from_str, serialize_to_string};
 pub use diagnostic_conversion::render_diagnostic;
 
 mod collection_state;
+mod console_execution;
 mod diagnostic_template;
 mod editor_vocabulary;
 mod execution;
@@ -69,6 +70,7 @@ pub use fake_host::FakeHostProvider;
 mod debug_model;
 mod edit_session_operations;
 mod edit_session_wire;
+mod event_payload_wire;
 mod event_source;
 mod execution_capture;
 mod execution_prepare;
@@ -108,6 +110,7 @@ mod state_pages;
 mod state_roots;
 mod token_conversion;
 mod typed_values;
+pub use console_execution::{ConsoleExecution, ConsoleStep, ConsoleTermination};
 pub use program_view_operations::analysis_program_view;
 pub use resources::ApiSession;
 

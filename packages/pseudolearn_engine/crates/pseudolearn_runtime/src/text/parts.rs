@@ -1,5 +1,6 @@
-use super::create::{finish_header, header, text_cells};
+use super::create::{finish_header, header_with_roots, text_cells};
 use super::text_length;
+use crate::heap::{ExtraRoots, RootSource};
 use crate::{Handle, Heap, MemoryError};
 
 #[derive(Clone, Copy)]
@@ -12,7 +13,16 @@ pub fn concat_parts(
     heap: &mut Heap,
     left: TextPart,
     right: TextPart,
-    roots: &[Handle],
+    mut roots: &[Handle],
+) -> Result<Handle, MemoryError> {
+    concat_parts_with_roots(heap, left, right, &mut roots)
+}
+
+pub fn concat_parts_with_roots(
+    heap: &mut Heap,
+    left: TextPart,
+    right: TextPart,
+    roots: &mut dyn RootSource,
 ) -> Result<Handle, MemoryError> {
     let points = length(heap, left)?
         .checked_add(length(heap, right)?)
@@ -37,22 +47,23 @@ fn allocate_target(
     heap: &mut Heap,
     parts: [TextPart; 2],
     points: u64,
-    roots: &[Handle],
+    roots: &mut dyn RootSource,
 ) -> Result<Handle, MemoryError> {
-    if !heap.needs_collection(text_cells(points)?) {
-        return header(heap, points, false, roots);
-    }
-    let mut retained = Vec::new();
-    retained
-        .try_reserve_exact(roots.len().saturating_add(parts.len()))
-        .map_err(|_| MemoryError::Resource)?;
-    retained.extend_from_slice(roots);
+    let mut extra = [Handle(0); 2];
+    let mut count = 0usize;
     for part in parts {
-        if let TextPart::Text(handle) = part {
-            retained.push(handle);
+        if let TextPart::Text(handle) = part
+            && let Some(slot) = extra.get_mut(count)
+        {
+            *slot = handle;
+            count = count.saturating_add(1);
         }
     }
-    header(heap, points, false, &retained)
+    let mut combined = ExtraRoots {
+        base: roots,
+        extra: extra.get(..count).unwrap_or_default(),
+    };
+    header_with_roots(heap, points, false, &mut combined)
 }
 
 fn prefix(heap: &mut Heap, part: TextPart) -> Result<(usize, usize), MemoryError> {

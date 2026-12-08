@@ -59,12 +59,31 @@ impl HostWorker {
     pub fn poll(&mut self) -> Vec<Value> {
         let mut results = Vec::new();
         while let Ok(reply) = self.receiver.try_recv() {
-            if let Some(sequence) = reply.get("effect_seq").and_then(Value::as_u64) {
-                self.pending.remove(&sequence);
-            }
-            results.push(reply);
+            self.record_reply(reply, &mut results);
         }
         results
+    }
+
+    pub fn wait(&mut self) -> Vec<Value> {
+        if self.pending.is_empty() {
+            return Vec::new();
+        }
+        let Ok(first) = self.receiver.recv() else {
+            return Vec::new();
+        };
+        let mut results = Vec::new();
+        self.record_reply(first, &mut results);
+        while let Ok(reply) = self.receiver.try_recv() {
+            self.record_reply(reply, &mut results);
+        }
+        results
+    }
+
+    fn record_reply(&mut self, reply: Value, results: &mut Vec<Value>) {
+        if let Some(sequence) = reply.get("effect_seq").and_then(Value::as_u64) {
+            self.pending.remove(&sequence);
+        }
+        results.push(reply);
     }
 }
 

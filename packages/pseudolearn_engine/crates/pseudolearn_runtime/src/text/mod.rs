@@ -15,8 +15,10 @@ use pseudolearn_abi::{
 };
 
 pub use compact::TextCompaction;
-pub use create::{concat_text, maximum_text_points, new_ascii_text, new_text, text_cells};
-pub use parts::{TextPart, concat_cells, concat_parts};
+pub use create::{
+    concat_text, maximum_text_points, new_ascii_text, new_text, new_text_with_roots, text_cells,
+};
+pub use parts::{TextPart, concat_cells, concat_parts, concat_parts_with_roots};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct TextArena {

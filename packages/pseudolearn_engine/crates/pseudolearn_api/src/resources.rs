@@ -41,7 +41,11 @@ impl ApiSession {
             self.dispatch(operation, arguments)
         }));
         match outcome {
-            Ok(Ok(value)) => json!({"value":value}),
+            Ok(Ok(value)) => {
+                let mut envelope = serde_json::Map::with_capacity(1);
+                envelope.insert("value".to_owned(), value);
+                Value::Object(envelope)
+            }
             Ok(Err(error)) => failure(&error),
             Err(_) => failure(&ApiError::InternalFault("internalFault".to_owned())),
         }

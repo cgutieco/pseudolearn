@@ -2,7 +2,7 @@ use super::{invalid_bytecode, memory};
 use crate::VmTrap;
 use pseudolearn_bytecode::{BytecodeFunction, BytecodeModule, Constant, ValueType};
 use pseudolearn_runtime::ObjectLayout;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub(super) fn literals(module: &BytecodeModule) -> Vec<String> {
@@ -49,30 +49,28 @@ pub(super) fn layouts(module: &BytecodeModule) -> Result<Vec<Arc<ObjectLayout>>,
 pub(super) fn roots(
     function: &BytecodeFunction,
     probed: bool,
-) -> Result<BTreeMap<usize, Vec<(u16, bool)>>, VmTrap> {
+) -> Result<super::root_table::RootTable, VmTrap> {
     let variant = if probed {
         &function.probed
     } else {
         &function.fast
     };
-    variant
-        .roots
-        .iter()
-        .map(|(position, roots)| {
-            Ok((
-                usize::try_from(*position).map_err(|_| invalid_bytecode())?,
-                roots
-                    .iter()
-                    .map(|register| {
-                        (
-                            register.index,
-                            matches!(function.register_type(*register), Some(ValueType::Cell(_))),
-                        )
-                    })
-                    .collect(),
-            ))
-        })
-        .collect()
+    let mut positions = vec![None; variant.instructions.len()];
+    for (position, roots) in &variant.roots {
+        let index = usize::try_from(*position).map_err(|_| invalid_bytecode())?;
+        let slot = positions.get_mut(index).ok_or_else(invalid_bytecode)?;
+        let mapped = roots
+            .iter()
+            .map(|register| {
+                (
+                    register.index,
+                    matches!(function.register_type(*register), Some(ValueType::Cell(_))),
+                )
+            })
+            .collect();
+        *slot = Some(mapped);
+    }
+    super::root_table::RootTable::from_positions(positions)
 }
 
 pub(super) fn spans(
@@ -148,7 +146,7 @@ pub(super) fn reference_live(
     .map_err(|_| invalid_bytecode())
 }
 
-type LivePoint<'map> = (&'map Vec<u16>, Option<&'map Vec<(u16, bool)>>);
+type LivePoint<'map> = (&'map Vec<u16>, Option<&'map [(u16, bool)]>);
 
 pub(super) fn continuation_capacity(function: &super::LoadedFunction) -> (usize, usize) {
     let cleanup = cleanup_slots(function);
@@ -171,7 +169,7 @@ pub(super) fn continuation_capacity(function: &super::LoadedFunction) -> (usize,
 
 fn live_points<'map>(
     scalar_live: &'map [Vec<u16>],
-    roots: &'map std::collections::BTreeMap<usize, Vec<(u16, bool)>>,
+    roots: &'map super::root_table::RootTable,
     reference_live: &'map [Vec<(u16, bool)>],
 ) -> impl Iterator<Item = LivePoint<'map>> {
     scalar_live
@@ -181,8 +179,8 @@ fn live_points<'map>(
             (
                 scalar,
                 roots
-                    .get(&position)
-                    .or_else(|| reference_live.get(position)),
+                    .get(position)
+                    .or_else(|| reference_live.get(position).map(Vec::as_slice)),
             )
         })
 }

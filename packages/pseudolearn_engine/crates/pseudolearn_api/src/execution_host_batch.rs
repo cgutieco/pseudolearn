@@ -13,16 +13,22 @@ pub(super) struct HostBookkeeping {
     pub(super) completing_effect: bool,
     pub(super) shadow: super::execution_shadow::ShadowLog,
     pub(super) delivered_tape: Vec<pseudolearn_runtime::TapeDigest>,
+    pub(super) reservation_sync: pseudolearn_timeline::ReservationSync,
+    pub(super) history_enabled: bool,
 }
 
 impl HostBookkeeping {
     pub(super) fn new(
         request: &crate::ExecuteRequest,
         prepared: &super::execution_setup::PreparedExecution,
+        history_enabled: bool,
     ) -> Self {
-        let recording = prepared.detached_effects && prepared.execution_mode.allows_external_host();
+        let recording = history_enabled
+            && prepared.detached_effects
+            && prepared.execution_mode.allows_external_host();
         Self {
             shadow: super::execution_shadow::ShadowLog::for_execution(request, recording),
+            history_enabled,
             ..Self::default()
         }
     }

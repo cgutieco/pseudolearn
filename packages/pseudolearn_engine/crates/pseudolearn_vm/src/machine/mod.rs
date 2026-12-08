@@ -1,12 +1,19 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+mod lazy_roots;
 mod collection_frames;
+#[cfg(test)]
+mod collection_frames_tests;
 mod extended_scalar;
 
+mod boundary;
 mod calls;
 mod cells;
 mod channels;
 mod collections;
+#[cfg(test)]
+mod collections_tests;
 mod control;
 mod delta;
 mod effect_completion;
@@ -101,6 +108,7 @@ pub struct Machine<'program> {
     pub(crate) defined: Vec<bool>,
     pub(crate) references: Vec<u32>,
     pub(crate) frames: Vec<ControlFrame>,
+    pub(crate) visible_depth: u32,
     pub(crate) remaining: Fuel,
     pub(crate) output: String,
     pub(crate) heap: Heap,
@@ -133,12 +141,14 @@ pub struct Machine<'program> {
     pub(crate) effect_seq: u64,
     pub(crate) effect_checkpoint: Option<Box<pseudolearn_runtime::EffectCheckpoint>>,
     pub(crate) tasks: tasks::VmTasks,
+    pub(crate) boundary: boundary::BoundaryState,
+    pub(crate) root_collections: DirtyIndex<u64>,
 }
 
 pub fn run(program: &VerifiedBytecode, fuel: Fuel) -> RunResult {
     match load(program) {
         Ok(loaded) => run_loaded(&loaded, fuel),
-        Err(trap) => trapped(trap),
+        Err(trap) => initialization::trapped(trap),
     }
 }
 
@@ -154,24 +164,9 @@ pub fn run_profiled(program: &VerifiedBytecode, fuel: Fuel) -> (RunResult, Opcod
     let mut profile = OpcodeProfile::default();
     let result = match load(program) {
         Ok(loaded) => execute_with(&loaded, fuel, RunOptions::default(), &mut profile),
-        Err(trap) => trapped(trap),
+        Err(trap) => initialization::trapped(trap),
     };
     (result, profile)
-}
-
-fn trapped(trap: VmTrap) -> RunResult {
-    RunResult {
-        exit: RunExit::Trap(trap),
-        output: String::new(),
-        exit_code: 0,
-        error_ranges: Vec::new(),
-        consumed_statements: 0,
-        consumed_probes: 0,
-        memory_counts: Vec::new(),
-        events: Vec::new(),
-        inputs_consumed: 0,
-        diagnostics: Vec::new(),
-    }
 }
 
 impl<'program> Machine<'program> {
@@ -263,7 +258,7 @@ impl<'program> Machine<'program> {
                 .map(|span| span.start_line)
                 .unwrap_or_else(|| self.current_line());
             let depth = self.current_depth();
-            self.events.push(TraceEvent {
+            self.push_event(TraceEvent {
                 class: TraceClass::Failure,
                 line,
                 depth,

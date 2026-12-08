@@ -122,9 +122,11 @@ impl Machine<'_> {
             return Ok(Flow::AwaitingInput);
         };
         self.record_input_received(&text);
-        let roots = self.memory_roots()?;
-        let handle = pseudolearn_runtime::new_text(&mut self.heap, &text, false, &roots)
-            .map_err(super::memory::memory_fault)?;
+        self.prepare_inspect_memory()?;
+        let mut roots = lazy_roots!(self);
+        let handle =
+            pseudolearn_runtime::new_text_with_roots(&mut self.heap, &text, false, &mut roots)
+                .map_err(super::memory::memory_fault)?;
         self.set_reference(destination, handle.0)?;
         if self.probed {
             self.change_buffer.record_reference(destination, handle.0);
@@ -137,7 +139,7 @@ impl Machine<'_> {
         if self.probed && !self.input_requested_emitted {
             let line = self.current_line();
             let depth = self.current_depth();
-            self.events.push(TraceEvent {
+            self.push_event(TraceEvent {
                 class: TraceClass::InputRequested,
                 line,
                 depth,
@@ -157,6 +159,7 @@ impl Machine<'_> {
     fn next_input(&mut self) -> Option<String> {
         let text = self.inputs.get(self.input_index)?.clone();
         self.input_index = self.input_index.saturating_add(1);
+        self.boundary.hit = true;
         Some(text)
     }
 
@@ -164,7 +167,7 @@ impl Machine<'_> {
         if self.probed {
             let line = self.current_line();
             let depth = self.current_depth();
-            self.events.push(TraceEvent {
+            self.push_event(TraceEvent {
                 class: TraceClass::InputReceived,
                 line,
                 depth,

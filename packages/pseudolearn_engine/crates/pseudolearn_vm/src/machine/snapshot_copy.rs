@@ -12,8 +12,10 @@ impl Machine<'_> {
             .iter()
             .map(|source| self.reference(*source).map(Handle))
             .collect::<Result<Vec<_>, _>>()?;
-        let roots = self.memory_roots()?;
-        let copied = pseudolearn_runtime::snapshot_copy_many(&mut self.heap, &sources, &roots)
+        let plan = pseudolearn_runtime::plan_snapshot(&self.heap, &sources)
+            .map_err(super::memory::memory_fault)?;
+        let roots = self.collection_roots(plan.cells())?;
+        let copied = pseudolearn_runtime::snapshot_copy_planned(&mut self.heap, plan, &roots)
             .map_err(super::memory::memory_fault)?;
         if copied.len() != destinations.len() {
             return Err(INVALID_BYTECODE);

@@ -57,7 +57,7 @@ impl Machine<'_> {
             self.change_buffer.clear();
             self.input_requested_emitted = false;
             let depth = self.current_depth();
-            self.events.push(TraceEvent {
+            self.push_event(TraceEvent {
                 class: TraceClass::StatementEntered,
                 line,
                 depth,
@@ -71,7 +71,7 @@ impl Machine<'_> {
     fn observe_statement_exit(&mut self, line: u32) -> Result<Flow, Fault> {
         if self.probed {
             let depth = self.current_depth();
-            self.events.push(TraceEvent {
+            self.push_event(TraceEvent {
                 class: TraceClass::StatementExited,
                 line,
                 depth,
@@ -101,7 +101,7 @@ impl Machine<'_> {
                 "negativa".to_string()
             };
             let depth = self.current_depth();
-            self.events.push(TraceEvent {
+            self.push_event(TraceEvent {
                 class: TraceClass::Decision,
                 line,
                 depth,
@@ -117,7 +117,7 @@ impl Machine<'_> {
             let word = self.scalar(index)?;
             let case_index = word;
             let depth = self.current_depth();
-            self.events.push(TraceEvent {
+            self.push_event(TraceEvent {
                 class: TraceClass::Decision,
                 line,
                 depth,
@@ -134,7 +134,7 @@ impl Machine<'_> {
     fn observe_decide_default(&mut self, line: u32) -> Result<Flow, Fault> {
         if self.probed {
             let depth = self.current_depth();
-            self.events.push(TraceEvent {
+            self.push_event(TraceEvent {
                 class: TraceClass::Decision,
                 line,
                 depth,
@@ -151,7 +151,7 @@ impl Machine<'_> {
     fn observe_decide_none(&mut self, line: u32) -> Result<Flow, Fault> {
         if self.probed {
             let depth = self.current_depth();
-            self.events.push(TraceEvent {
+            self.push_event(TraceEvent {
                 class: TraceClass::Decision,
                 line,
                 depth,

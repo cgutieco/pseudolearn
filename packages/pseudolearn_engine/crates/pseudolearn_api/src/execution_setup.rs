@@ -4,6 +4,21 @@ use pseudolearn_vm::{Fuel, LoadedProgram, Machine, RunOptions, TwinMode, create_
 use serde_json::Value;
 use std::sync::{Arc, atomic::AtomicBool};
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct HistoryNeeds {
+    pub(crate) history: bool,
+}
+
+impl HistoryNeeds {
+    pub(crate) const fn required() -> Self {
+        Self { history: true }
+    }
+
+    pub(crate) const fn none() -> Self {
+        Self { history: false }
+    }
+}
+
 pub(super) struct PreparedExecution {
     pub network_limits: pseudolearn_runtime::NetworkLimits,
     pub execution_mode: ExecutionMode,
@@ -25,9 +40,10 @@ pub(super) struct InitializedMachine {
 pub(super) fn prepare(
     request: &ExecuteRequest,
     program: LoadedProgram,
+    needs: HistoryNeeds,
 ) -> Result<(PreparedExecution, InitializedMachine), ApiError> {
     let prepared = prepare_execution(request)?;
-    let initialized = initialize_machine(request, program, &prepared)?;
+    let initialized = initialize_machine(request, program, &prepared, needs)?;
     Ok((prepared, initialized))
 }
 
@@ -66,9 +82,12 @@ fn initialize_machine(
     request: &ExecuteRequest,
     program: LoadedProgram,
     prepared: &PreparedExecution,
+    needs: HistoryNeeds,
 ) -> Result<InitializedMachine, ApiError> {
     let mut options = crate::execution::options(request);
-    options.twin_mode = TwinMode::Probed;
+    if needs.history {
+        options.twin_mode = TwinMode::Probed;
+    }
     options.cancelled = Some(prepared.cancelled.clone());
     let mut machine = create_owned_machine(program.clone(), Fuel::unlimited(), options.clone())
         .map_err(|trap| usage(trap.code))?;
@@ -77,7 +96,14 @@ fn initialize_machine(
         request,
         &prepared.effects,
     );
-    let (initial_state, store) = crate::execution_prepare::initial_checkpoint(&machine, &options)?;
+    let (initial_state, store) = if needs.history {
+        crate::execution_prepare::initial_checkpoint(&machine, &options)?
+    } else {
+        (
+            Value::Null,
+            crate::execution_prepare::checkpoint_store(&options),
+        )
+    };
     Ok(InitializedMachine {
         program,
         machine,

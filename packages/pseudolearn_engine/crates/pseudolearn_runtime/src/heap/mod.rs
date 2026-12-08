@@ -8,6 +8,7 @@ mod inline_window;
 mod layouts;
 mod markset;
 mod registry;
+mod root_source;
 mod sweep;
 mod tuning;
 
@@ -25,6 +26,7 @@ mod registry_tests;
 pub(crate) use free_lists::FreeLists;
 pub use inline_window::{InlineBlock, InlineWindow};
 pub(crate) use registry::{BlockRecord, RELEASED_CELLS};
+pub use root_source::{ExtraRoots, RootSource};
 pub use tuning::HeapTuning;
 
 use pseudolearn_abi::{

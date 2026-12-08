@@ -1,11 +1,20 @@
 use pseudolearn_runtime::{
-    Handle, Heap, MemoryError, new_text, text_cells, text_content, text_length,
+    ExtraRoots, Handle, Heap, MemoryError, RootSource, new_text_with_roots, text_cells,
+    text_content, text_length,
 };
 
 pub fn quote_text(
     heap: &mut Heap,
     handle: Handle,
-    roots: &[Handle],
+    mut roots: &[Handle],
+) -> Result<Handle, MemoryError> {
+    quote_text_with_roots(heap, handle, &mut roots)
+}
+
+pub fn quote_text_with_roots(
+    heap: &mut Heap,
+    handle: Handle,
+    roots: &mut dyn RootSource,
 ) -> Result<Handle, MemoryError> {
     let content = text_content(heap, handle)?;
     let mut quoted = String::new();
@@ -30,9 +39,12 @@ pub fn quote_text(
         }
     }
     quoted.push('"');
-    let mut retained = roots.to_vec();
-    retained.push(handle);
-    new_text(heap, &quoted, false, &retained)
+    let extra = [handle];
+    let mut combined = ExtraRoots {
+        base: roots,
+        extra: &extra,
+    };
+    new_text_with_roots(heap, &quoted, false, &mut combined)
 }
 
 pub fn quote_cells_bound(heap: &Heap, handle: Handle) -> Result<u64, MemoryError> {

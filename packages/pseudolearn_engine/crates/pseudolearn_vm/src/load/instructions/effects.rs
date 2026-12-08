@@ -6,6 +6,10 @@ use crate::load::{
 use crate::{VmTrap, dispatch::Op};
 use pseudolearn_bytecode::{BytecodeOperand, Instruction, RegisterClass, ValueType};
 
+#[cfg(test)]
+#[path = "effects_tests.rs"]
+mod effects_tests;
+
 pub(super) fn decode(
     context: &DecodeContext<'_>,
     loaded: &mut LoadedFunction,
@@ -48,7 +52,7 @@ fn effect_site(
         awaited: instruction.opcode == pseudolearn_bytecode::Opcode::EffectAwait,
         destination: instruction.destination,
         capability: capability.index,
-        operation: operation.clone(),
+        operation: descriptor,
         arguments,
         result_cells,
         result_class: result_class(context, result_type)?,

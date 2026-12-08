@@ -111,3 +111,45 @@ fn empty_loop_consumes_every_probe_before_service() {
         assert_eq!(result.consumed_probes, 5);
     }
 }
+
+#[test]
+fn parallel_edge_moves_and_mixed_call_arguments_preserve_values() {
+    let source_text = "\
+module P es
+func @combine(%0: i64, %1: str, %2: i64) -> i64 {
+b0() mass 0:
+  %3 = text.length %1 @1:1-1:2
+  %4 = int.add %0, %3 @2:1-2:2
+  %5 = int.sub %4, %2 @3:1-3:2
+  return %5
+}
+func @main() -> i64 {
+b0() mass 0:
+  %0 = const.i64 10
+  %1 = const.i64 3
+  %2 = const.i64 0
+  jump b1(%0, %1, %2)
+b1(%3: i64, %4: i64, %5: i64) mass 0:
+  %6 = const.i64 3
+  %7 = int.cmp lt, %5, %6
+  branch %7, b2(), b3()
+b2() mass 0:
+  %8 = const.i64 1
+  %9 = int.add %5, %8 @4:1-4:2
+  jump b1(%4, %3, %9)
+b3() mass 0:
+  %10 = const.str \"abcd\"
+  %11 = call @combine(%3, %10, %4) @5:1-5:2
+  return %11
+}
+";
+    let compiled = compile_text(source_text);
+    assert!(compiled.is_ok(), "{compiled:?}");
+    if let Ok(verified) = compiled {
+        let result = run(&verified, Fuel::unlimited());
+        assert_eq!(
+            result.exit,
+            RunExit::Completed(Some(RuntimeValue::Scalar((-3i64).cast_unsigned())))
+        );
+    }
+}

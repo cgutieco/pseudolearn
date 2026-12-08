@@ -18,16 +18,20 @@ pub(crate) fn event_with_source(
 }
 
 pub(crate) fn event(event: &TraceEvent) -> Value {
-    let mut value = json!({"class":event.class.as_str(),"line":event.line,"depth":event.depth});
-    if let Some(payload) = &event.payload
-        && let Some(fields) = value.as_object_mut()
-    {
+    let mut fields = serde_json::Map::with_capacity(4);
+    fields.insert(
+        "class".to_owned(),
+        Value::String(event.class.as_str().to_owned()),
+    );
+    fields.insert("line".to_owned(), Value::from(event.line));
+    fields.insert("depth".to_owned(), Value::from(event.depth));
+    if let Some(payload) = &event.payload {
         fields.insert(
             "data".to_owned(),
-            serde_json::from_str(&payload.to_canonical_json()).unwrap_or(Value::Null),
+            crate::event_payload_wire::payload_value(payload),
         );
     }
-    value
+    Value::Object(fields)
 }
 
 pub(crate) fn termination(exit: &RunExit) -> Value {

@@ -31,7 +31,7 @@ impl Machine<'_> {
         };
         let line = span.map_or(1, |found| found.start_line);
         let depth = self.current_depth();
-        self.events.push(TraceEvent {
+        self.push_event(TraceEvent {
             class,
             line,
             depth,

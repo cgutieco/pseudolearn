@@ -5,8 +5,15 @@ use pseudolearn_vm::machine_output;
 use pseudolearn_vm::{RunExit, machine_event_count};
 use serde_json::Value;
 
+#[cfg(test)]
+#[path = "execution_effects_tests.rs"]
+mod execution_effects_tests;
+
 impl ExecutionResource {
     pub(super) fn drive_batch(&mut self, maximum: usize) -> Result<(), ApiError> {
+        if self.debug.is_none() && !self.hosts.shadow.is_collecting() {
+            return self.drive_bulk(maximum);
+        }
         let initial_count = machine_event_count(&self.machine);
         loop {
             let before = machine_event_count(&self.machine);
@@ -34,7 +41,7 @@ impl ExecutionResource {
         Ok(())
     }
 
-    fn capture_step_output(&mut self) -> Result<(), ApiError> {
+    pub(super) fn capture_step_output(&mut self) -> Result<(), ApiError> {
         if !self.hosts.completing_effect {
             return self.capture_console();
         }
@@ -43,7 +50,7 @@ impl ExecutionResource {
         Ok(())
     }
 
-    fn handle_exit(&mut self, exit: RunExit) -> Result<bool, ApiError> {
+    pub(super) fn handle_exit(&mut self, exit: RunExit) -> Result<bool, ApiError> {
         if let RunExit::AwaitingEffect(pending) = exit {
             return self.resolve_pending(pending);
         }
@@ -129,20 +136,9 @@ impl ExecutionResource {
             .get(self.output_cursor..)
             .filter(|text| !text.is_empty())
         {
-            let bytes = text.as_bytes().to_vec();
-            let expected = self
-                .effects
-                .resolve(
-                    pseudolearn_runtime::console_record("write", bytes.clone()),
-                    bytes.clone(),
-                    "committed",
-                )
+            self.effects
+                .record_output("write", text.as_bytes().to_vec())
                 .map_err(crate::tape_wire::replay_error_to_api)?;
-            if expected != bytes {
-                return Err(crate::tape_wire::replay_error_to_api(
-                    pseudolearn_runtime::ReplayError::Divergence,
-                ));
-            }
             self.output_cursor = output.len();
         }
         Ok(())

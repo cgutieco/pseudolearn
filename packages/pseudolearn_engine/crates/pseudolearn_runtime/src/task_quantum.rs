@@ -24,6 +24,14 @@ impl TaskQuantum {
         ready
     }
 
+    pub fn expired(&mut self, task: TaskId) -> bool {
+        if self.current != Some(task) || self.mass < TASK_QUANTUM {
+            return false;
+        }
+        self.mass = 0;
+        true
+    }
+
     pub fn would_yield(&self, task: TaskId, ready: bool) -> bool {
         self.current == Some(task) && self.mass >= TASK_QUANTUM && ready
     }

@@ -33,6 +33,7 @@ impl Machine<'_> {
             .waiting()
             .for_effect(task, effect_sequence)
             .map_err(super::tasks::task_fault)?;
+        self.tasks.sync_current_running();
         self.event_task_suspended("effect", effect_sequence);
         let context = TaskContext::capture(self, true)?;
         self.tasks.contexts.insert(task, context);
@@ -53,6 +54,7 @@ impl Machine<'_> {
         let context = self.tasks.contexts.remove(&task).ok_or(INVALID_BYTECODE)?;
         self.tasks.quantum.resumed(task);
         self.tasks.current = task;
+        self.tasks.sync_current_running();
         self.sync_ready_events("resume");
         self.clear_task_continuation(task)?;
         context.restore(self)?;
@@ -87,6 +89,7 @@ impl Machine<'_> {
         let context = self.tasks.contexts.remove(&next).ok_or(INVALID_BYTECODE)?;
         self.tasks.quantum.resumed(next);
         self.tasks.current = next;
+        self.tasks.sync_current_running();
         self.sync_ready_events("resume");
         self.clear_task_continuation(next)?;
         context.restore(self)?;
@@ -118,6 +121,7 @@ impl Machine<'_> {
             if let Some(context) = self.tasks.contexts.remove(&next) {
                 self.tasks.quantum.resumed(next);
                 self.tasks.current = next;
+                self.tasks.sync_current_running();
                 self.clear_task_continuation(next)?;
                 context.restore(self)?;
                 self.event_task_resumed();

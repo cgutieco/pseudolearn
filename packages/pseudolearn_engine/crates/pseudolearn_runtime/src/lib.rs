@@ -36,7 +36,7 @@ pub use bytes_buffer::BytesBuffer;
 pub use collection::{
     CollectionWords, collection_check_version, collection_layout, collection_length,
     collection_version, new_dictionary, new_vector, vector_begin_sort, vector_clone, vector_commit,
-    vector_reverse, vector_sort_natural,
+    vector_reverse, vector_sort_natural, vector_sort_natural_with_roots,
 };
 pub use collection::{collection_is_dictionary, collection_key, collection_load_word};
 pub use dictionary::{
@@ -50,6 +50,7 @@ pub use vector::{
 mod delta;
 mod error;
 mod heap;
+mod host_text_lists;
 mod inspection_heap;
 pub use inspection_heap::clone_heap_bounded;
 mod object;
@@ -71,7 +72,7 @@ pub use delta::{
     BLOCK_WORDS, BlockDelta, DeltaError, HeapDelta, MapDelta, Sequence, TailDelta, advance_heap,
     compose_heap_deltas, revert_heap,
 };
-pub use heap::{Heap, HeapTuning, InlineBlock, InlineWindow, ObjectLayout};
+pub use heap::{ExtraRoots, Heap, HeapTuning, InlineBlock, InlineWindow, ObjectLayout, RootSource};
 pub use object::{
     copy_object, new_object, new_object_shared, object_allocation_cells, object_class,
     object_layout_cells, read_field, write_field,
@@ -86,9 +87,9 @@ pub use snapshot::{
     set_heap_live_cells, set_heap_ordinal, set_heap_used_words, truncate_arena,
 };
 pub use text::{
-    TextCompaction, TextPart, compare_text, concat_cells, concat_parts, concat_text,
-    maximum_text_points, new_ascii_text, new_text, text_cells, text_character, text_content,
-    text_length,
+    TextCompaction, TextPart, compare_text, concat_cells, concat_parts, concat_parts_with_roots,
+    concat_text, maximum_text_points, new_ascii_text, new_text, new_text_with_roots, text_cells,
+    text_character, text_content, text_length,
 };
 pub use value::{CollectionPolicy, MemoryError, MemoryOptions, ValueKind};
 
@@ -196,7 +197,7 @@ mod host_words;
 mod local_effect;
 mod local_http_effect;
 pub use host_reply_cells::reply_cells_bound;
-pub use host_words::{decode_host_value, host_reply_words};
+pub use host_words::{decode_host_value, host_reply_words, host_reply_words_with_roots};
 pub use local_effect::local_effect;
 pub use pseudolearn_abi::json_layout::JsonNodeKind;
 pub use pseudolearn_abi::{EFFECT_OPERATIONS, EffectOperation, EffectValueKind, effect_operation};
