@@ -1,6 +1,45 @@
 {
   "releases": [
     {
+      "version": "2.1.1",
+      "date": "2026-12-09",
+      "core": "1.1.0",
+      "headline": {
+        "es": "PseudoLearn 2.1.1: tus programas se ejecutan más rápido",
+        "en": "PseudoLearn 2.1.1: your programs run faster"
+      },
+      "summary": {
+        "es": "Esta versión no cambia cómo se escribe ni cómo se comporta un programa: el motor hace menos trabajo por cada instrucción, así que las ejecuciones, sobre todo las largas o con muchas colecciones, textos y operaciones con archivos o internet, terminan antes y usan menos memoria.",
+        "en": "This version does not change how a program is written or how it behaves: the engine does less work per statement, so runs, especially long ones or those with many collections, texts and file or internet operations, finish sooner and use less memory."
+      },
+      "changes": [
+        {
+          "id": "faster-execution",
+          "kind": "feature",
+          "title": {
+            "es": "Ejecución más rápida",
+            "en": "Faster execution"
+          },
+          "description": {
+            "es": "Cada instrucción y cada operación con archivos, internet o reloj cuesta menos, y la consola escribe la salida sin pasos intermedios. Las colecciones, los textos, el formato JSON y el orden natural de listas también se procesan con menos trabajo, y los bucles con muchas operaciones externas ya no se vuelven más lentos a medida que avanzan.",
+            "en": "Every statement and every file, internet or clock operation costs less, and the console writes output without intermediate steps. Collections, texts, JSON and natural list sorting also take less work, and loops with many external operations no longer slow down as they go."
+          }
+        },
+        {
+          "id": "lower-memory",
+          "kind": "feature",
+          "title": {
+            "es": "Menos memoria",
+            "en": "Less memory"
+          },
+          "description": {
+            "es": "La memoria de un programa se libera de una sola pasada y los programas que no usan internet ni la hora local dejan de cargar esas piezas, así que el programa arranca antes y ocupa menos.",
+            "en": "A program's memory is released in a single pass, and programs that use neither the internet nor local time no longer load those parts, so the program starts sooner and takes up less space."
+          }
+        }
+      ]
+    },
+    {
       "version": "2.1.0",
       "date": "2026-11-20",
       "core": "1.1.0",
