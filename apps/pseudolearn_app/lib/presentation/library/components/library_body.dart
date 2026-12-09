@@ -90,13 +90,16 @@ final class _DocumentListView extends StatelessWidget {
       cardExtent: GridMetricsTokens.cardExtentDocument,
       itemBuilder: (itemContext, index) {
         final doc = documents[index];
-        return DocumentCard(
-          document: doc,
-          onTap: () => onOpenDocument(doc),
-          onMenuTap: () => showDocumentContextMenu(
-            context: itemContext,
-            onRename: () => onRenameDocument(doc),
-            onDelete: () => onDeleteDocument(doc),
+        return Semantics(
+          identifier: 'library.document.${doc.id}',
+          child: DocumentCard(
+            document: doc,
+            onTap: () => onOpenDocument(doc),
+            onMenuTap: () => showDocumentContextMenu(
+              context: itemContext,
+              onRename: () => onRenameDocument(doc),
+              onDelete: () => onDeleteDocument(doc),
+            ),
           ),
         );
       },

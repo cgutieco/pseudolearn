@@ -28,6 +28,7 @@ final class RunOptionsButton extends StatelessWidget {
               ? l10n.runOptionsOpenWithArguments
               : l10n.runOptionsOpen,
           variant: AppButtonVariant.tertiary,
+          identifier: 'execution.options',
           onPressed: onPressed,
         ),
         if (hasArguments) const _ArgumentsMark(),

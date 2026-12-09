@@ -24,27 +24,30 @@ final class CodeTextInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AppThemeExtension.of(context);
     final style = resolveAppTextStyle(context, AppTextVariant.codeEditor);
-    return TextField(
-      controller: controller,
-      focusNode: focusNode,
-      readOnly: isReadOnly,
-      maxLines: null,
-      scrollPhysics: const NeverScrollableScrollPhysics(),
-      keyboardType: TextInputType.multiline,
-      autocorrect: false,
-      enableSuggestions: false,
-      smartDashesType: SmartDashesType.disabled,
-      smartQuotesType: SmartQuotesType.disabled,
-      textCapitalization: TextCapitalization.none,
-      style: style,
-      cursorColor: theme.editor.caret,
-      cursorWidth: EditorMetricsTokens.editorCaretWidth,
-      cursorHeight:
-          style.fontSize! * EditorMetricsTokens.editorCaretHeightFactor,
-      decoration: _inputDecoration,
-      onChanged: onChanged,
-      contextMenuBuilder: (_, state) =>
-          _ExplainContextMenu(state: state, onExplain: onExplain),
+    return Semantics(
+      identifier: 'editor.code',
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        readOnly: isReadOnly,
+        maxLines: null,
+        scrollPhysics: const NeverScrollableScrollPhysics(),
+        keyboardType: TextInputType.multiline,
+        autocorrect: false,
+        enableSuggestions: false,
+        smartDashesType: SmartDashesType.disabled,
+        smartQuotesType: SmartQuotesType.disabled,
+        textCapitalization: TextCapitalization.none,
+        style: style,
+        cursorColor: theme.editor.caret,
+        cursorWidth: EditorMetricsTokens.editorCaretWidth,
+        cursorHeight:
+            style.fontSize! * EditorMetricsTokens.editorCaretHeightFactor,
+        decoration: _inputDecoration,
+        onChanged: onChanged,
+        contextMenuBuilder: (_, state) =>
+            _ExplainContextMenu(state: state, onExplain: onExplain),
+      ),
     );
   }
 }

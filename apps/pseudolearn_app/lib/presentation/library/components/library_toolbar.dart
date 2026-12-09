@@ -36,12 +36,14 @@ final class LibraryCreateAction extends StatelessWidget {
           icon: Icons.add,
           semanticLabel: label,
           variant: AppButtonVariant.primary,
+          identifier: 'library.new',
           onPressed: onPressed,
         ),
       DeviceClass.medium || DeviceClass.expanded => AppButton(
           label: label,
           icon: Icons.add,
           variant: AppButtonVariant.primary,
+          identifier: 'library.new',
           onPressed: onPressed,
         ),
     };

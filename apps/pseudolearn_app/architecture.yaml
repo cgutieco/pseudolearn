@@ -7,6 +7,7 @@ package: pseudolearn_app
 source_root: lib
 entrypoints:
   - lib/main.dart
+  - lib/main_demo.dart
 
 # Capas. Una capa importa de sí misma y de las que lista en may_import, de nada más.
 # `id` es la distancia al centro, no una clave: engine y data comparten el 2 porque son
@@ -105,6 +106,12 @@ layers:
     name: composition
     path: composition
     may_import: [ model, ports, engine, data, host, application, presentation ]
+    forbidden_imports: [ ]
+
+  - id: 6
+    name: director
+    path: director
+    may_import: [ model, ports, engine, data, presentation, composition ]
     forbidden_imports: [ ]
 
 # Ningún archivo de lib/ puede importar esto, sea cual sea su capa.
@@ -240,6 +247,7 @@ color_literal_owner_paths:
 
 duration_literal_owner_paths:
   - presentation/theme/tokens/
+  - director/director_timing.dart
   - domain/model/editor/autosave_policy.dart
   - domain/model/execution/execution_polling_policy.dart
   - domain/model/agent/agent_network_policy.dart

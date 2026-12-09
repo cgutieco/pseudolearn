@@ -138,6 +138,7 @@ En `.agents/skills/`:
 | Skill            | Cuándo usarla                                                    |
 |------------------|------------------------------------------------------------------|
 | `commit-message` | Formato de los mensajes de commit del repositorio y sus paquetes |
+| `control-app`    | Manejar la app desde fuera para probarla o producir contenido    |
 
 ---
 

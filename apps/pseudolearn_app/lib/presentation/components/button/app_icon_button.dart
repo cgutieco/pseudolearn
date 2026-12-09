@@ -15,6 +15,7 @@ final class AppIconButton extends StatelessWidget {
   final AppButtonVariant variant;
   final bool destructive;
   final VoidCallback? onPressed;
+  final String? identifier;
 
   const AppIconButton({
     super.key,
@@ -23,6 +24,7 @@ final class AppIconButton extends StatelessWidget {
     required this.variant,
     this.destructive = false,
     required this.onPressed,
+    this.identifier,
   });
 
   @override
@@ -37,12 +39,15 @@ final class AppIconButton extends StatelessWidget {
     );
     final minSize = canvas.scaled(ButtonMetricsTokens.buttonIconOnlyMinSize);
 
-    return IconButton(
-      onPressed: onPressed,
-      icon: Icon(icon, size: IconMetricsTokens.iconSm),
-      tooltip: semanticLabel,
-      style: _styleFor(theme, palette, minSize)
-          .copyWith(animationDuration: canvas.motion(MotionSpeed.fast)),
+    return Semantics(
+      identifier: identifier,
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Icon(icon, size: IconMetricsTokens.iconSm),
+        tooltip: semanticLabel,
+        style: _styleFor(theme, palette, minSize)
+            .copyWith(animationDuration: canvas.motion(MotionSpeed.fast)),
+      ),
     );
   }
 }

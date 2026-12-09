@@ -68,6 +68,7 @@ final class _CardTitleRow extends StatelessWidget {
           icon: Icons.more_vert,
           semanticLabel: l10n.libraryDocumentOptions,
           variant: AppButtonVariant.tertiary,
+          identifier: 'library.documentMenu',
           onPressed: onMenuTap,
         ),
       ],
